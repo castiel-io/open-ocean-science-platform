@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tethys · 开放海洋科学平台</title>
+<style>/*CSS*/</style></head>
+<body>
+<header>
+  <div class="wordmark"><svg viewBox="0 0 42 42" width="35" height="35" fill="none">
+    <defs><linearGradient id="sea" x2=".5" y2="1"><stop stop-color="#68ffe6"/><stop offset="1" stop-color="#259ee9"/></linearGradient></defs>
+    <g stroke="url(#sea)" stroke-width="2.4" stroke-linecap="round">
+    <path d="M3 18A18 18 0 0 1 37 13M5 29A18 18 0 0 0 39 24"/>
+    <path d="M3 19Q10 9 21 16T38 15M3 23Q10 14 21 21T39 19M4 27Q10 19 21 26T38 24M8 30Q13 25 20 30T34 30"/></g></svg>
+    <div>Tethys<small>开放海洋科学平台</small></div>
+  </div>
+  <nav aria-label="科学主题"></nav>
+  <button class="import" data-act="import"><i data-icon="upload"></i>导入数据</button>
+</header>
+<main id="work">
+  <aside id="controls" aria-label="场景与参数"></aside>
+  <div id="center">
+    <div id="stage"><div id="viewport">
+      <canvas tabindex="0" aria-label="可交互三维海洋。拖动旋转，滚轮缩放，双击复位"></canvas><canvas id="motion" aria-hidden="true" hidden></canvas>
+      <div class="toolbar">
+        <button class="square" data-act="left" title="收起参数面板"><i data-icon="left"></i></button>
+        <div class="segmented" id="camera">
+          <button data-act="globe"><i data-icon="globe"></i>地球</button>
+          <button data-act="cut" class="active"><i data-icon="box"></i>剖面</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="square" data-act="reset" title="复位视角"><i data-icon="reset"></i></button>
+        <button class="square" data-act="wide" title="收起两侧面板"><i data-icon="wide"></i></button>
+        <button class="square" data-act="right" title="收起结果面板"><i data-icon="right"></i></button>
+      </div>
+      <div id="label" class="tag">Argo 5900400</div>
+      <div id="loc"></div>
+      <div id="pairLabel" hidden></div>
+      <div class="legend"><div id="legendName"></div><div class="scale"></div><div id="scaleLabels"></div></div>
+      <div id="scaleNote">52 × 44.8 km<br>纵向放大 5 倍</div>
+      <div id="status" role="status">正在载入海洋剖面…</div>
+      </div><div id="feature"></div>
+    </div>
+    <div class="transport">
+      <button data-act="play" id="play" aria-label="暂停"></button>
+      <button data-act="replay" title="重新播放"><i data-icon="replay"></i></button>
+      <span id="playLabel"></span>
+      <input id="scrub" aria-label="播放进度" type="range" min="0" max="1000" step="1" value="0">
+      <output id="playValue"></output>
+      <button data-act="rate" id="rate" title="调整播放速度">1×</button>
+    </div>
+  </div>
+  <aside id="readings" aria-label="计算结果"></aside>
+</main>
+<footer>
+  <span class="backend"><b></b><span id="backend">MoonBit · JS</span></span>
+  <span id="quality"></span><span class="spacer"></span>
+  <span id="help">拖动旋转　滚轮缩放　双击复位</span><span id="caption">水层横向变化与局部海床为示意</span>
+</footer>
+<dialog id="files"><form method="dialog">
+  <div class="row"><h2><i data-icon="upload"></i>导入本地数据</h2><button class="square" aria-label="关闭" value="close"><i data-icon="close"></i></button></div>
+  <label class="param">数据类型<select id="importType"></select></label>
+  <label id="drop"><i data-icon="file"></i><strong>拖入文件或点击选择</strong><span id="fileHint"></span><input id="pick" type="file" multiple></label>
+  <p id="importMsg" role="status">文件在当前浏览器中处理。</p>
+</form></dialog>
+<div id="dragCover">松开以读取本地文件</div>
+<div id="toast" role="status"></div>
+<script id="earth" type="application/octet-stream">__EARTH__</script>
+<script id="worker" type="text/plain">/*WORKER*/</script>
+<script>
+'use strict';
+/*JS*/
+</script></body></html>

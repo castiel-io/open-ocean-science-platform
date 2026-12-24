@@ -17,11 +17,15 @@ Tethys 是用 MoonBit 构建的开源海洋科学全栈平台，将全球海洋�
 
 **数值验证**　五项海水物理量已与 GSW-C 逐项比对，覆盖 [1,734 层有效观测和 98 个标准样本](docs/浮标案例与验证.md#从浮标文件到海水物理量)。依据 ONI 和 RONI 复算的 [1,844 项冷暖季分类](docs/series.md#连续几个季节才标记暖段)均与 NOAA 历史表一致。
 
-[快速运行](#快速运行) · [模块地图](#模块地图) · [使用自己的数据](#使用自己的数据) · [验证结果](#验证结果)
+[三维工作台](browser/platform/README.md) · [快速运行](#快速运行) · [模块地图](#模块地图) · [使用自己的数据](#使用自己的数据) · [验证结果](#验证结果)
+
+[![Tethys 三维工作台中的南太平洋剖面、海底地形和声线](browser/platform/preview.png)](browser/platform/README.md)
 
 ## 快速运行
 
-安装 [MoonBit](https://www.moonbitlang.com/) 后，在仓库根目录运行第一个示例。
+**浏览器工作台**　使用 Node.js 24 和 MoonBit，在仓库根目录运行 `node browser/platform/build.mjs --download`，再打开 `browser/platform/Tethys.html`。首次构建会读取示例观测和指定版本的数表。之后可离线切换观测站、调整发射角、回放轨迹或导入自己的数据。[构建说明、数据来源和三个实验](browser/platform/README.md)
+
+**命令行示例**　安装 [MoonBit](https://www.moonbitlang.com/) 后，在仓库根目录运行第一个示例。
 
 ```sh
 moon run cmd/profile

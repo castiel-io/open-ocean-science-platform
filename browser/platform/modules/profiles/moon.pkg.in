@@ -1,0 +1,10 @@
+import {
+  "castiel-io/tethys/acoustics",
+  "castiel-io/tethys/column",
+  "castiel-io/tethys/profiles",
+  "castiel-io/tethys/seawater",
+}
+
+pkgtype(kind: "foreign_library")
+supported_targets = "+js"
+options(link: { "js": { "format": "esm" } })

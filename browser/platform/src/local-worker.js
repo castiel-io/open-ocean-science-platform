@@ -1,0 +1,149 @@
+// All study data stays in the page's dedicated local worker.
+const decode=b=>Uint8Array.fromBase64?Uint8Array.fromBase64(b):Uint8Array.from(atob(b),c=>c.charCodeAt(0))
+const unpack=b=>new Response(new Blob([decode(b)]).stream().pipeThrough(new DecompressionStream('gzip'))).blob()
+let localSession,atlas,grid,wasm,batch,ready
+async function initialize(){
+  const [grid,boundaries]=await Promise.all([unpack(headers.grid),unpack(headers.boundaries)])
+  atlas={grid,boundaries}
+  localSession=await openAtlas(atlas)
+  try{wasm=(await WebAssembly.instantiate(decode(wasmBytes))).instance.exports}catch{}
+  return wasm?'Wasm GC + JS':'JavaScript'
+}
+async function verify(rows){
+  const levels=rows.filter(r=>r.kind==='level')
+  const locations=new Map(rows.filter(m=>m.kind==='profile').map(m=>[[m.wmo,m.cycle,m.profile,m.direction].join('/'),m.lat]))
+  const fields=['ct_c','rho_kg_m3','sigma0_kg_m3','speed_m_s','alpha','beta','depth_m']
+  let checked=0,worst=0,workers=0,chunks=0,pool
+  // Non-browser hosts and restricted pages retain the same bounded checks.
+  function serial(input){
+    const output=new Float64Array(input.length/4*7)
+    for(let at=0;at<input.length;at+=4096*4){
+      const n=Math.min(4096,(input.length-at)/4),offset=at/4*7
+      for(const k of wasm?[wasm,bulk]:[bulk]){
+        try{
+          if(k.openBatch(n)!==n)throw Error('批量计算初始化失败')
+          for(let i=0;i<n;i++){
+            const j=at+i*4
+            if(k.appendSample(input[j],input[j+1],input[j+2],input[j+3])!==i+1)throw Error('样本超出计算范围')
+          }
+          if(k.solveBatch()!==n)throw Error('有观测层超出物性计算范围')
+          for(let i=0;i<n*7;i++){
+            const v=k.fieldValue(i),prev=output[offset+i]
+            if(!Number.isFinite(v))throw Error('海水物性计算结果无效')
+            if(k===bulk&&wasm){
+              if(Math.abs(prev-v)>1e-12*Math.max(1,Math.abs(prev),Math.abs(v)))throw Error('JS 与 Wasm 的海水物性结果不一致')
+            }else output[offset+i]=v
+          }
+        }finally{k.closeBatch()}
+      }
+      chunks++
+    }
+    return output
+  }
+  if(levels.length>1024&&typeof Worker==='function'&&typeof openOfflinePool==='function'){
+    const count=Math.min(4,Math.ceil(levels.length/1024),globalThis.navigator?.hardwareConcurrency||2)
+    if(count>1)try{pool=openOfflinePool(!!wasm,count)}catch{}
+  }
+  try{
+    for(let start=0;start<levels.length;start+=65536){
+      const n=Math.min(65536,levels.length-start),input=new Float64Array(4*n)
+      for(let i=0;i<n;i++){
+        const r=levels[start+i],j=i*4
+        input[j]=r.sa_g_kg;input[j+1]=r.t90_c;input[j+2]=r.p_dbar
+        input[j+3]=locations.get([r.wmo,r.cycle,r.profile,r.direction].join('/'))
+      }
+      let values
+      if(pool){
+        try{values=await pool.evaluate(input)}catch(error){
+          // Only startup failures can use the fallback. Never retry a rejected sample.
+          if(pool.stats().dispatchedChunks)throw error
+          await pool.close();pool=null
+        }
+      }
+      if(!values)values=serial(input)
+      for(let i=0;i<n;i++){
+        const r=levels[start+i],j=7*i
+        for(let f=0;f<7;f++){
+          if(f===4||f===5)continue
+          const expected=r[fields[f]]
+          const error=Math.abs(values[j+f]-expected)/Math.max(1,Math.abs(expected))
+          if(!Number.isFinite(error)||error>1e-10)throw Error('批量海水物性复核未通过')
+          worst=Math.max(worst,error)
+        }
+        r.alpha=values[j+4];r.beta=values[j+5]
+        checked++
+      }
+    }
+    if(pool){const stats=pool.stats();workers=stats.startedWorkers;chunks=stats.dispatchedChunks}
+  }finally{if(pool)await pool.close()}
+  return {checked,worst,wasm:!!wasm,fields:7,parallel:workers>1,workers,chunks}
+}
+async function analyzeData(files){
+  const result=await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
+  const check=await verify(result)
+  const profiles=[],lookup=new Map(),quality=[],deltas=[]
+  for(const r of result){
+    const key=[r.wmo,r.cycle,r.profile,r.direction].join('/')
+    if(r.kind==='profile'){
+      const m={...r,rows:[],id:r.wmo,date:r.juld!=null?new Date(Date.UTC(1950,0,1)+86400000*r.juld).toISOString().slice(0,10):'',key}
+      quality.push(r)
+      lookup.set(key,m)
+      if(r.accepted>=2&&r.status==='included'&&Number.isFinite(r.lat)&&Number.isFinite(r.lon))profiles.push(m)
+    }else if(r.kind==='level'){
+      lookup.get(key)?.rows.push({z:r.depth_m,t:r.ct_c,s:r.sa_g_kg,rho:r.rho_kg_m3,c:r.speed_m_s,p:r.p_dbar,level:r.level,sigma:r.sigma0_kg_m3,alpha:r.alpha,beta:r.beta,t90:r.t90_c,sp:r.sp})
+    }else if(r.kind==='delta')deltas.push(r)
+  }
+  batch=files
+  const originals=new Map(trackText.split('\n').map(line=>[line.split(',')[0].split('/').pop(),line]))
+  const lines=['file,date,latitude,longitude,ocean,profiler_type,institution,date_update']
+  for(const p of profiles){
+    if(p.profile||!Number.isFinite(p.juld))continue
+    const stamp=new Date(Date.UTC(1950,0,1)+Math.round(86400*p.juld)*1000).toISOString().replace(/\D/g,'').slice(0,14)
+    const file=p.mode+p.id+'_'+String(p.cycle).padStart(3,'0')+(p.direction==='D'?'D':'')+'.nc'
+    const line=originals.get(file),parts=line?.split(',')
+    lines.push(parts&&Math.abs(+parts[2]-p.lat)<.00051&&Math.abs(+parts[3]-p.lon)<.00051?line:'local/'+p.id+'/profiles/'+file+','+stamp+','+p.lat.toFixed(3)+','+p.lon.toFixed(3)+',P,0000,XX,')
+  }
+  activeFiles=new Blob([lines.join('\n')+'\n'])
+  return {profiles,quality,deltas,check,names:files.map(f=>f.name),rejected:result.filter(x=>x.kind==='rejected')}
+}
+async function dispatch(d){
+  if(!ready)ready=initialize()
+  const backend=await ready
+  switch(d.action){
+    case 'init':return {backend,builtin:true,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])))}
+    case 'fileAt':return batch[d.index||0]
+    case 'files':return analyzeData(d.files)
+    case 'index':return openDirectory(d.file,d.kind)
+    case 'search':return queryCatalog(d)
+    case 'cache':{
+      if(d.patch){if(!priorPatch)throw Error('当前没有可保存的更新。');return priorPatch}
+      const dir=selectDirectory(d.src)
+      return dir.cacheFile||await buildCache(dir.index)
+    }
+    case 'snapshot':return snapshotRun(d)
+    case 'series':return analyzeSeries({series:d.series,files:d.files,detail:true})
+    case 'study':{
+      const {data,grid,boundaries}=await readProfiles(batch,atlas),out=[]
+      const err=engine.runStudy(data,grid,boundaries,d.depths,d.ray||'10,1000,2',String(d.bearing),d.levels!==false,s=>out.push(JSON.parse(s)))
+      if(err)throw Error(err)
+      return out
+    }
+    case 'hydro':return analyzeHydro({files:batch,atlas,...d.options})
+    case 'terrain':{
+      for(const file of batch){
+        const [record]=await checkTerrain({file})
+        if(record.wmo===d.wmo&&record.cycle===d.cycle&&record.direction===d.direction)return d.coast||d.etopo?await checkTerrain({file,coast:d.coast,etopo:d.etopo}):[record]
+      }
+      throw Error('当前站点不在已载入的观测中。')
+    }
+    case 'surface':return JSON.parse(engine.surfaceJSON(JSON.stringify(d.request)))
+    default:throw Error('未知计算任务')
+  }
+}
+let tasks=Promise.resolve()
+self.onmessage=({data:d})=>{
+  tasks=tasks.then(async()=>{
+    try{postMessage({id:d.id,data:await dispatch(d)})}
+    catch(e){postMessage({id:d.id,error:String(e.message||e).slice(0,320)})}
+  })
+}

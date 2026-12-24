@@ -1,0 +1,42 @@
+[
+  {
+    "path": "aoml/5900400/profiles/D5900400_001.nc",
+    "sha256": "b4b7e844aed71c7d3013cb723eb7196c21f1aed899fe1b5c98c3ef75e66e8fb6"
+  },
+  {
+    "path": "coriolis/6902746/profiles/D6902746_001.nc",
+    "sha256": "68d69b6a2d8f8b695dbceffaf25dcbbb40d5848c7e8a37f41cb4094613bc4b82"
+  },
+  {
+    "path": "incois/2900782/profiles/D2900782_010.nc",
+    "sha256": "0c6d50047fb6a0e2e2f5a2449ad107a6299c98e42f607c07574e3500bb6c0c19"
+  },
+  {
+    "path": "aoml/5900400/profiles/D5900400_010.nc",
+    "sha256": "a3afb3f4dff0014c1abb00ecfdea15711ad0bead593b3c462a02b883c8a9f326"
+  },
+  {
+    "path": "aoml/5900400/profiles/D5900400_020.nc",
+    "sha256": "a5c0510c2c9d6fd7e743272b3f3a9d804c23cc843801a8a62c182558ba1ce1df"
+  },
+  {
+    "path": "aoml/5904468/profiles/D5904468_001.nc",
+    "sha256": "1983e53744c9f855cc24bf8b0fd883f5f55e2ebdcec74b09e61085a876a4874c"
+  },
+  {
+    "path": "aoml/5904676/profiles/D5904676_001.nc",
+    "sha256": "61c3f85482f67288be1b80b3751ea10b6752f89c85ad1d3c14b2c68a54085dd3"
+  },
+  {
+    "path": "coriolis/6902746/profiles/D6902746_010.nc",
+    "sha256": "b331b1254831146682ee0f9124a7a8212badff16f1e440faf6f6ba3076970189"
+  },
+  {
+    "path": "coriolis/6904086/profiles/D6904086_001.nc",
+    "sha256": "4bbee0c510dbe053d04ef904edc47dfaf3a0f76e7e9c9b7d5b44cea5e5fcc058"
+  },
+  {
+    "path": "coriolis/6902757/profiles/D6902757_001.nc",
+    "sha256": "badfd5a2dd98d907f1e4aea528369b63069eefab1015509c3cb7e6e585525866"
+  }
+]

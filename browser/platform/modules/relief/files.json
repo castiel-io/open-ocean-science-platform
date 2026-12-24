@@ -1,0 +1,41 @@
+{
+  "sha256": {
+    "N30W060-0-4096.dat": "d2b52428834e008e84da44815978122c7826d8d9dddcefe93c2549b112534138",
+    "N30W060-12553793-66010.dat": "c97686db7d7cd1686af6f018d73bc3d43e369a16385ccd987f815c02fc60f900",
+    "N30W060-13714761-74152.dat": "e9cf82754c38f836094edecbafe44e835839254f67efa7af7db9affed782d5d6",
+    "N30W060-9901386-83180.dat": "172971205d60e38cac0318cac3d913f0113c49d4df73d61554425164f175c8e9",
+    "N30W075-0-4096.dat": "a256f2c24d1eb4a31ee5594e220a646561ca4e00e06e2a3ba3da8a60ba0e3b2c",
+    "N30W075-10612714-72751.dat": "0e6b345ac4395ddabbdbe0de2be4bc1bd1a0897596bf1a26edbfebb1d958cd0e",
+    "N30W075-10685465-9744.dat": "6cd9352fc07ebf0771fc8c7aa943de0fe29bc34b743882ad9392bbc2c604d372",
+    "N90E000-0-4096.dat": "845ae9d8e2eba0902da1893aa3f7a9c479568a6a23aa7b10f4e7231824223b70",
+    "N90E000-3843950-42579.dat": "668af487111fc7bbf14e1800a74f18d505b5fe48042558b49caeeec30923bf8c",
+    "N90E000-3886529-35934.dat": "72734b827db68efeb55447d267841553de2d96acb46e1cd74ead93b71d3b2d1b",
+    "N90E000-3922463-35338.dat": "504b63ff77861f45b20cd586d4f23fde4b044a2847d6693871de878dbfad432d",
+    "N90E000-4872249-57105.dat": "fd6df2275d9fda917d694d437a060c13911fdc394fb0b61bba318c5d806b0350",
+    "N90E000-4929354-41596.dat": "55ba0543d7d65cbcc5854b6cde95bf601b21d06b99299d7801a375e0fd0481fc",
+    "N90E000-4970950-31026.dat": "a2e2091b61687b2b209dbaee7048c22010d5fc838c4eda920cb176240b6ce372",
+    "S30W135-0-4096.dat": "30a0c61782a034dda3717e20a48dd8293456f2ff7d781300b66e0072bc118963",
+    "S30W135-1615640-63946.dat": "61b9c8538ee16a02dd0fd4727b917371497f229588471ddf693274edf3e8b487",
+    "S30W135-1679586-59019.dat": "30a5e719d7543df5e0644c1fd632f615f893b36ccde216a2654cd08e108b7de4",
+    "S30W135-1738605-59721.dat": "88e4139101339dcf3ea1fbca68a5c13fcea2dc504792a9cff526c55d8a7e4544",
+    "S30W135-826283-59089.dat": "18f05352fc0ff0a8bbf77db9b46d38650f118a0c0677dd0b142566264b05bc04",
+    "S30W135-885372-53139.dat": "6bef380dd36f900df8672cee3e3a3051fe8dbdfe8bae59e8b0959718a92e27b6",
+    "S45E075-0-4096.dat": "05b6ee7752bbbb0e7843bd78e1d5300a410815cda247b98cd455a166df63fbe6",
+    "S45E075-1413856-48722.dat": "50f0269de8a8c53246dedeadf25aaaabcefbe2fc921ff3f0d51900a5c73fe61f",
+    "S45E075-2302049-99398.dat": "b07e7266c1bd0cb7dd818027424738a795be1cceb6dd0fe75f740d985ac12584",
+    "S60E000-0-4096.dat": "f1d385e537df4d4542b652345d92b5bc6ad753e52ea7cd99b18b585d2142c674",
+    "S60E000-2479549-42563.dat": "51f8b6537ea99a62cf674d0d40d66c9c62025072b12247a976b4b54526a3d463",
+    "S60W015-0-4096.dat": "986203e6c94dc10d16a2f3fe1917383661b336bbe28d9d17a2f182948f64d946",
+    "S60W015-2360959-40226.dat": "c1af0e0d1da12e02a3e3c8ec48c799344fab2899a0516a26f28ee43c55aa8893",
+    "S60W015-2401185-6146.dat": "6184e4b926cdfbdbc6817afe8db1e9fcc1d7cb32698aceebdd38b9bf0cbac929"
+  },
+  "sources": [
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N90E000_surface.tif",
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N30W075_surface.tif",
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N30W060_surface.tif",
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_S30W135_surface.tif",
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_S45E075_surface.tif",
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_S60W015_surface.tif",
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_S60E000_surface.tif"
+  ]
+}

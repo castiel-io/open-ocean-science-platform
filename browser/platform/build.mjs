@@ -1,0 +1,45 @@
+import { readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { here, root, compile } from './paths.mjs'
+import { inputs } from './inputs.mjs'
+
+const read = p => readFileSync(join(here, p), 'utf8').replaceAll('\r\n', '\n')
+const clean = s => s.replace(/<\/script/ig, '<\\/script')
+if (process.argv.slice(2).some(a => a !== '--download')) throw Error('Usage: node browser/platform/build.mjs [--download]')
+const sources = await inputs(process.argv.includes('--download'))
+const terrain = readFileSync(join(here, 'data/earth.gz'))
+if (gunzipSync(terrain).length !== 4096 * 2048) throw Error('Unexpected ETOPO1 grid size')
+
+compile('browser/engine', 'js')
+compile('bulk', 'js')
+compile('bulk', 'wasm-gc')
+const modules = ['profiles', 'earthlab', 'oceanlab', 'relief', 'extra']
+for (const id of [...modules.map(m => m + '/build'), 'extra/cast-build']) {
+  execFileSync(process.execPath, [join(here, 'modules', id + '.mjs')], {
+    cwd: here, stdio: 'inherit', env: {...process.env, TETHYS_ROOT: root}
+  })
+}
+
+const { packWorker } = await import('./pack-worker.mjs')
+const workerCode = packWorker(sources)
+const engines = modules.map(n => read('modules/' + n + '/bundle.js'))
+const views = ['terrain-tools/terrain-tools', 'series-view/series-view', 'extra/external', 'extra/cast-engine', 'extra/cast', 'extra/acoustic']
+const scripts = ['shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'data-ui']
+const code = [
+  ...engines, ...views.map(f => read('modules/' + f + '.js')),
+  'const sample={rays:[],profile:ProfileEngine.profiles[0].rows.map(r=>[r.z,r.t])}',
+  ...scripts.map(f => read('src/' + f + '.js')), 'startPage()'
+].join('\n;\n')
+const html = read('src/scene.html')
+  .replace('/*CSS*/', () => read('src/platform.css'))
+  .replace('/*JS*/', () => clean(code))
+  .replace('/*WORKER*/', () => clean(workerCode))
+  .replace('__EARTH__', () => terrain.toString('base64'))
+new Function(workerCode)
+new Function(code)
+const output = join(here, 'Tethys.html')
+writeFileSync(output + '.tmp', html)
+renameSync(output + '.tmp', output)
+console.log('Tethys.html', Buffer.byteLength(html), 'bytes')

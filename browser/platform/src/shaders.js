@@ -1,0 +1,553 @@
+// All view-space geometry uses one globe radius and the same cut boundary.
+const common = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform mat3 rot;
+uniform vec3 offset;
+uniform vec2 site,waveSettings,flags;
+uniform vec3 traceAnim,modeBand;
+uniform vec4 seabed; // mode (0 demo, 1 regional relief, 2 flat), min, max, model depth
+uniform vec3 profileView; // 0 illustrative, 1 observed, 2 side by side, and illuminated depth
+uniform vec2 receiver;
+uniform float playhead;
+uniform vec2 tip;
+uniform float dig, seaTime;
+uniform vec2 extent;
+uniform vec2 shift;
+uniform vec2 screen;
+uniform sampler2D noiseMap, earth, waves, layers, bed, shadeBed, survey, observed;
+float surveyZ(vec2 uv){
+ vec2 n=vec2(textureSize(survey,0));
+ vec2 p=(clamp(uv,0.,1.)*(n-1.)+.5)/n;
+ return dot(textureLod(survey,p,0.).rg,vec2(16320.,63.75));
+}
+float relief(vec2 p){return dot(textureLod(bed,p,0.).rg,vec2(1.,1./255.));}
+// One unit = 20 km at the end of the flight. W & FRONT are half-angles.
+uniform float R;
+const float PI=3.14159265, CAMERA=6.8;
+const float DEPTH=1.20;
+#define W (1.30/R)
+#define FRONT (1.12/R)
+#define CY (-R)
+const vec3 pivot=vec3(0.);
+float rimAngle(float theta){return -FRONT;}
+vec3 shell(float theta,float angle,float radius){
+ return vec3(sin(theta),cos(angle)*cos(theta),sin(angle)*cos(theta))*radius+vec3(0.,CY,0.);
+}
+vec3 floorPoint(vec2 uv){
+ float theta=(uv.x*2.-1.)*W;
+ float a=mix(rimAngle(theta),FRONT,uv.y);
+ float dz=seabed.x==3.?surveyZ(vec2(clamp((uv.x-.05009615)/.89980769,0.,1.),.5))*.00025:
+          seabed.x==1.?surveyZ(uv)*.00025:
+          seabed.x==2.?seabed.w*.00025:1.0715-.36*(relief(uv)-.25);
+ return shell(theta,a,R-dig*dz);
+}
+// The surface mesh, opaque cap and three exposed water edges must sample
+// exactly the same displacement. x = elevation, yz = horizontal derivatives.
+// Wave sizes and rates are visual cues, independent of the measured profile.
+vec3 waveMode(vec2 p,vec2 k,float amp,float phase){
+ float a=dot(k,p)+phase-.165*sqrt(length(k))*seaTime;
+ float s=sin(a);
+ return amp*vec3(s+.12*(s*s-.5),k*cos(a)*(1.+.24*s));
+}
+vec3 waveAt(vec3 n){
+ if(R<35.)return vec3(0.);
+ vec2 p=n.xz*318.55/waveSettings.y;
+ vec3 h=waveMode(p,vec2( 4.3,12.8),.00265,1.26)
+       +waveMode(p,vec2(-2.9,17.7),.00188,4.30)
+       +waveMode(p,vec2(10.1,18.2),.00155,2.66)
+       +waveMode(p,vec2(-16.8,9.8),.00110,2.28)
+       +waveMode(p,vec2( 5.2,30.7),.00085,5.61)
+       +waveMode(p,vec2(-11.7,37.1),.00061,3.51)
+       +waveMode(p,vec2(22.8,32.6),.00048,1.81);
+ return h*waveSettings.x*smoothstep(35.,145.,R);
+}
+vec3 camera(vec3 p){return rot*(p-pivot)+offset;}
+vec4 project(vec3 p){
+ vec3 v=camera(p);float w=1.-v.z/CAMERA;
+ return vec4((v.xy+shift*w)/extent,-v.z*.18,w);
+}
+float noise(vec2 p){
+ vec2 i=floor(p),u=fract(p);
+ return textureLod(noiseMap,(i+u*u*(3.-2.*u)+.5)/256.,0.).r;
+}
+mat2 spin=mat2(1.61,1.21,-1.21,1.61);
+float fb(vec2 p){
+ float f=0.,a=.5;
+ for(int i=0;i<6;i++){f+=a*noise(p);p=spin*p+14.;a*=.5;}return f;
+}
+float sat(float v){return clamp(v,0.,1.);}
+float sq(float v){return v*v;}
+float gauss(float v){return exp(-v*v);}
+`
+const quad = `
+out vec2 uv;
+void main(){
+ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+ uv=p;gl_Position=vec4(p*2.-1.,0.,1.);
+}`
+const sky = `
+in vec2 uv;out vec4 color;
+void main(){
+ vec2 p=(uv*2.-1.)*extent-shift;
+ vec3 c=camera(vec3(0.,CY,0.))-vec3(0,0,CAMERA);
+ vec3 dir=normalize(vec3(p,-CAMERA));
+ float d=abs(length(cross(c,dir))-R);
+ float light=smoothstep(.0,.82,(p.y-c.y)/R);
+ float h=smoothstep(-.35,.8,p.y);
+ vec3 col=vec3(.003,.017,.046)+vec3(.003,.034,.055)*h;
+ col+=vec3(.003,.08,.15)*exp(-d*5.)*h;
+ col+=light*(vec3(.02,.28,.49)*exp(-d*38.)+vec3(.32,.62,.76)*exp(-d*190.));
+ col+=.005*(noise(gl_FragCoord.xy)-.5);
+ color=vec4(col,1.);
+}`
+// A periodic directional wind-wave field. Store signed slopes + crest
+// height in one mipmapped texture. This is a surface BRDF input, not a current.
+const bakeWaves=`
+in vec2 uv;out vec4 color;
+void main(){
+ vec2 slope=vec2(0.);
+ float height=0.;
+ for(int i=0;i<48;i++){
+   float j=float(i);
+   float band=floor(j/8.);
+   float f=exp2(band)*4.;
+   float phase=fract(sin(j*72.715+6.35)*813.27);
+   float d=(fract((j+.5)*.618034)-.5)*(.78+.26*band)+.22;
+   vec2 k=round(vec2(sin(d),cos(d))*f*(1.+.83*fract(j*.413)));
+   float a=2.*PI*(dot(uv,k)+phase);
+   float amp=.115/(1.+.18*band);
+   float h=sin(a);
+   // The second harmonic sharpens the upwind crest.
+   slope+=normalize(k)*amp*cos(a)*(1.+.59*h);
+   height+=(h+.30*h*h-.15)*amp*exp2(-band*.62);
+ }
+ color=vec4(clamp(slope*.65+.5,.0,1.),.5+height*.78,1.);
+}`
+const globeVS=`
+layout(location=0)in vec2 st;
+out vec3 n;out float facing;out vec2 waveSlope;
+void main(){
+ // Draw the north cap and the two flanks as continuous angular patches.
+ float u=2.*st.x-1.;
+ float angle=clamp(u*2.,-1.,1.)*W;
+ float a=rimAngle(angle);
+ float b=max(0.,abs(u)*2.-1.);
+ float reach=min(1.570796,mix(23.,66.,smoothstep(2.,3.6,extent.y))/R);
+ // Keep the same boundary vertices but resolve crests near the cut more densely.
+ float concentrate=smoothstep(10.,85.,R);
+ b=mix(b,b*(.055+.945*b),concentrate);
+ float theta=angle+sign(u)*b*(reach-W);
+ float back=max(0.,1.-st.y/.375);
+ back=mix(back,back*(.055+.945*back),concentrate);
+ float phi=st.y<=.375?mix(a,-reach,back):
+         st.y<=.875?mix(a,FRONT,(st.y-.375)*2.):mix(FRONT,reach,(st.y-.875)*8.);
+ n=(shell(theta,phi,R)-vec3(0.,CY,0.))/R;
+ vec3 h=waveAt(n);
+ waveSlope=h.yz;
+ vec3 p=n*R+vec3(0.,CY+h.x,0.);
+ facing=dot(rot*n,normalize(vec3(0.,0.,CAMERA)-camera(p)));
+ gl_Position=project(p);
+}`
+const globeFS=`
+#ifdef FULL_SPHERE
+const vec2 waveSlope=vec2(0.);
+#else
+in vec3 n;in float facing;in vec2 waveSlope;
+#endif
+out vec4 color;
+vec3 oceanClose(vec3 w,float facing){
+ vec2 p=w.xz*318.55;
+ vec3 v=normalize(transpose(rot)*(vec3(0.,0.,CAMERA)-offset)-(w-vec3(0.,1.,0.))*R);
+ vec3 sunDir=normalize(vec3(-.47,.342,-.89));
+ vec2 q=mat2(.975,-.222,.222,.975)*p*1.67;
+ // Three bands of sub-grid waves. Advect each along its own wind direction.
+ // The long-wave slope modulates the shorter ripples as crests pass.
+ vec2 drift=vec2(.19,.98)*seaTime;
+ vec3 swell=texture(waves,q*.52-drift*.018).rgb-.5;
+ vec2 displaced=q+vec2(swell.z*.029,swell.x*.012)-waveSlope*.036;
+ vec3 chop=texture(waves,displaced*2.25-vec2(-.007,.037)*seaTime).rgb-.5;
+ vec3 ripple=texture(waves,mat2(.89,-.456,.456,.89)*q*7.8-vec2(.029,.064)*seaTime).rgb-.5;
+ float gust=noise((p-drift*.026)*vec2(1.7,3.2)+.13)*.72+noise((p-drift*.013)*vec2(4.7,9.3))*.28;
+ vec2 gradient=swell.xy*.215+chop.xy*.22+ripple.xy*.27;
+ gradient*=.68+gust*.62;
+ gradient-=waveSlope*.86;
+ vec3 N=normalize(w+vec3(gradient.x,0.,gradient.y));
+ float ndv=sat(dot(N,v));
+ float fresnel=.0204+.9796*pow(1.-ndv,5.);
+ vec3 reflected=reflect(-v,N);
+ vec3 skyCol=mix(vec3(.38,.61,.79),vec3(.036,.19,.39),smoothstep(.0,.82,reflected.y));
+ float haze=pow(sat(dot(reflected,sunDir)),16.);
+ skyCol+=vec3(.49,.63,.70)*haze;
+ float glitter=pow(sat(dot(reflected,sunDir)),1250.);
+ float direct=pow(sat(dot(reflected,sunDir)),125.);
+ vec3 body=mix(vec3(.003,.033,.089),vec3(.006,.172,.254),sat(.36+swell.z*.58+chop.z*.30+gradient.y*1.1));
+ body+=vec3(.004,.031,.029)*gust;
+ vec3 ocean=body*(1.-fresnel)+skyCol*sqrt(fresnel)*.78;
+ ocean+=vec3(.73,.87,.93)*(glitter*1.08+.23*direct);
+ float white=smoothstep(.48,.72,swell.z+chop.z*.81+ripple.z*.65)*smoothstep(.38,.91,gust);
+ ocean=mix(ocean,vec3(.59,.82,.85),white*.73);
+ // Distance haze is a grazing-angle effect. A radial tint centered on the
+ // station would leave a dark bullseye in a straight-down regional view.
+ ocean*=mix(1.,mix(.63,1.,smoothstep(-1.,.6,-p.y)),dig);
+ ocean=mix(ocean,vec3(.28,.47,.59),.35*smoothstep(1.8,8.,length(p))*(1.-smoothstep(.30,.78,facing)));
+ float d=max(abs(p.x)-1.30,-p.y-1.12);
+ ocean+=dig*vec3(.14,.39,.44)*exp(-abs(d)*290.);
+ ocean+=dig*vec3(.027,.078,.09)*exp(-abs(d)*44.);
+ return ocean;
+}
+float elev(vec2 uv,float lod){return textureLod(earth,uv,lod).r*255.;}
+void main(){
+#ifdef FULL_SPHERE
+ // Ray/sphere intersection in camera space. The entire far sphere is visible
+ // at every longitude without a clipping edge from the local cutout mesh.
+ vec2 pixel=(2.*gl_FragCoord.xy/screen-1.)*extent-shift;
+ vec3 ray=normalize(vec3(pixel,-CAMERA));
+ vec3 center=camera(vec3(0.,CY,0.))-vec3(0.,0.,CAMERA);
+ vec3 perpendicular=cross(center,ray);
+ float near2=R*R-dot(perpendicular,perpendicular);
+ float coverage=sat(.5+near2/max(1e-6,length(vec2(dFdx(near2),dFdy(near2)))));
+ if(coverage<=0.)discard;
+ vec3 vNormal=(ray*(dot(ray,center)-sqrt(max(0.,near2)))-center)/R;
+ vec3 w=normalize(transpose(rot)*vNormal);
+ float facing=clamp(-dot(vNormal,ray),0.,1.);
+#else
+ const float coverage=1.;
+ if(facing<0.)discard;
+ vec3 w=normalize(n);
+#endif
+ float morph=smoothstep(5.,33.,R);
+ if(dig>0.&&w.z*R>mix(24.,1.12,smoothstep(.0,.46,dig)))discard;
+ if(morph>=1.){
+   vec2 p=w.xz*R;
+   float nearSide=smoothstep(.12,.75,-p.x*rot[2][0]);
+   float frontFade=smoothstep(.42-.92*nearSide,1.12-.80*nearSide,p.y);
+   float alpha=1.-frontFade*smoothstep(.0,.46,dig);
+   color=vec4(oceanClose(w,facing),alpha);
+   return;
+ }
+ float l=-site.x;
+ vec3 g=vec3(w.x,-w.y*sin(l)-w.z*cos(l),-w.z*sin(l)+w.y*cos(l));
+ vec2 uv=vec2(.5+site.y/360.+atan(g.x,g.z)/(2.*PI),.5-asin(clamp(g.y,-1.,1.))/PI);
+ vec2 dx=vec2(1./4096.,0.),dy=vec2(0.,1./2048.);
+ // Measure pixel footprint before longitude wrapping, including the poles.
+ float footprint=max(length(dFdx(g)),length(dFdy(g)))*652.;
+ float lod=clamp(log2(max(1.,footprint))-.35,0.,3.);
+ float h=elev(uv,lod);
+ vec2 slope=vec2(elev(uv+dx,lod)-elev(uv-dx,lod),elev(uv+dy,lod)-elev(uv-dy,lod));
+ // At planetary scale use bathymetric relief and a single broad reflection.
+ // Lighting stays in view space as the map turns under it.
+ vec3 normal=rot*w;
+ vec3 light=normalize(vec3(-.66,.56,.88));
+ vec3 eye=normalize(vec3(0.,0.,CAMERA)-camera(w*R+vec3(0.,CY,0.)));
+ float daylight=sat(dot(normal,light));
+ float gloss=pow(sat(dot(normal,normalize(eye+light))),25.);
+ float shade=dot(normalize(vec3(slope*.086,1.)),normalize(vec3(.7,.86,.57)));
+ float shelf=smoothstep(20.,150.,h);
+ vec3 ocean=mix(vec3(.007,.065,.177),vec3(.013,.232,.427),shelf);
+ ocean+=vec3(.01,.159,.138)*smoothstep(112.,158.,h);
+ ocean+=vec3(.05,.118,.07)*smoothstep(146.,161.,h);
+ ocean*=.89+.23*shade;
+ ocean+=vec3(.082,.149,.182)*gloss;
+ vec3 land=mix(vec3(.201,.313,.257),vec3(.564,.501,.357),smoothstep(161.,209.,h));
+ land=mix(land,vec3(.817,.871,.905),smoothstep(216.,249.,h));
+ land*=.77+.63*shade;
+ vec3 col=mix(ocean,land,smoothstep(159.,161.,h));
+ col+=vec3(.065,.089,.074)*gauss((h-159.)/2.3);
+ col*=.46+.63*sqrt(daylight);
+ float limb=1.-sat(facing);
+ col=mix(col,vec3(.064,.322,.59),pow(limb,3.)*(.47+.4*daylight));
+ col+=vec3(.11,.37,.58)*pow(limb,10.)*(.45+.55*daylight);
+ col+=vec3(.44,.69,.88)*pow(limb,49.);
+ if(morph>0.)col=mix(col,oceanClose(w,facing),morph);
+ color=vec4(col,coverage);
+}`
+// A scalar field evaluated on a curved section. Horizontal perturbations are illustrative.
+const waterVS=`
+layout(location=0)in vec2 st;out vec2 uv;
+void main(){
+ uv=st;
+ float u=(st.x*2.-1.)*2.;
+ float theta=clamp(u,-1.,1.)*W;
+ float side=max(0.,abs(u)-1.);
+ float phi=mix(rimAngle(theta),FRONT,side);
+ vec3 top=shell(theta,phi,R);
+ vec3 bottom=floorPoint(vec2(clamp(u*.5+.5,0.,1.),side));
+ vec3 p=mix(top,bottom,st.y);
+ // Only the surface interval moves. Deeper isotherms stay anchored.
+ vec3 normal=(top-vec3(0.,CY,0.))/R;
+ p.y+=waveAt(normal).x*max(0.,1.-8.*st.y);
+ uv.x=.5*clamp(u,-1.,1.)+.5+.25*sign(u)*side;
+ uv.y=st.y*length(top-bottom)/DEPTH;
+ gl_Position=project(p);
+}`
+const waterFS=`
+in vec2 uv;out vec4 color;
+vec3 heat(float t){
+ vec3 w=mix(vec3(.008,.065,.17),vec3(.015,.235,.42),smoothstep(.03,.25,t));
+ w=mix(w,vec3(.028,.68,.70),smoothstep(.22,.45,t));
+ w=mix(w,vec3(.98,.76,.29),smoothstep(.42,.70,t));
+ w=mix(w,vec3(1.,.43,.095),smoothstep(.68,.85,t));
+ return mix(w,vec3(.82,.17,.086),smoothstep(.84,1.,t));
+}
+void main(){
+ if(!gl_FrontFacing)discard;
+ float x=uv.x,d=uv.y;
+ float wing=clamp(-min(x,1.-x)*4.,0.,1.);
+ float warp=(noise(vec2(x*9.,d*1.35)+9.)-.5)*.16+.054*sin(x*18.-d*3.)+.035*sin(x*31.+d*5.)+.017*sin(x*48.-d*7.)+.036*(fb(vec2(11.*x,2.*d))-.5);
+ float z=max(0.,d+warp*smoothstep(0.,.28,d)*(1.-smoothstep(.35,.89,d)));
+ float t=texture(layers,vec2(z,.5)).r;
+ bool measured=profileView.x>.5;
+ bool compare=profileView.x>1.5;
+ vec2 obs=texture(observed,vec2((d*4800./profileView.z+.5)/8192.,compare&&x>=.5?.75:.25)).rg;
+ if(measured){t=obs.r;z=d;}
+ if(profileView.x<0.){t=.18;z=d;}
+ float beam=noise(vec2(x*57.-d*.95,2.))*.52+noise(vec2(x*135.-d*3.,9.))*.22+noise(vec2(x*12.-d*.26,1.))*.72;
+ float wisps=fb(vec2(17.*x,4.*z));
+ float bands=z+.007*wisps;
+ float line=abs(fract(bands*17.+.22)-.5);
+ float iso=1.-smoothstep(.004,max(.025,fwidth(bands)*25.),line);
+ float glow=exp(-line*13.);
+ float c=sin(bands*520.)*.021+sin(bands*219.)*.03;
+ vec3 col=heat(t)*(.69+c+.21*wisps+.125*beam);
+
+ col+=mix(vec3(.034,.18,.27),vec3(.37,.265,.135),t)*flags.y*(.5*glow+iso*.57)*exp(-z*1.45);
+ col+=vec3(.064,.22,.28)*max(0.,beam-.44)*exp(-d*2.);
+ col+=vec3(.02,.10,.14)*gauss((d-.52)*4.)*smoothstep(.1,.75,x);
+ col+=vec3(.08,.092,.08)*wisps*exp(-d*4.);
+ col=mix(col,vec3(.005,.053,.125),smoothstep(.49,1.,d)*.85);
+ if(measured&&obs.g<.99){
+   col=vec3(.006,.042,.101)+vec3(.003,.042,.056)*(wisps+.16*beam);
+   col*=1.-.48*smoothstep(.42,1.,d);
+ }
+ if(compare)col+=vec3(.51,.81,.86)*gauss((x-.5)*430.);
+ col+=vec3(.19,.29,.35)*exp(-d*60.);
+ col+=vec3(.6,.85,.88)*exp(-d*530.);
+ col*=.83+.17*smoothstep(0.,.11,min(x,1.-x));
+ col*=1.-.4*exp(-abs(min(x,1.-x))*92.);
+ float side=smoothstep(0.,.012,wing);
+ float shadow=mix(.26,.23,step(.5,x));
+ col*=1.-shadow*side;
+ col*=.64+.36*smoothstep(.005,.16,min(abs(x),abs(1.-x)));
+ col*=1.-.36*smoothstep(.32,.94,wing);
+ col+=vec3(.04,.085,.12)*exp(-wing*7.)*side;
+ col*=1.-.64*smoothstep(.69,.91,d);
+ col+=.009*(noise(gl_FragCoord.xy)-.5);
+ if(modeBand.z>0.){
+   float phase=2.*PI*((x-.5)*modeBand.z-playhead);
+   float delta=d-modeBand.x-modeBand.y*cos(phase);
+   float line=gauss(delta/max(.00028,fwidth(delta)*.94));
+   col=mix(col,vec3(.86,1.,1.),line*(1.-side)*step(.99,obs.g));
+ }
+ if(traceAnim.z>=0.)col+=vec3(.78,.87,.52)*gauss((d-traceAnim.z)*420.);
+ col=mix(col,vec3(.003,.017,.046),smoothstep(.659,1.,wing));
+ color=vec4(col,1.);
+}`
+
+// Procedural ridged terrain, stored as a high-byte / low-byte height map.
+const bakeBed=`
+in vec2 uv;out vec4 color;
+void main(){
+ vec2 p=uv*vec2(2.57,1.04);
+ vec2 q=p+vec2(fb(p*3.3),fb(p*3.+4.2))*.135;
+ float ridge=0.,amp=.51,f=1.;
+ vec2 r=vec2(q.x+q.y*.35,q.y)*5.;
+ for(int i=0;i<9;i++){
+   float a=sq(1.-abs(2.*noise(r)-1.));
+   ridge+=amp*a*f;f=.37+.63*a;r=spin*r;amp*=.54;
+ }
+ float island=0.;
+ for(int i=0;i<4;i++){
+   vec2 pos=i==0?vec2(.35,.405):i==1?vec2(.665,.30):i==2?vec2(.86,.65):vec2(.155,.11);
+   vec2 delta=(uv-pos)*vec2(2.1,1.)+(q-p-.068)*.36;
+   island+=max(0.,1.-length(delta)*(i==0?3.6:4.))*(i==0?.84:.55);
+ }
+ float valley=gauss((uv.x-.51-.1*uv.y+ridge*.036)*18.);
+ float h=.15+(.182+island*.12)*ridge+.62*island-.135*valley+.071*noise(q*8.);
+ h=sat(h)*.98;
+ color=vec4(floor(h*255.)/255.,fract(h*255.),ridge,1.);
+}`
+// The cap initially shares the planet's surface, then drops below the rim.
+const lidVS=`
+layout(location=0)in vec2 st;
+out vec3 n;out float facing;out vec2 waveSlope;
+void main(){
+ float t=(st.x*2.-1.)*W;
+ float a=mix(rimAngle(t),FRONT,st.y);
+ n=(shell(t,a,R)-vec3(0.,CY,0.))/R;
+ vec3 p=floorPoint(st);
+ vec3 h=waveAt(n)*(1.-smoothstep(0.,.2,dig));
+ p.y+=h.x;
+ waveSlope=h.yz;
+ facing=dot(rot*n,normalize(vec3(0.,0.,CAMERA)-camera(p)));
+ gl_Position=project(p);
+}`
+const bedVS=`
+layout(location=0)in vec2 st;
+out vec2 uv;
+void main(){uv=st;gl_Position=project(floorPoint(st));}`
+const bedFS=`
+in vec2 uv;out vec4 color;
+void main(){
+ vec3 col=texture(shadeBed,uv).rgb;
+ float s=noise(vec2(uv.x*31.-uv.y*1.4,4.))+.48*noise(uv*vec2(72.,1.));
+ if(seabed.x==1.){
+   float depth=surveyZ(uv);
+   float interval=seabed.z-seabed.y>850.?200.:100.;
+   float phase=depth/interval;
+   float d=abs(fract(phase+.5)-.5);
+   float weight=1.-smoothstep(.0,max(.004,1.15*fwidth(phase)),d);
+   float fade=smoothstep(0.,.18,1.-uv.y)*smoothstep(0.,.1,min(uv.x,1.-uv.x));
+   col+=vec3(.047,.17,.18)*weight*flags.y*fade;
+   if(profileView.y>=0.)col+=vec3(.91,.65,.14)*gauss((depth-profileView.y)/max(6.,1.5*fwidth(depth)))*fade;
+ }
+ if(seabed.x>=2.){
+   vec2 axis=uv*vec2(10.4,8.96);
+   vec2 delta=abs(fract(axis+.5)-.5)/max(vec2(.00001),fwidth(axis));
+   float line=1.-smoothstep(0.,1.25,min(delta.x,delta.y));
+   col=vec3(.013,.075,.135)+vec3(.025,.097,.107)*line;
+   col*=smoothstep(0.,.18,1.-uv.y)*smoothstep(0.,.12,min(uv.x,1.-uv.x));
+ }
+ col+=vec3(.025,.093,.115)*max(0.,s-.42)*exp(-uv.y*2.0)*(1.-uv.y)*smoothstep(.0,.09,min(uv.x,1.-uv.x));
+ color=vec4(col,smoothstep(.015,.39,dig));
+}`
+const bakeLighting=`
+in vec2 uv;out vec4 color;
+// Use the survey's actual cell sizes for derivatives. Height stays in metres,
+// the local range only affects colour contrast and grazing illumination.
+vec3 regional(vec2 p){
+ vec2 stepUV=1./max(vec2(textureSize(survey,0))-1.,vec2(1.));
+ vec2 dx=vec2(stepUV.x,0.),dy=vec2(0.,stepUV.y);
+ float a=surveyZ(p-dx-dy), b=surveyZ(p-dy), c=surveyZ(p+dx-dy);
+ float d=surveyZ(p-dx), z=surveyZ(p), e=surveyZ(p+dx);
+ float f=surveyZ(p-dx+dy), g=surveyZ(p+dy), h=surveyZ(p+dx+dy);
+ vec2 slope=vec2(c+2.*e+h-a-2.*d-f,f+2.*g+h-a-2.*b-c)/(8.*stepUV*vec2(52000.,44800.));
+ vec3 normal=normalize(vec3(slope.x*9.,1.,slope.y*9.));
+ float key=sat(dot(normal,normalize(vec3(-.62,.49,.61))));
+ float bounce=sat(dot(normal,normalize(vec3(.76,.32,-.5))));
+ float reliefShade=sat(.5+(a+b+c+d+e+f+g+h-8.*z)/max(100.,(seabed.z-seabed.y)*.18));
+ float t=sat(1.-(z-seabed.y)/max(180.,seabed.z-seabed.y));
+ vec3 tint=mix(vec3(.006,.059,.142),vec3(.042,.275,.412),smoothstep(.0,.65,t));
+ tint=mix(tint,vec3(.31,.66,.698),smoothstep(.60,1.,t));
+ vec3 rgb=tint*(.22+.84*key+.14*bounce)*(.69+.58*reliefShade);
+ rgb+=vec3(.055,.145,.161)*pow(key,5.);
+ float sides=smoothstep(0.,.11,min(uv.x,1.-uv.x))*smoothstep(.0,.19,1.-uv.y);
+ return mix(vec3(.003,.017,.046),rgb,sides*(.64+.36*smoothstep(.0,.12,uv.y)));
+}
+void main(){
+ if(seabed.x==1.){color=vec4(regional(uv),1.);return;}
+ vec2 dx=vec2(.00064,0.),dy=vec2(0.,.00122);
+ float h=relief(uv);
+ float sx=relief(uv+dx)-relief(uv-dx);
+ float sy=relief(uv+dy)-relief(uv-dy);
+ vec3 normal=normalize(vec3(-sx*70.,1.,-sy*95.));
+ vec3 light=normalize(vec3(-.57,.72,.52));
+ float lit=max(.0,dot(normal,light));
+ float shadow=0.,ao=0.;
+ for(int i=1;i<=6;i++){
+   float s=exp2(float(i))*.0015;
+   shadow=max(shadow,(relief(uv-vec2(.52,-1.)*s)-h)/s);
+   ao+=clamp((relief(uv+vec2(.51,.86)*s)-h)/s,-2.,2.);
+ }
+ float occ=clamp(.94-.036*ao,.55,1.);
+ lit*=1.-.80*smoothstep(1.8,7.,shadow);
+ float h0=sat((h-.12)*1.23);
+ vec3 a=mix(vec3(.025,.149,.254),vec3(.22,.51,.57),smoothstep(.06,.68,h0));
+ a=mix(a,vec3(.64,.71,.68),smoothstep(.37,.81,h0));
+ vec3 col=a*(.34+lit*.87)*occ+vec3(.01,.034,.063);
+ col+=vec3(.023,.092,.126)*pow(lit,3.)*occ;
+ col+=vec3(.07,.08,.06)*pow(max(0.,dot(normal,normalize(light+vec3(0.,.36,.94)))),12.)*h0;
+ col+=vec3(.005,.055,.11)*exp(-uv.y*3.);
+ col=mix(vec3(.003,.04,.10),col,smoothstep(0.,.22,uv.y)*.84+.16);
+ float fade=smoothstep(.0,.235,1.-uv.y)*smoothstep(.0,.148,min(uv.x,1.-uv.x));
+ col=mix(vec3(.003,.017,.046),col,fade);
+ color=vec4(col,1.);
+}`
+const rayVS=`
+layout(location=0)in vec2 pt;
+layout(location=1)in vec2 nextPt;
+layout(location=2)in vec2 travel;
+layout(location=3)in vec2 attr;
+out vec2 val;out float along;out float pathKind;
+vec4 curve(vec2 a){
+ float theta=(a.x-.5)*2.3395/R;
+ vec3 p=shell(theta,-.63/R,R-a.y*.00025);
+ return project(p);
+}
+void main(){
+ vec4 a=curve(pt),b=curve(nextPt);along=travel.x;pathKind=travel.y;
+ vec2 t=normalize((b.xy/b.w-a.xy/a.w)*screen);
+ float side=attr.x;
+ val=vec2(side,attr.y*smoothstep(.68,.98,dig));
+ gl_Position=a+vec4(vec2(-t.y,t.x)*a.w*side*21./screen,0.,0.);
+}`
+const rayFS=`
+in vec2 val;in float along;in float pathKind;out vec4 color;
+void main(){
+ float d=val.x;
+ float intensity=gauss(d*1.9)*.13+gauss(d*6.)*.32+gauss(d*14.)*.7;
+ float pulse=gauss((along-traceAnim.x)*56.);
+ vec3 tint=pathKind<.5?vec3(.035,.81,.94):pathKind<1.5?vec3(.065,.51,.91):
+           pathKind<2.5?vec3(1.,.51,.09):pathKind<3.5?vec3(.71,.32,.98):vec3(.29,.88,.49);
+ float head=gauss(d*3.2)*gauss((along-traceAnim.x)*164.);
+ intensity*=.66+.28*smoothstep(-.02,.02,traceAnim.x-along)+2.1*pulse;
+ color=vec4((tint*intensity+vec3(.36)*gauss(d*22.)+vec3(.86)*head)*val.y,1.);
+}`
+const dotVS=`
+layout(location=0)in vec3 pos;layout(location=1)in vec2 attr;
+flat out float kind;
+void main(){
+ kind=attr.y;
+ vec3 p=pos;
+ if(kind==1.)p=shell(-1.16975/R,-.63/R,R-traceAnim.y*.00025);
+ if(kind==5.)p=shell((receiver.x-.5)*2.3395/R,-.63/R,R-receiver.y*.00025);
+ if(kind==3.)p=pos*R+vec3(0.,CY,0.);
+ if(kind==4.)p=vec3(tip.x,-.095,-tip.y);
+ gl_Position=project(p);
+ if(kind==3.){
+   gl_Position.z-=.09;
+   if(dig>.0||dot(rot*pos,vec3(0.,0.,CAMERA)-camera(p))<=0.)gl_Position=vec4(3.,0.,0.,1.);
+ }else if(kind==2.){
+   gl_Position.z-=.09;
+   if(dig>.01||dot(rot[1],vec3(0.,0.,CAMERA)-camera(pos))<=0.)gl_Position=vec4(3.,0.,0.,1.);
+ }else if(dig<.66||(kind==1.&&flags.x<.5))gl_Position=vec4(3.,0.,0.,1.);
+ gl_PointSize=(attr.y==2.||attr.y==3.?1.:smoothstep(.66,.99,dig))*attr.x*clamp(screen.y/900.,.65,2.);
+}`
+const dotFS=`
+flat in float kind;out vec4 color;
+void main(){
+ float r=length(gl_PointCoord-.5)*2.;
+ if(r>=1.)discard;
+ vec3 c;
+ if(kind==1.)c=vec3(.42,1.,1.)*(gauss(r*2.)*.24+gauss(r*6.)*.99+gauss(r*12.)*2.);
+ else if(kind==2.)c=vec3(1.,.76,.20)*(gauss(r*2.)*.28+gauss(r*7.)*2.+gauss((r-.57)*31.)*.85);
+ else if(kind==3.)c=vec3(.18,.92,.98)*(.7*gauss(r*2.)+gauss(r*6.)+gauss((r-.47)*16.)*.55);
+ else if(kind==5.)c=vec3(.29,1.,.63)*(.44*gauss(r*1.8)+gauss(r*4.)*1.3+gauss((r-.44)*22.));
+ else if(kind==4.)c=vec3(1.,.78,.19)*(.38*gauss(r*1.8)+gauss(r*4.)*1.3+gauss((r-.5)*22.));
+ else c=vec3(.25,.74,.98)*gauss(r*1.9)*kind;
+ color=vec4(c,1.);
+}`
+
+// Distances in a trajectory share a uniform east/north scale. The front
+// particle and the ribbon are both projected in the scene's camera space.
+const routeVS=`
+layout(location=0)in vec2 coord;
+layout(location=1)in vec2 tangent;
+layout(location=2)in vec2 attr;
+out vec2 p;
+void main(){
+ vec4 a=project(vec3(coord.x,-.095,-coord.y));
+ vec4 b=project(vec3(coord.x+tangent.x,-.095,-coord.y-tangent.y));
+ vec2 d=(b.xy/b.w-a.xy/a.w)*screen;
+ vec2 t=d/max(.00001,length(d));
+ p=attr;
+ gl_Position=a+vec4(vec2(-t.y,t.x)*a.w*attr.x*18./screen,0.,0.);
+}`
+const routeFS=`
+in vec2 p;out vec4 color;
+void main(){
+ float gap=playhead-p.y;
+ float light=.22+.56*smoothstep(0.,.01,gap)+exp(-abs(gap)*34.);
+ float profile=.18*gauss(p.x*2.5)+.95*gauss(p.x*8.);
+ color=vec4(mix(vec3(.13,.84,1.),vec3(1.,.78,.21),smoothstep(-.006,.002,gap))*light*profile,1.);
+}`
