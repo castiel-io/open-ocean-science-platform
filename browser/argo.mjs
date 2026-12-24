@@ -3,17 +3,17 @@ import { runBatch, gridHash, boundariesHash }
 
 const MiB = 1024 * 1024;
 
-function size(input) {
+function size(input, limit = 16 * MiB) {
   const n = input instanceof Blob ? input.size :
     input instanceof ArrayBuffer || input instanceof Uint8Array ? input.byteLength : 0;
-  if (!n || n > 16 * MiB) {
-    throw new Error("Expected a nonempty File, Blob, ArrayBuffer or Uint8Array up to 16 MiB.");
+  if (!n || n > limit) {
+    throw new Error(`Expected a nonempty File, Blob, ArrayBuffer or Uint8Array up to ${limit} bytes.`);
   }
   return n;
 }
 
-async function bytes(input) {
-  size(input);
+export async function bytes(input, limit = 16 * MiB) {
+  size(input, limit);
   if (input instanceof Blob) return new Uint8Array(await input.arrayBuffer());
   return new Uint8Array(input);
 }
@@ -68,7 +68,7 @@ export async function analyze({files, atlas, levels = false, compare = false, de
   const [grid, boundaries] = atlas === undefined ? ["", ""] : await Promise.all([
     header(atlas?.grid, gridHash()), header(atlas?.boundaries, boundariesHash())
   ]);
-  const data = await Promise.all(inputs.map(bytes));
+  const data = await Promise.all(inputs.map(file => bytes(file)));
   const rows = [];
   const error = runBatch(data, grid, boundaries, levels, compare, targets, path, String(bearing ?? ""),
     line => rows.push(JSON.parse(line)));

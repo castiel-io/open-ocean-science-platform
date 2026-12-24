@@ -2,6 +2,12 @@ import { analyze } from "./argo.mjs";
 
 let grid;
 async function dispatch(data) {
+  if (data && Object.hasOwn(data, "series")) {
+    return (await import("./environment.mjs")).analyzeSeries(data);
+  }
+  if (data && Object.hasOwn(data, "terrain")) {
+    return (await import("./environment.mjs")).checkTerrain(data.terrain);
+  }
   if (data && Object.hasOwn(data, "grid")) {
     switch (data.grid) {
       case "build": {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { analyzeSeries, checkTerrain } from "./environment.mjs";
 import { analyze } from "./argo.mjs";
 import { search, buildGrid } from "./catalog.mjs";
 
@@ -63,4 +64,30 @@ test("a reusable grid reports immutable counts and supports independent queries"
   await assert.rejects(buildGrid(new Blob([text + "\nbad"])));
   assert.deepEqual(grid.query(), await search({index}));
   assert.equal(grid.query({near: "179,0,0"})[1].cycle, 1);
+});
+
+test("series input is bounded and a late error cannot yield partial records", async () => {
+  const csv = "period_s,depth_m,height_m\n8,30,2\n";
+  const data = {series: "waves", files: [new Blob([csv])]};
+  const [summary] = await analyzeSeries(data);
+  const rows = await analyzeSeries({...data, detail: true});
+  assert.deepEqual(summary, rows[0]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].kind, "regular_wave");
+  assert.equal(rows[1].flux_w_m, summary.mean_flux_w_m);
+  for (const file of [new Blob([csv + "bad"]), new Uint8Array([255]),
+      new Uint8Array(8388609), new ArrayBuffer(0)]) {
+    await assert.rejects(analyzeSeries({...data, files: [file]}));
+  }
+  await assert.rejects(analyzeSeries({...data, detail: 1}));
+  await assert.rejects(analyzeSeries({...data, series: "enso"}));
+  await assert.rejects(analyzeSeries({...data, series: "other"}));
+});
+
+test("empty terrain attachments cannot silently become absent", async () => {
+  const file = new Blob(["bad"]);
+  await assert.rejects(checkTerrain({file, coast: new Blob()}), /nonempty/);
+  await assert.rejects(checkTerrain({file, etopo: new Uint8Array(65537)}), /65536/);
+  await assert.rejects(checkTerrain({file, coast: file}), /coastline/);
+  await assert.rejects(checkTerrain({file}), /Argo/);
 });

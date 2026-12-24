@@ -128,6 +128,8 @@
 !/browser/engine/catalog.mbt
 !/browser/catalog.mjs
 !/browser/modules.test.mjs
+!/browser/environment.mjs
+!/browser/engine/environment.mbt
 !/analysis/
 /analysis/*
 !/analysis/moon.pkg

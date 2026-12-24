@@ -110,7 +110,7 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 ### 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[时序与地形模块](browser/environment.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -145,6 +145,17 @@ worker.postMessage({ id: 2, index, options });
 多次检索可从同一模块导入 `buildGrid`，用 `const catalog = await buildGrid(index)` 建立索引，再调用 `catalog.query(options)`。Worker 按请求顺序处理 `grid: "build"`（附 `index`，返回 `total`、`unlocated` 和 `counts`）、`grid: "query"`（附 `options`）和 `grid: "clear"`（释放索引）。每个 Worker 保存一份索引，新目录通过完整校验后才替换旧目录。
 
 构建完成后可运行 `node --test browser/modules.test.mjs`，用合成目录核对压缩、排序、查询隔离和错误处理。
+
+时序和地形也可在本地计算，文件格式与下文的命令行一致。两个方法都返回记录数组。示例中的 `station` 是解压后的气象表，`file`、`coast`、`etopo` 分别是剖面、海岸线和地形采样文件，后两项可省略。
+
+```js
+import { analyzeSeries, checkTerrain } from "./browser/environment.mjs";
+
+const waves = await analyzeSeries({series: "waves", files: [station], detail: true});
+const [location] = await checkTerrain({file, coast, etopo});
+worker.postMessage({id: 3, series: "tides", files: [observed, forecast]});
+worker.postMessage({id: 4, terrain: {file, coast, etopo}});
+```
 
 ## 核对观测位置、海岸与水深
 
