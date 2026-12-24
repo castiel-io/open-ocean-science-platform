@@ -179,6 +179,8 @@
 !/series/tides.mbt
 !/series/waves.mbt
 !/series/enso.mbt
+!/series/heat.mbt
+!/series/heat_wbtest.mbt
 !/series/series_wbtest.mbt
 !/cmd/series/
 /cmd/series/*

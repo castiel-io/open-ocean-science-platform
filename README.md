@@ -208,12 +208,14 @@ moon run cmd/series --target js -- --kind=tides observed.json forecast.json
 moon run cmd/series --target js -- --kind=waves --detail station.txt
 moon run cmd/series --target js -- --kind=waves regular.csv
 moon run cmd/series --target js -- --kind=enso oni.html roni.html
+moon run cmd/series --target js -- --kind=heat --detail h700.txt h2000.txt
 ```
 
 [时序分析](series/series.mbt)读取解压后的 UTF-8 文件，每份最多 8 MiB。默认输出一行 JSON 摘要，`--detail` 在其后附逐条记录。程序校验所需字段，未参与计算的气象数据不作质量判定。
 
 - 水位依次传入 CO-OPS 的 `hourly_height` 实测 JSON 和连续整点预报 JSON。请在下载时核对同站、同基准面、GMT 和米制，预报文件本身缺少这些标识。只用预报窗口之前的合格水位拟合，按同一批有效整点分别评估模型和官方预报。
 - 海浪可读 NDBC 历史标准气象表（18 列）。有效波高、主导周期、平均周期和波向分别计数，缺测保留为空。规则波另用表头为 `period_s,depth_m,height_m` 的 CSV 计算波长、波速和能流，不将浮标有效波高当作规则波高。
+- 年度热含量依次传入 [NOAA 全球海盆表](https://www.ncei.noaa.gov/access/global-ocean-heat-content/basin_heat_data.html)的 0–700 m 和 0–2,000 m 文件。表头不含深度，请核对顺序。结果分别给出全球、南北半球在完整时段与共同年份的首末差和等权线性趋势。年度值和标准误换算为 ZJ，趋势单位为 ZJ/年。两个深度范围重叠，不能相加。
 - 气候依次传入 CPC 的 ONI v6、RONI v6 两份 HTML 表。按中心月配对，分别标记连续冷暖季，统计分类不同的季节数。网页结构或覆盖期不符时请核对输入。
 
 ## 海浪进入浅水时，波高一定增加吗？

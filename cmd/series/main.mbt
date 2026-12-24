@@ -11,13 +11,17 @@ fn run() -> Unit raise {
       ),
     ],
     options=[
-      @argparse.OptionArg("kind", long="kind", about="waves, tides or enso"),
+      @argparse.OptionArg(
+        "kind",
+        long="kind",
+        about="waves, tides, enso or heat",
+      ),
     ],
     positionals=[
       @argparse.PositionArg(
         "files",
         num_args=@argparse.ValueRange(lower=1, upper=2),
-        about="waves: NDBC stdmet text or regular wave CSV. tides: CO-OPS hourly heights then predictions in metric GMT JSON, same station and datum. enso: CPC ONI v6 then RONI v6 HTML.",
+        about="waves: NDBC stdmet text or regular wave CSV. tides: CO-OPS hourly heights then predictions in metric GMT JSON, same station and datum. enso: CPC ONI v6 then RONI v6 HTML. heat: 0-700 m and 0-2000 m annual basin tables.",
       ),
     ],
   ).parse()

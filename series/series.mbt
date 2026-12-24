@@ -4,7 +4,8 @@
 /// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
 /// - waves: NDBC historical stdmet text or period_s,depth_m,height_m CSV.
 /// - enso: CPC ONI v6 page, then RONI v6 page (HTML).
-/// A malformed input fails the entire batch.
+/// - heat: annual 0–700 m and 0–2000 m basin heat tables, in that order.
+/// Invalid required fields fail the entire batch.
 pub fn analyze(
   kind : String,
   texts : Array[String],
@@ -20,7 +21,8 @@ pub fn analyze(
     ("tides", [observed, predicted]) =>
       tide_records(observed, predicted, detail)
     ("enso", [oni, roni]) => season_records(oni, roni, detail)
-    _ => fail("Expected one waves file, two tides files or two enso files.")
+    ("heat", [upper, full]) => heat_records(upper, full, detail)
+    _ => fail("Expected one waves file or two tides, enso or heat files.")
   }
 }
 
