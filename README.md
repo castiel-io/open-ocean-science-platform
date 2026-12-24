@@ -447,6 +447,16 @@ moon run cmd/series --target js -- --kind=heat --detail h700.txt h2000.txt
 - 年度热含量依次传入 [NOAA 全球海盆表](https://www.ncei.noaa.gov/access/global-ocean-heat-content/basin_heat_data.html)的 0–700 m 和 0–2,000 m 文件。表头不含深度，请核对顺序。结果分别给出全球、南北半球在完整时段与共同年份的首末差和等权线性趋势。年度值和标准误换算为 ZJ，趋势单位为 ZJ/年。两个深度范围重叠，不能相加。
 - 气候依次传入 CPC 的 ONI v6、RONI v6 两份 HTML 表。按中心月配对，分别标记连续冷暖季，统计分类不同的季节数。网页结构或覆盖期不符时请核对输入。
 
+### 自动选择分潮并检验四周稳定性
+
+```sh
+moon run cmd/series --target js -- --kind=tide-selection --detail hourly_height.json
+```
+
+输入同一站、同一基准面、GMT 时制和米制的 CO-OPS 逐小时实测水位，时间覆盖 95 天至 100,000 小时。浏览器调用 `analyzeSeries({series: "tide-selection", files: [station], detail: true})`。从首个 UTC 时间戳起每 28 天推进一次。每窗先用 60 天拟合原有 7 分潮和 12 分潮模型，在接下来同一周的相同有效小时比较 RMSE。仅当 12 分潮的 RMSE 比 7 分潮低 10⁻⁹ 米以上（严格大于）才选用 12 分潮。再用前 67 天重新拟合所选模型，逐周检验此后完全留出的 28 天。
+
+训练至少需要 1,152 个有效小时，验证周和各留出周分别至少 135 个。缺测不压缩时间。覆盖不足、拟合或评分失败时对应结果留空。`leads` 按预测第 1–4 周汇总，误差按有效小时等权，偏差为预测减观测。`switches` 仅在两个相邻窗口均成功选型时计数，`tail_hours` 表示尾部不足完整窗口的小时数。该检验用于回顾历史预测偏差，不用于导航或安全决策。
+
 ### 用逐日海温识别海洋热浪
 
 ```sh

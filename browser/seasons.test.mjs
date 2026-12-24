@@ -22,6 +22,21 @@ test("paired tide errors use UTC months, preserve holes and exclude holdout leve
   await assert.rejects(analyzeSeries({...query, files: [station, station]}));
 });
 
+test("a four-week holdout cannot influence tide selection", async () => {
+  const data = Array.from({length: 2280}, (_, hour) => ({
+    t: new Date(Date.UTC(2020, 0, 1, hour)).toISOString().slice(0, 16).replace("T", " "),
+    v: hour < 1608 ? "1" : "4", f: "0,0"
+  }));
+  const file = new Blob([JSON.stringify({metadata: {id:"demo"}, data})]);
+  const query = {series:"tide-selection", files:[file], detail:true};
+  const [summary, window] = await analyzeSeries(query);
+  assert.equal(summary.selected7, 1);
+  assert.equal(summary.scored_weeks, 4);
+  assert.equal(window.weeks[0].test_offset_hours, 1608);
+  assert.ok(summary.leads.every(x => Math.abs(x.errors.rmse_m - 3) < 1e-10));
+  await assert.rejects(analyzeSeries({...query, files:[file,file]}));
+});
+
 test("constant references, leap dates, cool bridges and missing SST samples stay distinct", async () => {
   const csv = rows => new Blob(["date,sst_c\n", rows.join("\n")]);
   const baseline = [];

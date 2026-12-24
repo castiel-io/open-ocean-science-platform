@@ -1,6 +1,7 @@
 ///|
 /// Read uncompressed text. The first row is a summary. Detail adds one row
 /// per prediction, sea state, wave case or paired season, in input order.
+/// - tide-selection: choose the model on a separate validation week before a four-week test.
 /// - constituents: one station, seven vs twelve terms on common hours.
 /// - backtest: one hourly_height JSON per station, independent windows.
 /// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
@@ -30,6 +31,7 @@ pub fn analyze(
     ("marine-extremes", [base, study]) => marine_extremes(base, study, detail)
     ("heat", [upper, full]) => heat_records(upper, full, detail)
     ("constituents", [s]) => compare_terms(s, detail)
+    ("tide-selection", [s]) => select_terms(s, detail)
     ("backtest", files) => backtest(files, detail)
     _ => fail("Unknown series or wrong number of files.")
   }

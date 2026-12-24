@@ -214,6 +214,8 @@
 !/series/rolling.mbt
 !/series/paired.mbt
 !/series/paired_wbtest.mbt
+!/series/selection.mbt
+!/series/selection_wbtest.mbt
 !/series/rolling_wbtest.mbt
 !/series/waves.mbt
 !/series/wave_events.mbt
