@@ -1,0 +1,7 @@
+import {
+  "castiel-io/tethys/cmd/localfile",
+  "castiel-io/tethys/pipeline",
+  "castiel-io/tethys/salinity",
+}
+
+supported_targets = "+js"

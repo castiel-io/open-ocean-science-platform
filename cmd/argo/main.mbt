@@ -68,11 +68,7 @@ fn run() -> Unit raise {
     None | Some([]) => None
     _ => raise @pipeline.Invalid("Expected one bearing.")
   }
-  let atlas = match args.values.get("atlas") {
-    None | Some([]) => None
-    Some([dir]) => Some(read_atlas(dir))
-    _ => raise @pipeline.Invalid("Expected one atlas directory.")
-  }
+  let atlas = optional_atlas(args.values.get("atlas"))
   @pipeline.run(
     files.length(),
     i => @localfile.read_file(files[i]),

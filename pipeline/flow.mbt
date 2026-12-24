@@ -12,7 +12,10 @@ pub const BOUNDARIES_SHA256 : String = "6c0ceff0c3a85fa6f4036793eb325ea61942fb58
 
 ///|
 /// Validate the whole batch before writing any output.
-fn load(count : Int32, read : (Int32) -> Bytes) -> Array[@reader.Profile] raise {
+pub fn load(
+  count : Int32,
+  read : (Int32) -> Bytes,
+) -> Array[@reader.Profile] raise {
   guard count >= 1 && count <= 32 else {
     raise Invalid("Expected 1 to 32 input files.")
   }
@@ -49,7 +52,8 @@ fn load(count : Int32, read : (Int32) -> Bytes) -> Array[@reader.Profile] raise 
 }
 
 ///|
-fn analyze(
+/// Preserve profile positions in the result, including excluded records.
+pub fn analyze(
   rows : Array[@reader.Profile],
   atlas : @salinity.Atlas,
 ) -> Array[@changes.Cast?] raise {

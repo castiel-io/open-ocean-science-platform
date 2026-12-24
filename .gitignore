@@ -166,6 +166,11 @@
 /cmd/localfile/*
 !/cmd/localfile/moon.pkg
 !/cmd/localfile/localfile.mbt
+!/cmd/localatlas/
+/cmd/localatlas/*
+!/cmd/localatlas/moon.pkg
+!/cmd/localatlas/atlas.mbt
+!/cmd/localatlas/atlas_wbtest.mbt
 !/terrain/
 /terrain/*
 !/terrain/moon.pkg

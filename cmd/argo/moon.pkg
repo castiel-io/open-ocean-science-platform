@@ -1,4 +1,5 @@
 import {
+  "castiel-io/tethys/cmd/localatlas",
   "castiel-io/tethys/cmd/localfile",
   "castiel-io/tethys/pipeline",
   "castiel-io/tethys/salinity",
