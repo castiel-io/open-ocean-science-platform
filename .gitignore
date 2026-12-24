@@ -115,6 +115,16 @@
 /cmd/optics/*
 !/cmd/optics/moon.pkg
 !/cmd/optics/main.mbt
+!/docs/estuary.md
+!/estuary/
+/estuary/*
+!/estuary/plume.mbt
+!/estuary/plume_wbtest.mbt
+!/estuary/moon.pkg
+!/cmd/estuary/
+/cmd/estuary/*
+!/cmd/estuary/main.mbt
+!/cmd/estuary/moon.pkg
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
