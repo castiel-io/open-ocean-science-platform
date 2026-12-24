@@ -90,6 +90,7 @@ fn mesh_request(fields : Map[String, Json]) -> Mesh raise {
 }
 
 ///|
+/// op=patch joins adjacent grids and projects optional scalar depth layers.
 /// op=view selects tiles from a perspective camera under explicit limits.
 /// op=schedule takes a view, resident (MRU first) and pending tile keys,
 /// capacity, max_loads and max_pending. Apply cancellations and evictions
@@ -110,6 +111,7 @@ pub fn execute(request : String) -> Json raise {
   let mesh = match op {
     "view" => return view_request(fields).report()
     "schedule" => return schedule_request(fields)
+    "patch" => return patch_request(fields)
     "tile" => {
       keys(fields, ["level", "lon", "lat"])
       guard doc is { "lon": Number(lon, ..), "lat": Number(lat, ..), .. } else {

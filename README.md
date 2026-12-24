@@ -264,6 +264,26 @@ const frame = surface({op: "schedule", view: camera, capacity: 256,
 
 `resident` 按最近使用在前排列，`pending` 记录在途请求，均使用 `{level, x, y}`。容量为 16–2048 格，含在途预留。目标格最多占一半容量，以便保留父格。每次可新载 0–64 格，最多同时在途 1–128 格。宿主先执行 `cancel/evict`，保留 `keep/wait`，再执行 `load`，下次传回实际状态。调度器本身不下载文件。`coverage` 每项的 `source` 是已到位的本格或最近祖先，缺失时为空。祖先数据需按目标格裁切重采样再拼接。不同数据源和采样规格分别调度。
 
+### 连续地形和定深数据层
+
+使用同一坐标原点拼接一组瓦片。下例包含一块粗网格和紧邻它的两块细网格，演示两层标量的投影。
+
+~~~js
+import { surface } from "./browser/surface.mjs";
+const grids = [[1, 2, 1], [2, 6, 2], [2, 6, 3]].map(([level, x, y]) => ({
+  level, x, y, heights_m: Array(9).fill(-500),
+  values: [Array(9).fill(19), Array(9).fill(12)]
+}));
+const patch = surface({ op: "patch", origin_m: [6371001, 0, 0],
+  n: 3, depths_m: [10, 100], grids });
+~~~
+
+每个网格从西南角开始，先向东再向北排列。n 为 3–65 的奇数。heights_m 以米计，向上为正。depths_m 可省略或指定最多 16 个严格递增的水深（0–12000 米），values 按深度提供同一变量的各层数据。空值用 null。输入和展开后的格点数分别乘以层数加一，均不得超过 32768。单次请求仍受 262144 个 UTF-16 码元的约束。
+
+传入调度结果的 coverage 时，使用 grids 中已加载的本格或祖先网格，按目标范围双线性重采样。参与插值的节点有缺测时该值留空。source 为空的目标列入 missing。省略 coverage 时直接按 grids 拼接。相邻目标最多相差一级，细边的中间节点同时进入粗侧三角形。共点采用来源等级更高的数据，在同一节点并列最高等级的来源须一致。多个独立请求间不共享边界，需一起拼接的相邻格应放在同一请求中。
+
+terrain 和 layers 共享节点编号，tiles 中的 indices 将各格采样点对应到全局编号。terrain.values 表示高程。陆地、海底以下和缺测处不输出对应层的三角形。high_m 和 low_m 分别保留相对原点的单精度高位和余量，各分量用双精度相加再加回 origin_m 可恢复地心坐标。深度为节点处的径向深度，三角面内部仍采用平面近似。
+
 ## 比较两处相同深度的海水
 
 ```sh

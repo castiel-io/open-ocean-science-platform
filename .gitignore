@@ -140,6 +140,7 @@
 !/browser/modules.test.mjs
 !/browser/seasons.test.mjs
 !/browser/view.test.mjs
+!/browser/patch.test.mjs
 !/browser/schedule.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
@@ -227,6 +228,9 @@
 !/surface/moon.pkg
 !/surface/tile.mbt
 !/surface/mesh.mbt
+!/surface/patch.mbt
+!/surface/patch_data.mbt
+!/surface/patch_wbtest.mbt
 !/surface/pick.mbt
 !/surface/request.mbt
 !/surface/camera.mbt
