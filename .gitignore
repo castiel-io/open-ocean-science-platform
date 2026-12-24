@@ -77,3 +77,8 @@
 !/column/moon.pkg
 !/column/diagnostics.mbt
 !/column/diagnostics_wbtest.mbt
+!/changes/
+/changes/*
+!/changes/moon.pkg
+!/changes/compare.mbt
+!/changes/compare_wbtest.mbt
