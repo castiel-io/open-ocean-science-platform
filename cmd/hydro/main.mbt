@@ -29,6 +29,11 @@ fn run() -> Unit raise {
         about="Section along 2..32 ordered files. Supply 1..64 increasing depths in metres.",
       ),
       @argparse.OptionArg(
+        "front",
+        long="front",
+        about="Screen adjacent stations at section depths, e.g. ct,0.005. Absolute threshold per km for ct, sa, rho or sigma0.",
+      ),
+      @argparse.OptionArg(
         "flow",
         long="flow",
         about="Reference pressure and 1..64 targets in dbar. Two stations within 24 hours, positive left of file order.",
@@ -47,6 +52,7 @@ fn run() -> Unit raise {
   }
   let window = option(args.values.get("window"))
   let section = option(args.values.get("section"))
+  let front = option(args.values.get("front"))
   let flow = option(args.values.get("flow"))
   let atlas = @localatlas.read_atlas(option(args.values.get("atlas")))
   let files = []
@@ -61,7 +67,7 @@ fn run() -> Unit raise {
     remaining -= data.length()
     files.push(data)
   }
-  let result = @water.run(files, atlas, window, flow, section~)
+  let result = @water.run(files, atlas, window, flow, section~, front~)
   for row in result {
     println(row.stringify())
   }

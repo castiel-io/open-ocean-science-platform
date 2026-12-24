@@ -233,6 +233,8 @@
 !/hydro/run.mbt
 !/hydro/section.mbt
 !/hydro/section_wbtest.mbt
+!/hydro/front.mbt
+!/hydro/front_wbtest.mbt
 !/cmd/hydro/
 /cmd/hydro/*
 !/cmd/hydro/moon.pkg

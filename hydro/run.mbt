@@ -59,6 +59,7 @@ fn parse_pressures(text : String) -> (Double, Array[Double]) raise {
 /// kg/m³. Empty window selects 10,700,10,0.03. Optional flow is reference
 /// pressure followed by target pressures in dbar. File order defines A→B.
 /// Optional section depths are increasing metres below the sea surface.
+/// A front criterion selects a property and absolute gradient threshold per kilometre.
 /// Reject the complete request on a bad file or unsupported flow section.
 pub fn run(
   files : Array[Bytes],
@@ -66,12 +67,21 @@ pub fn run(
   window : String,
   flow : String,
   section~ : String = "",
+  front~ : String = "",
 ) -> Array[Json] raise {
   let w = parse_window(window)
   let grid = if section.is_empty() {
     None
   } else {
     Some(section_depths(section))
+  }
+  let rule = if front.is_empty() {
+    None
+  } else {
+    guard grid is Some(_) else {
+      raise @pipeline.Invalid("A front threshold requires section depths.")
+    }
+    Some(criterion(front))
   }
   let request = if flow.is_empty() {
     None
@@ -107,6 +117,11 @@ pub fn run(
     let sites = transect(rows, converted, depths, files.length())
     for i, site in sites {
       result.push(section_row(site, i, depths))
+    }
+    if rule is Some(limit) {
+      for row in front_rows(sites, depths, limit) {
+        result.push(row)
+      }
     }
   }
   result
