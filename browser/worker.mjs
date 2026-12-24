@@ -25,6 +25,13 @@ async function dispatch(data) {
         cache = await openCache(data.file);
         return [{kind: "cache", total: cache.total, blocks: cache.blocks}];
       }
+      case "update": {
+        if (!cache) throw new Error("Open a catalog cache first.");
+        const result = await cache.update(data.changes);
+        const { openCache } = await import("./cache.mjs");
+        cache = await openCache(result.file);
+        return [{kind: "cache", total: cache.total, blocks: cache.blocks, ...result}];
+      }
       case "query":
         if (!cache) throw new Error("Open a catalog cache first.");
         return cache.query(data.options);

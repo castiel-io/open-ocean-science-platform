@@ -131,7 +131,9 @@
 !/browser/catalog.mjs
 !/browser/cache.mjs
 !/browser/cache.test.mjs
+!/browser/update.test.mjs
 !/browser/engine/cache.mbt
+!/browser/engine/update.mbt
 !/browser/modules.test.mjs
 !/browser/seasons.test.mjs
 !/browser/view.test.mjs
@@ -159,6 +161,8 @@
 !/catalog/cache.mbt
 !/catalog/cache_wbtest.mbt
 !/catalog/track.mbt
+!/catalog/update.mbt
+!/catalog/update_wbtest.mbt
 !/catalog/track_wbtest.mbt
 !/cmd/catalog/
 /cmd/catalog/*

@@ -62,6 +62,22 @@ moon run cmd/catalog --target js --release -- --near=-179,0,600 --limit=0 ar_ind
 
 重复查询同一目录时，可向 [GridBuilder](catalog/grid.mbt) 分块传入解压后的内容，调用 `finish()` 建立内存索引。`grid.query(options)` 先筛 5° 网格，再逐条核对；`scanned` 只统计候选记录。`grid.counts()` 由南向北排列 36 行，每行自西向东 72 格，±180° 同归首列。`grid.unlocated` 单列缺位置或坐标越界的记录。索引保留全部记录，单次查询或内存有限时宜用流式扫描。
 
+### 增量更新本地浮标缓存
+
+```js
+import { openCache } from "./browser/cache.mjs";
+const base = await openCache(cacheFile);
+const result = await base.update({ upsert: changedRows, remove: removedPaths });
+const next = await openCache(result.file);
+const replay = await base.update(result.patch);
+```
+
+`upsert` 接受无表头、无换行的 GDAC 核心目录八列记录，`remove` 接受精确相对路径。未提及的行保留，已有记录原位替换，新路径按请求顺序追加。改名时显式删除旧路径并新增新路径。相同行计入 `unchanged`，有差异的行必须有更新的 `date_update`。同一请求重复路径、原缓存中目标重名、删除目标不存在、读取到损坏的块都会让整批失败。每批 1–4096 项，每项最多 4096 个 ASCII 字符，总计最多 4 MiB。改写旧块超过 32 MiB 时请拆分批次。
+
+缓存打开后，更新只读取相关浮标的数据块并重写目录。结果含新缓存 `file`、可单独保存的补丁 `patch` 和 `scanned/inserted/replaced/removed/unchanged` 计数。原文件不变。重放补丁需要保留对应的原缓存，连续补丁按顺序应用。补丁校验使用 Web Crypto，需要安全上下文，可检测错配和意外损坏，不能验证来源。请使用可信的本地数据。
+
+Worker 打开缓存后发送 `{id, cache: "update", changes: {upsert, remove}}`，也可将 `changes` 换成补丁 Blob。成功时自动切换到新缓存并返回更新结果，失败时保留上次打开的缓存。
+
 ### 从目录重建浮标轨迹
 
 ```sh
