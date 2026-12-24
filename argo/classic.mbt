@@ -1,0 +1,243 @@
+// CDF-1, classic big-endian layout. See the Unidata NetCDF classic format
+// specification. Decode only after all declared extents have been checked.
+
+///|
+const LIMIT : Int32 = 16777216
+
+///|
+priv struct Header {
+  data : Bytes
+  mut cursor : Int32
+  mut attributes_left : Int32
+}
+
+///|
+priv struct Attribute {
+  kind : Int32
+  offset : Int32
+  count : Int32
+}
+
+///|
+priv struct Column {
+  axes : Array[String]
+  kind : Int32
+  offset : Int32
+  size : Int32
+  payload : Int32
+  attributes : Map[String, Attribute]
+}
+
+///|
+priv struct File {
+  bytes : Bytes
+  sizes : Map[String, Int32]
+  columns : Map[String, Column]
+}
+
+///|
+fn be32(b : Bytes, i : Int32) -> Int32 {
+  (b[i].to_int() << 24) |
+  (b[i + 1].to_int() << 16) |
+  (b[i + 2].to_int() << 8) |
+  b[i + 3].to_int()
+}
+
+///|
+fn real32(b : Bytes, i : Int32) -> Double {
+  Float::reinterpret_from_int(be32(b, i)).to_double()
+}
+
+///|
+fn real64(b : Bytes, i : Int32) -> Double {
+  let hi = be32(b, i).to_int64() << 32
+  let lo = be32(b, i + 4).reinterpret_as_uint().to_int64()
+  (hi | lo).reinterpret_as_double()
+}
+
+///|
+fn Header::number(self : Header, max : Int32) -> Int32 raise {
+  guard self.cursor <= self.data.length() - 4 else { fail("truncated header") }
+  let n = be32(self.data, self.cursor)
+  guard n >= 0 && n <= max else { fail("unsupported CDF count or offset") }
+  self.cursor += 4
+  n
+}
+
+///|
+fn Header::list(self : Header, tag : Int32, max : Int32) -> Int32 raise {
+  let code = self.number(12)
+  let n = self.number(max)
+  guard code == tag || (code == 0 && n == 0) else { fail("invalid CDF list") }
+  n
+}
+
+///|
+fn padded(n : Int32) -> Int32 {
+  (n + 3) / 4 * 4
+}
+
+///|
+fn Header::take(self : Header, n : Int32) -> Int32 raise {
+  let start = self.cursor
+  let size = padded(n)
+  guard size <= self.data.length() - start else {
+    fail("truncated header data")
+  }
+  for i in (start + n)..<(start + size) {
+    guard self.data[i] == 0 else { fail("nonzero header padding") }
+  }
+  self.cursor += size
+  start
+}
+
+///|
+fn Header::name(self : Header) -> String raise {
+  let n = self.number(256)
+  guard n > 0 else { fail("empty CDF identifier") }
+  let start = self.take(n)
+  for i in start..<(start + n) {
+    let c = self.data[i]
+    guard (c >= b'A' && c <= b'Z') ||
+      (c >= b'a' && c <= b'z') ||
+      (c >= b'0' && c <= b'9') ||
+      c == b'_' ||
+      c == b'.' ||
+      c == b'-' else {
+      fail("unsupported CDF identifier")
+    }
+  }
+  @utf8.decode(self.data[start:start + n])
+}
+
+///|
+fn width(kind : Int32) -> Int32 raise {
+  match kind {
+    1 | 2 => 1
+    3 => 2
+    4 | 5 => 4
+    6 => 8
+    _ => fail("invalid CDF type")
+  }
+}
+
+///|
+fn Header::attributes(self : Header) -> Map[String, Attribute] raise {
+  let n = self.list(12, 256)
+  guard n <= self.attributes_left else { fail("too many attributes") }
+  self.attributes_left -= n
+  let result : Map[String, Attribute] = Map([])
+  for _ in 0..<n {
+    let key = self.name()
+    guard !result.contains(key) else { fail("duplicate attribute") }
+    let kind = self.number(6)
+    let w = width(kind)
+    let count = self.number(LIMIT / w)
+    let offset = self.take(w * count)
+    result[key] = { kind, offset, count, }
+  }
+  result
+}
+
+///|
+fn parse_file(data : Bytes) -> File raise {
+  guard data.length() <= LIMIT && data.has_prefix(b"CDF\x01") else {
+    fail("expected CDF-1, at most 16 MiB")
+  }
+  let h : Header = { data, cursor: 4, attributes_left: 4096, }
+  let records = h.number(LIMIT)
+  let dims : Array[String] = []
+  let sizes : Map[String, Int32] = Map([])
+  let mut unlimited = false
+  let dim_count = h.list(10, 64)
+  for _ in 0..<dim_count {
+    let key = h.name()
+    let n = h.number(LIMIT)
+    guard !sizes.contains(key) && (n != 0 || !unlimited) else {
+      fail("invalid dimensions")
+    }
+    if n == 0 {
+      unlimited = true
+    }
+    sizes[key] = n
+    dims.push(key)
+  }
+  ignore(h.attributes())
+  let columns : Map[String, Column] = Map([])
+  let fixed : Array[Column] = []
+  let history : Array[Column] = []
+  let count = h.list(11, 256)
+  for _ in 0..<count {
+    let key = h.name()
+    guard !columns.contains(key) else { fail("duplicate variable") }
+    let axes : Array[String] = []
+    let mut elements = 1
+    let mut record = false
+    let rank = h.number(16)
+    for i in 0..<rank {
+      let id = h.number(dim_count - 1)
+      let axis = dims[id]
+      axes.push(axis)
+      let n = sizes[axis]
+      if n == 0 {
+        guard i == 0 else { fail("misplaced record dimension") }
+        record = true
+      } else {
+        guard elements <= LIMIT / n else { fail("variable shape too large") }
+        elements *= n
+      }
+    }
+    let attributes = h.attributes()
+    guard !attributes.contains("scale_factor") &&
+      !attributes.contains("add_offset") else {
+      fail("packed variables are unsupported")
+    }
+    let kind = h.number(6)
+    let w = width(kind)
+    guard elements <= LIMIT / w else { fail("variable too large") }
+    let payload = elements * w
+    let size = h.number(LIMIT)
+    let offset = h.number(LIMIT)
+    guard size == padded(payload) && offset % 4 == 0 else {
+      fail("invalid variable layout")
+    }
+    let c : Column = { axes, kind, offset, size, payload, attributes, }
+    columns[key] = c
+    if record {
+      history.push(c)
+    } else {
+      fixed.push(c)
+    }
+  }
+  // CDF permits record declarations mixed with fixed ones, while the data
+  // region stores all fixed arrays first. Only fixed arrays are decoded.
+  let mut end = h.cursor
+  for c in fixed {
+    guard c.offset >= end && c.size <= data.length() - c.offset else {
+      fail("overlapping or truncated fixed variable")
+    }
+    end = c.offset + c.size
+  }
+  if history.is_empty() {
+    guard records == 0 else { fail("record count without variables") }
+  } else {
+    let first = history[0].offset
+    guard first >= end && first <= data.length() else {
+      fail("invalid record start")
+    }
+    let mut stride = 0
+    for c in history {
+      guard c.offset == first + stride && c.size <= LIMIT - stride else {
+        fail("invalid record layout")
+      }
+      stride += c.size
+    }
+    if history.length() == 1 {
+      stride = history[0].payload
+    }
+    guard records <= (data.length() - first) / stride else {
+      fail("truncated record data")
+    }
+  }
+  { bytes: data, sizes, columns, }
+}

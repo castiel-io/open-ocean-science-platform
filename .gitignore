@@ -88,3 +88,9 @@
 !/salinity/atlas.mbt
 !/salinity/salinity.mbt
 !/salinity/salinity_wbtest.mbt
+!/argo/
+/argo/*
+!/argo/moon.pkg
+!/argo/classic.mbt
+!/argo/profile.mbt
+!/argo/reader_wbtest.mbt
