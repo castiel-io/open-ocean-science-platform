@@ -1,0 +1,8 @@
+import {
+  "castiel-io/tethys/tides" @tide,
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/string",
+  "moonbitlang/core/math",
+}
+
+pkgtype(kind: "executable")

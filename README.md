@@ -13,6 +13,7 @@
 ```sh
 moon run cmd/profile
 moon run cmd/waves
+moon run cmd/tides
 moon run cmd/enso
 moon test
 ```
@@ -57,6 +58,16 @@ moon run cmd/waves -- --period 10 --height 0.1
 从 200 米水深处出发，指定规则波周期（秒）与波峰至波谷的高度（米）。默认算例中，波高从 0.100 米降至水深 20 米处的 0.092 米，再升至水深 2 米处的 0.135 米。群速先升后降，每米波峰宽度的能量通量保持约 98.05 W。
 
 [计算函数](waves/dispersion.mbt)求解有限水深的[线性波色散关系](https://coastalwiki.org/wiki/Shallow-water_wave_theory)，假设波浪垂直于等深线传播，海底缓变，无流、无耗散、无反射。密度取 1,025 kg/m³，重力加速度取 9.80665 m/s²。局部波高超过水深的 10% 或波长的 5% 时输出 NA。[测试](waves/dispersion_wbtest.mbt)覆盖深浅水极限和能量通量守恒。此模型未模拟破碎或实际海况。
+
+## 用前 60 天水位预测下一天
+
+```sh
+moon run cmd/tides -- --hours 24 --residual 0.08
+```
+
+[七分潮拟合](tides/harmonic.mbt)使用合成逐小时水位，最后 24 小时留作检验。输出 CSV 逐时列出水位、预测及误差，末行汇总偏差、平均绝对误差和均方根误差。将 `--residual` 设为 0 可以去掉模型之外的 73 小时周期扰动，设为 0.08 则加入振幅 8 cm 的扰动。`--hours` 可取 1–168。
+
+使用自己的水位序列时，向 `fit` 传入同一时间原点和高程基准的观测，以小时和米为单位。保留缺测造成的时间间隔。模型未做天文和气象订正，仅供方法验证，不能用于航行或预警。
 
 ## 连续几个季节才标记暖段？
 

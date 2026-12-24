@@ -46,6 +46,15 @@
 /cmd/enso/*
 !/cmd/enso/moon.pkg
 !/cmd/enso/main.mbt
+!/tides/
+/tides/*
+!/tides/moon.pkg
+!/tides/harmonic.mbt
+!/tides/harmonic_wbtest.mbt
+!/cmd/tides/
+/cmd/tides/*
+!/cmd/tides/moon.pkg
+!/cmd/tides/main.mbt
 !/seawater/
 /seawater/*
 !/seawater/moon.pkg
