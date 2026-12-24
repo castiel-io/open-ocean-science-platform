@@ -37,6 +37,10 @@
 !/cmd/argo/
 /cmd/argo/*
 !/cmd/argo/moon.pkg
+!/cmd/cf/
+/cmd/cf/*
+!/cmd/cf/main.mbt
+!/cmd/cf/moon.pkg
 !/cmd/argo/main.mbt
 !/cmd/argo/atlas.mbt
 !/cmd/argo/report_wbtest.mbt
@@ -113,6 +117,8 @@
 /argo/*
 !/argo/moon.pkg
 !/argo/classic.mbt
+!/argo/cf.mbt
+!/argo/cf_wbtest.mbt
 !/argo/profile.mbt
 !/argo/reader_wbtest.mbt
 !/observations/

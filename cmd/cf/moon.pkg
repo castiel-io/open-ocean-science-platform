@@ -1,0 +1,9 @@
+import {
+  "castiel-io/tethys/argo",
+  "castiel-io/tethys/cmd/localfile",
+  "moonbitlang/core/argparse",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+js"

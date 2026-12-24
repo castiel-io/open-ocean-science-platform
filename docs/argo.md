@@ -95,3 +95,17 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 `delta` 按后周期减前周期给出五项海水性质的差值。`method_a` 和 `method_b` 标明实测层位（`sample`）、线性插值（`linear`）、中间缺层或间隔超过 100 m（`gap`）、超出覆盖（`outside`）。任一侧缺测，五项差值均为 `null`。
 
 示例中两次观测相距约 37.75 km。10 m 处保守温度升高约 3.79 °C，声速增加约 11.15 m/s，2,000 m 超出观测范围。两次时间均为估算值，差值也包含采样位置变化的影响。
+
+### 探测容器格式，读取带缩放和缺测标记的数值变量
+
+```sh
+moon run cmd/cf --target js -- D5900400_001.nc
+moon run cmd/cf --target js -- D5900400_001.nc --variable=TEMP_ADJUSTED --units=K
+moon run cmd/cf --target js -- D5900400_001.nc --variable=PRES_ADJUSTED --units=Pa
+```
+
+第一条命令只检查文件签名，返回 CDF‑1、CDF‑2、CDF‑5、[HDF5](https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t3.html) 或未知格式。签名不保证文件完整，也不能据此认定 HDF5 文件属于 NetCDF‑4。当前不解码 HDF5、NetCDF‑4 或 CDF‑5 变量。
+
+[`read_variable`](../argo/cf.mbt) 支持 16 MiB 以内的 CDF‑1 和 CDF‑2，包括定长数组和交错记录。所选变量须为一维或二维的有符号字节、短整数、整数、单精度或双精度数，最多 262,144 个元素。`axes` 和 `shape` 保留维度顺序与长度，`values` 按文件顺序展开，最后一维变化最快。
+
+读取时按 [CF 数据打包约定](https://cfconventions.org/cf-conventions/cf-conventions.html#packed-data)先在原始值上检查 `_FillValue`、`missing_value`（最多 16 个）、显式 `valid_range` 或 `valid_min`、`valid_max`，缺测、越界和非有限值保留为 `null`。有效值先乘 `scale_factor` 再加 `add_offset`，两者如同时提供，须为同类型浮点标量。默认保留原单位，支持开尔文与摄氏度、分巴与帕、米与千米之间的显式转换。此接口不执行 Argo 质量控制，筛选合格观测仍用 `cmd/argo`。

@@ -21,6 +21,7 @@ priv struct Attribute {
 ///|
 priv struct Column {
   axes : Array[String]
+  record : Bool
   kind : Int32
   offset : Int32
   size : Int32
@@ -34,6 +35,8 @@ priv struct File {
   sizes : Map[String, Int32]
   columns : Map[String, Column]
   profile_stride : Int32
+  records : Int32
+  record_stride : Int32
 }
 
 ///|
@@ -141,7 +144,7 @@ fn Header::attributes(self : Header) -> Map[String, Attribute] raise {
 }
 
 ///|
-fn parse_file(data : Bytes) -> File raise {
+fn parse_file(data : Bytes, allow_packed~ : Bool = false) -> File raise {
   let wide = data.has_prefix(b"CDF\x02")
   guard data.length() <= LIMIT && (wide || data.has_prefix(b"CDF\x01")) else {
     fail("expected CDF-1 or CDF-2, at most 16 MiB")
@@ -190,8 +193,11 @@ fn parse_file(data : Bytes) -> File raise {
       }
     }
     let attributes = h.attributes()
-    guard !attributes.contains("scale_factor") &&
-      !attributes.contains("add_offset") else {
+    guard allow_packed ||
+      (
+        !attributes.contains("scale_factor") &&
+        !attributes.contains("add_offset")
+      ) else {
       fail("packed variables are unsupported")
     }
     let kind = h.number(6)
@@ -208,7 +214,7 @@ fn parse_file(data : Bytes) -> File raise {
     guard size == padded(payload) && offset % 4 == 0 else {
       fail("invalid variable layout")
     }
-    let c : Column = { axes, kind, offset, size, payload, attributes, }
+    let c : Column = { axes, record, kind, offset, size, payload, attributes, }
     columns[key] = c
     if record {
       record_fields.push(c)
@@ -226,6 +232,7 @@ fn parse_file(data : Bytes) -> File raise {
     end = c.offset + c.size
   }
   let mut profile_stride = 0
+  let mut record_stride = 0
   if record_fields.is_empty() {
     guard records == 0 else { fail("record count without variables") }
   } else {
@@ -246,6 +253,7 @@ fn parse_file(data : Bytes) -> File raise {
     guard records <= (data.length() - first) / stride else {
       fail("truncated record data")
     }
+    record_stride = stride
     // Only N_PROF may be unlimited for decoded fields. History variables
     // can still be records when all profile fields use fixed dimensions.
     if sizes.get("N_PROF") == Some(0) {
@@ -256,5 +264,5 @@ fn parse_file(data : Bytes) -> File raise {
       sizes["N_PROF"] = records
     }
   }
-  { bytes: data, sizes, columns, profile_stride, }
+  { bytes: data, sizes, columns, profile_stride, records, record_stride, }
 }
