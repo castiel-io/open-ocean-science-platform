@@ -72,6 +72,8 @@ pub fn run(
   sigma~ : String = "",
   transport~ : String = "",
   modes~ : String = "",
+  objective~ : String = "",
+  domain~ : String = "",
 ) -> Array[Json] raise {
   let w = parse_window(window)
   let grid = if section.is_empty() {
@@ -111,6 +113,14 @@ pub fn run(
     }
     Some(parse_pressures(flow))
   }
+  let mapping = if objective.is_empty() && domain.is_empty() {
+    None
+  } else {
+    guard grid is Some(z) else {
+      raise @pipeline.Invalid("Objective mapping requires section depths.")
+    }
+    Some(grid_plan(objective, domain, z.length()))
+  }
   let rows = @pipeline.load(files.length(), i => files[i])
   let converted = @pipeline.analyze(rows, atlas)
   let casts = []
@@ -149,6 +159,11 @@ pub fn run(
     let sites = transect(rows, converted, depths, files.length())
     for i, site in sites {
       result.push(section_row(site, i, depths))
+    }
+    if mapping is Some(plan) {
+      for row in objective_rows(sites, depths, plan) {
+        result.push(row)
+      }
     }
     if blend is Some(cfg) {
       for row in between_rows(sites, depths, cfg) {

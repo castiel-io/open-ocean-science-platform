@@ -44,6 +44,16 @@ fn run() -> Unit raise {
         about="Screen adjacent stations at section depths, e.g. ct,0.005. Absolute threshold per km for ct, sa, rho or sigma0.",
       ),
       @argparse.OptionArg(
+        "objective",
+        long="objective",
+        about="field,background,signal_sd,observation_sd,length_km,radius_km. Use ct, sa or sigma0 at --section depths.",
+      ),
+      @argparse.OptionArg(
+        "domain",
+        long="domain",
+        about="west,south,east,north,nx,ny for --objective. West > east crosses the dateline.",
+      ),
+      @argparse.OptionArg(
         "modes",
         long="modes",
         about="Internal waves in a stably stratified slab. Supply top_m,bottom_m and 1..8 hydrostatic modes.",
@@ -75,6 +85,8 @@ fn run() -> Unit raise {
   let between = option(args.values.get("between"))
   let sigma = option(args.values.get("sigma"))
   let front = option(args.values.get("front"))
+  let objective = option(args.values.get("objective"))
+  let domain = option(args.values.get("domain"))
   let modes = option(args.values.get("modes"))
   let transport = option(args.values.get("transport"))
   let flow = option(args.values.get("flow"))
@@ -102,6 +114,8 @@ fn run() -> Unit raise {
     sigma~,
     transport~,
     modes~,
+    objective~,
+    domain~,
   )
   for row in result {
     println(row.stringify())
