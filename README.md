@@ -42,6 +42,19 @@ moon run cmd/profile -- --near=-133,-32,100
 
 边界按西、南、东、北排列，西界大于东界时跨越 180° 经线。[半径查询](profiles/near.mbt)依次输入经度、纬度、半径（km），按半径 6,371 km 的球体算大圆距离，由近到远显示。默认查询仓库提供的两条剖面。[批量查询](profiles/near.mbt)可复用 5° 网格索引，默认只接收位置质量码 1，允许显式纳入估算位置（8）。[水层与地形核查](docs/浮标案例与验证.md#水层与地形核查)列出更多观测的独立对照。
 
+## 直接读取 Argo 文件
+
+准备 Node.js 24，将 Argo 浮标 5900400 的[第 1 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc)和[第 10 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc)保存到当前目录。
+
+```sh
+moon run cmd/argo --target js -- D5900400_001.nc D5900400_010.nc
+moon run cmd/argo --target js -- --levels D5900400_001.nc
+```
+
+[读取器](argo/profile.mbt)支持 [Argo 3.1 核心剖面](https://argo.ucsd.edu/data/how-to-use-argo-files/)的 [CDF-1](https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html) 固定维字段。每批 1–32 个文件，每个至多 16 MiB，合计至多 20 万个观测层位。仅采纳延时模式 D 的调整值，要求位置及温盐压质量码均为 1，时间质量码为 1 或 8（估算）。不支持打包变量、CDF-2 或 NetCDF-4。
+
+输出为 JSON Lines，每条 `profile` 保留采样方式、质量码、通过层数和各类剔除数。`--levels` 增加通过的 `level` 和逐层剔除的 `rejected`，剖面与层号从 0 开始。整条跳过的剖面只给出状态。重复输入或文件损坏时整批报错。
+
 ## 比较两处相同深度的海水
 
 ```sh

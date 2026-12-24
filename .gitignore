@@ -20,6 +20,12 @@
 /cmd/cli/*
 !/cmd/cli/moon.pkg
 !/cmd/cli/status.mbt
+!/cmd/argo/
+/cmd/argo/*
+!/cmd/argo/moon.pkg
+!/cmd/argo/main.mbt
+!/cmd/argo/report.mbt
+!/cmd/argo/report_wbtest.mbt
 !/cmd/profile/
 /cmd/profile/*
 !/cmd/profile/moon.pkg
