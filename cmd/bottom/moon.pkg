@@ -1,0 +1,11 @@
+import {
+  "castiel-io/tethys/acoustics",
+  "castiel-io/tethys/cmd/localfile",
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+js"
