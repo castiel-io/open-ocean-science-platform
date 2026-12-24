@@ -109,3 +109,5 @@ moon run cmd/cf --target js -- D5900400_001.nc --variable=PRES_ADJUSTED --units=
 [`read_variable`](../argo/cf.mbt) 支持 16 MiB 以内的 CDF‑1 和 CDF‑2，包括定长数组和交错记录。所选变量须为一维或二维的有符号字节、短整数、整数、单精度或双精度数，最多 262,144 个元素。`axes` 和 `shape` 保留维度顺序与长度，`values` 按文件顺序展开，最后一维变化最快。
 
 读取时按 [CF 数据打包约定](https://cfconventions.org/cf-conventions/cf-conventions.html#packed-data)先在原始值上检查 `_FillValue`、`missing_value`（最多 16 个）、显式 `valid_range` 或 `valid_min`、`valid_max`，缺测、越界和非有限值保留为 `null`。有效值先乘 `scale_factor` 再加 `add_offset`，两者如同时提供，须为同类型浮点标量。默认保留原单位，支持开尔文与摄氏度、分巴与帕、米与千米之间的显式转换。此接口不执行 Argo 质量控制，筛选合格观测仍用 `cmd/argo`。
+
+复核使用 11 份原始 CDF‑1 文件，每份另生成三种布局，覆盖 CDF‑1、CDF‑2 和交错记录。对 44 份文件逐一核查 5 个变量，共 53,400 个元素，其中 23,296 个缺测。所有有效值和缺测位置均与独立解码结果一致。

@@ -6,7 +6,7 @@
 
 ## 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](../browser/argo.mjs)、[目录模块](../browser/catalog.mjs)、[分块缓存](../browser/cache.mjs)、[时序与地形模块](../browser/environment.mjs)、[地球几何模块](../browser/surface.mjs)、[水文模块](../browser/hydro.mjs)、[联合分析模块](../browser/study.mjs)、[Worker](../browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](../browser/argo.mjs)、[目录模块](../browser/catalog.mjs)、[分块缓存](../browser/cache.mjs)、[时序与地形模块](../browser/environment.mjs)、[地球几何模块](../browser/surface.mjs)、[水文模块](../browser/hydro.mjs)、[联合分析模块](../browser/study.mjs)、[重放模块](../browser/workflow.mjs)、[Worker](../browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -164,6 +164,7 @@ try {
 ```js
 import { saveStudy, replayStudy, compareStudies } from "./browser/workflow.mjs";
 
+const files = [fileA, fileB];
 const snapshot = saveStudy([manifest, ...results]);
 const file = new Blob([snapshot], {type: "application/json"});
 const restored = await replayStudy({snapshot: await file.text(), index, atlas, files});
@@ -175,3 +176,7 @@ const comparison = compareStudies([manifest, ...results], restored);
 重放重新执行检索与计算，检查命中总数、选中条目的修订时间及元数据、观测和图集摘要。断面数值允许 10⁻¹² × max(1, |a|, |b|) 的差异，其余字段需要一致。检查范围只覆盖快照记录的输入和结果，不能证明文件来源。声线、质控和逐层物性按原参数重新生成。
 
 比较时把第二个参数换成另一次完整分析。两次须使用相同图集和同一组浮标及方向，每次每个浮标方向只保留一个周期。按浮标号和方向配对，允许站序改变。仅比较精确共有深度，`delta` 为第二次减第一次的五项物性差值。缺测时保留双方的取值方式，差值为空。浮标可能移动，解读变化时请同时查看两次位置和带符号的时间差。
+
+### 离线复核
+
+两组双站断面分别输出 417 和 2,015 行。将快照写入 IndexedDB 后在离线 Edge 中读回，分别用原目录和缓存重放，结果与同一浏览器首次计算的 JSON 逐字节相同。与 Node.js 比对的 45,750 个数值中，104 个经纬度或地心坐标有末位差异，最大角度差小于 1.5 × 10⁻¹⁴°，各坐标分量最大差小于 2.6 × 10⁻⁹ m。跨运行环境比较时应使用数值容差。

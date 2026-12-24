@@ -106,10 +106,10 @@ const rows = await analyze({ files, levels: true });
 
 | 运行环境 | 通过 | 复验命令 |
 |---|---:|---|
-| WebAssembly GC | 252 / 252 | `moon test --target wasm-gc` |
-| JavaScript | 254 / 254 | `moon test --target js` |
-| Windows 原生 | 252 / 252 | `moon test --target native` |
-| Node.js 浏览器模块 | 37 / 37 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
+| WebAssembly GC | 283 / 283 | `moon test --target wasm-gc` |
+| JavaScript | 285 / 285 | `moon test --target js` |
+| Windows 原生 | 283 / 283 | `moon test --target native` |
+| Node.js 浏览器模块 | 53 / 53 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
 
 各后端包含共用测试。独立数值对照使用 GSW-C 和公开海洋观测，具体样本、适用条件及误差见[浮标案例与验证](docs/浮标案例与验证.md)和各模块指南。
 
