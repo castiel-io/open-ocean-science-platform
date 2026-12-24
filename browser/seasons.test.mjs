@@ -21,3 +21,31 @@ test("paired tide errors use UTC months, preserve holes and exclude holdout leve
   for (const e of [week.paired.rmse7_m, week.paired.rmse12_m]) assert.ok(Math.abs(e - 3) < 1e-10);
   await assert.rejects(analyzeSeries({...query, files: [station, station]}));
 });
+
+test("constant references, leap dates, cool bridges and missing SST samples stay distinct", async () => {
+  const csv = rows => new Blob(["date,sst_c\n", rows.join("\n")]);
+  const baseline = [];
+  for (let t = Date.UTC(1990, 0, 1); t < Date.UTC(2020, 0, 1); t += 86400000) {
+    baseline.push(new Date(t).toISOString().slice(0, 10) + ",20.1");
+  }
+  const base = csv(baseline);
+  const study = csv(Array.from({length: 19}, (_, i) => {
+    const day = new Date(Date.UTC(2020, 1, 24 + i)).toISOString().slice(0, 10);
+    return day + "," + (i === 12 ? "" : i === 5 || i === 6 ? "20.1" : "22.1");
+  }));
+  const query = {series: "marine-heatwaves", files: [base, study], detail: true};
+  const [report, first, last] = await analyzeSeries(query);
+  assert.equal(report.event_count, 2);
+  assert.equal(report.missing_days, 1);
+  assert.equal(report.event_days, 18);
+  assert.equal(report.above_days, 16);
+  assert.equal(first.duration_days, 12);
+  assert.equal(first.above_days, 10);
+  assert.ok(Math.abs(first.cumulative_c_days - 20) < 1e-9);
+  assert.equal(last.duration_days, 6);
+  await assert.rejects(analyzeSeries({...query, files: [base, base]}));
+  await assert.rejects(analyzeSeries({...query, files: [csv(baseline.slice(1)), study]}));
+  const [missing] = await analyzeSeries({...query, files: [base, csv(["2020-01-01,", "2020-01-03,"])]});
+  assert.equal(missing.mean_anomaly_c, null);
+  assert.equal(missing.missing_days, 3);
+});

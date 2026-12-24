@@ -334,6 +334,16 @@ moon run cmd/series --target js -- --kind=heat --detail h700.txt h2000.txt
 - 年度热含量依次传入 [NOAA 全球海盆表](https://www.ncei.noaa.gov/access/global-ocean-heat-content/basin_heat_data.html)的 0–700 m 和 0–2,000 m 文件。表头不含深度，请核对顺序。结果分别给出全球、南北半球在完整时段与共同年份的首末差和等权线性趋势。年度值和标准误换算为 ZJ，趋势单位为 ZJ/年。两个深度范围重叠，不能相加。
 - 气候依次传入 CPC 的 ONI v6、RONI v6 两份 HTML 表。按中心月配对，分别标记连续冷暖季，统计分类不同的季节数。网页结构或覆盖期不符时请核对输入。
 
+### 用逐日海温识别海洋热浪
+
+```sh
+moon run cmd/series --target js -- --kind=marine-heatwaves --detail reference.csv study.csv
+```
+
+两个 CSV 均以 `date,sst_c` 开头，日期按 `YYYY-MM-DD` 升序，每日一行，海温单位为 °C。先给同一位置连续完整的 30 个自然年，再给其后的研究期。研究期空值或缺日都将截断事件。浏览器可用 `analyzeSeries({series: "marine-heatwaves", files: [reference, study], detail: true})`。
+
+参考 [Hobday 等的定义](https://doi.org/10.1016/j.pocean.2015.12.014)。在 365 天的年循环上，逐日汇集前后各 5 天的历史海温，求均值和线性插值的第 90 百分位，再做 31 天居中滑动平均。建基准时跳过闰日，应用时取相邻两日的平均值。海温连续至少 5 天超过阈值才计为事件，差值不超过 10⁻¹⁰ °C 时视为未超过，两段合格事件之间最多可合并 2 个有观测的间隔日。持续时间及累计、平均温度异常计入间隔日，摘要的 `above_days` 统计全研究期的超阈值日（含不足 5 天的短段），明细只计本次事件中的超阈值日。温度异常相对逐日历史均值，累计量单位为 °C·日。
+
 ## 海浪进入浅水时，波高一定增加吗？
 
 ```sh

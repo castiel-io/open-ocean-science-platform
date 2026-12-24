@@ -212,6 +212,8 @@
 !/series/enso.mbt
 !/series/heat.mbt
 !/series/heat_wbtest.mbt
+!/series/marine.mbt
+!/series/marine_wbtest.mbt
 !/series/series_wbtest.mbt
 !/cmd/series/
 /cmd/series/*

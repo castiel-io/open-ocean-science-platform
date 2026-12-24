@@ -14,14 +14,14 @@ fn run() -> Unit raise {
       @argparse.OptionArg(
         "kind",
         long="kind",
-        about="waves, wave-events, tides, backtest, constituents, enso or heat",
+        about="waves, wave-events, tides, backtest, constituents, enso, heat or marine-heatwaves",
       ),
     ],
     positionals=[
       @argparse.PositionArg(
         "files",
         num_args=@argparse.ValueRange(lower=1, upper=8),
-        about="waves: NDBC stdmet text or regular wave CSV. wave-events: NDBC stdmet with wave reports at most 30 minutes apart. tides: CO-OPS hourly heights then predictions in metric GMT JSON, same station and datum. enso: CPC ONI v6 then RONI v6 HTML. constituents: one hourly_height file. backtest: 1-8 hourly_height station files. heat: 0-700 m and 0-2000 m annual basin tables.",
+        about="waves: NDBC stdmet text or regular wave CSV. wave-events: NDBC stdmet with wave reports at most 30 minutes apart. tides: CO-OPS hourly heights then predictions in metric GMT JSON, same station and datum. enso: CPC ONI v6 then RONI v6 HTML. constituents: one hourly_height file. backtest: 1-8 hourly_height station files. marine-heatwaves: reference and subsequent date,sst_c CSV. heat: 0-700 m and 0-2000 m annual basin tables.",
       ),
     ],
   ).parse()
