@@ -108,7 +108,7 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 ### 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [浏览器模块](browser/argo.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -128,6 +128,19 @@ const worker = new Worker(new URL("./browser/worker.mjs", import.meta.url), { ty
 worker.onmessage = ({ data }) => console.log(data.ok ? data.rows : data.error);
 worker.postMessage({ id: 1, files, atlas: { grid, boundaries }, compare: true });
 ```
+
+同一个 Worker 也能查询本地目录。将 `index` 设为普通文本或 gzip 格式的 File 或 Blob。选项与 `cmd/catalog` 同名，省略开头的两个短横线。
+
+```js
+import { search } from "./browser/catalog.mjs";
+
+const options = { box: "-135,-34,-132,-31", wmo: "5900400", limit: 100 };
+const [counts, ...entries] = await search({ index, options });
+// 需要在后台查询时，改用前面创建的 Worker
+worker.postMessage({ id: 2, index, options });
+```
+
+构建完成后可运行 `node --test browser/modules.test.mjs`，用合成目录核对压缩、排序、查询隔离和错误处理。
 
 ## 比较两处相同深度的海水
 

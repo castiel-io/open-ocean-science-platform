@@ -6,7 +6,9 @@ self.onmessage = ({data}) => {
   const id = data?.id;
   queue = queue.then(async () => {
     try {
-      const rows = await analyze(data);
+      const rows = data && Object.hasOwn(data, "index")
+        ? await (await import("./catalog.mjs")).search(data)
+        : await analyze(data);
       self.postMessage({id, ok: true, rows});
     } catch (error) {
       self.postMessage({id, ok: false, error: error.message || "Invalid input."});

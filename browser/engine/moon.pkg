@@ -1,5 +1,6 @@
 import {
   "castiel-io/tethys/pipeline",
+  "castiel-io/tethys/catalog",
   "castiel-io/tethys/salinity",
 }
 
