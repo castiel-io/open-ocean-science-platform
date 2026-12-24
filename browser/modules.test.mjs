@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { analyze } from "./argo.mjs";
-import { search } from "./catalog.mjs";
+import { search, buildGrid } from "./catalog.mjs";
 
 const text = [
   "file,date,latitude,longitude,ocean,profiler_type,institution,date_update",
@@ -43,4 +43,20 @@ test("profile input never falls back to a default salinity atlas", async () => {
   await assert.rejects(analyze({files, science: true}), /atlas/);
   await assert.rejects(analyze({files, depths: [10]}), /atlas/);
   await assert.rejects(analyze({files, atlas: {grid: files[0], boundaries: files[0]}}), /header/);
+});
+
+test("a reusable grid reports immutable counts and supports independent queries", async () => {
+  const index = new Blob([gzipSync(text)]);
+  const grid = await buildGrid(index);
+  assert.equal(grid.total, 2);
+  assert.equal(grid.unlocated, 0);
+  assert.equal(grid.counts.length, 36 * 72);
+  assert.equal(grid.counts[18 * 72], 1);
+  assert.equal(grid.counts[18 * 72 + 71], 1);
+  assert.throws(() => { grid.counts[0] = 1; });
+  assert.throws(() => grid.query({wom: "12345"}));
+  assert.equal(grid.query({box: "20,30,40,50"})[0].scanned, 0);
+  await assert.rejects(buildGrid(new Blob([text + "\nbad"])));
+  assert.deepEqual(grid.query(), await search({index}));
+  assert.equal(grid.query({near: "179,0,0"})[1].cycle, 1);
 });

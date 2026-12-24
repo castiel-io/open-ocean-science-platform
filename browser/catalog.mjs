@@ -1,9 +1,6 @@
-import { openIndex } from "../_build/js/release/build/browser/engine/engine.js";
+import { openIndex, openGrid } from "../_build/js/release/build/browser/engine/engine.js";
 
-// Read only the first two bytes to choose the decoder, then process the
-// entire stream. No filename or media type is required for an in-memory Blob.
-export async function search({ index, options = {} }) {
-  if (!(index instanceof Blob) || !index.size) throw new Error("Expected a local index File or Blob.");
+function filters(options) {
   if (!options || typeof options !== "object" || Array.isArray(options) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(options))) {
     throw new TypeError("Expected query options.");
@@ -14,13 +11,15 @@ export async function search({ index, options = {} }) {
     if (typeof value === "string" || Number.isSafeInteger(value)) return String(value);
     throw new TypeError("Expected a string or integer filter.");
   });
-  const rows = [];
+  return [names, values];
+}
+
+// Read only the first two bytes to choose the decoder, then process the
+// entire stream. No filename or media type is required for an in-memory Blob.
+async function feed(index, open) {
+  if (!(index instanceof Blob) || !index.size) throw new Error("Expected a local index File or Blob.");
   let push, finish;
-  const valid = openIndex(names, values, (feed, end) => {
-    push = feed;
-    finish = end;
-  }, line => rows.push(JSON.parse(line)));
-  if (!valid) throw new Error("Invalid catalog query.");
+  if (!open((write, end) => { push = write; finish = end; })) throw new Error("Invalid catalog query.");
   const magic = new Uint8Array(await index.slice(0, 2).arrayBuffer());
   let stream = index.stream();
   if (magic[0] === 31 && magic[1] === 139) {
@@ -40,5 +39,30 @@ export async function search({ index, options = {} }) {
     reader.releaseLock();
   }
   if (!finish()) throw new Error("Incomplete or malformed core profile index.");
+}
+
+export async function search({index, options = {}}) {
+  const [names, values] = filters(options);
+  const rows = [];
+  await feed(index, ready => openIndex(names, values, ready, line => rows.push(JSON.parse(line))));
   return rows;
+}
+
+// Hold this object for repeat queries, or release it when changing datasets.
+export async function buildGrid(index) {
+  let result;
+  await feed(index, ready => openGrid(ready, (total, unlocated, cells, run) => {
+    const counts = Object.freeze(Array.from(cells));
+    result = Object.freeze({
+      total, unlocated, counts,
+      query(options = {}) {
+        const rows = [];
+        if (!run(...filters(options), line => rows.push(JSON.parse(line)))) {
+          throw new Error("Invalid catalog query.");
+        }
+        return rows;
+      }
+    });
+  }));
+  return result;
 }

@@ -142,6 +142,8 @@ const [counts, ...entries] = await search({ index, options });
 worker.postMessage({ id: 2, index, options });
 ```
 
+多次检索可从同一模块导入 `buildGrid`，用 `const catalog = await buildGrid(index)` 建立索引，再调用 `catalog.query(options)`。Worker 按请求顺序处理 `grid: "build"`（附 `index`，返回 `total`、`unlocated` 和 `counts`）、`grid: "query"`（附 `options`）和 `grid: "clear"`（释放索引）。每个 Worker 保存一份索引，新目录通过完整校验后才替换旧目录。
+
 构建完成后可运行 `node --test browser/modules.test.mjs`，用合成目录核对压缩、排序、查询隔离和错误处理。
 
 ## 比较两处相同深度的海水
