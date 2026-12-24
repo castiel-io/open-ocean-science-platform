@@ -106,6 +106,45 @@ pub fn run(
     Some(table) => analyze(rows, table)
   }
   let pairs = if compare { comparisons(casts, grid) } else { [] }
+  emit_profiles(rows, casts, science, bearing_deg, levels, emit)
+  for pair in pairs {
+    emit(pair_row(pair).stringify())
+    for change in pair.depths {
+      emit(difference(pair, change).stringify())
+    }
+  }
+}
+
+///|
+/// Preserve the converted casts alongside their profile, science and
+/// projection reports so section analyses use the same samples.
+pub fn survey(
+  files : Array[Bytes],
+  atlas : @salinity.Atlas,
+  path : String,
+  heading : String,
+  levels : Bool,
+) -> (Array[@reader.Profile], Array[@changes.Cast?], Array[String]) raise {
+  let science = settings(path)
+  let angle = bearing(heading)
+  let rows = load(files.length(), i => files[i])
+  let casts = analyze(rows, atlas)
+  let output = []
+  emit_profiles(rows, casts, Some(science), Some(angle), levels, s => {
+    output.push(s)
+  })
+  (rows, casts, output)
+}
+
+///|
+fn emit_profiles(
+  rows : Array[@reader.Profile],
+  casts : Array[@changes.Cast?],
+  science : Settings?,
+  bearing_deg : Double?,
+  levels : Bool,
+  emit : (String) -> Unit,
+) -> Unit raise {
   let summaries : Array[Prepared?] = []
   for i, p in rows {
     if science is Some(s) && casts[i] is Some(c) {
@@ -121,12 +160,6 @@ pub fn run(
       if row.projection is Some(projection) {
         emit_projection(p, projection, emit)
       }
-    }
-  }
-  for pair in pairs {
-    emit(pair_row(pair).stringify())
-    for change in pair.depths {
-      emit(difference(pair, change).stringify())
     }
   }
 }

@@ -21,6 +21,9 @@ async function dispatch(data) {
         throw new Error("Unknown atlas session operation.");
     }
   }
+  if (data && Object.hasOwn(data, "study")) {
+    return (await import("./study.mjs")).study(data.study);
+  }
   if (data && Object.hasOwn(data, "hydro")) {
     return (await import("./hydro.mjs")).analyzeHydro(data.hydro);
   }

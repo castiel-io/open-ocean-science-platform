@@ -198,6 +198,24 @@ worker.postMessage({id: 3, series: "tides", files: [observed, forecast]});
 worker.postMessage({id: 4, terrain: {file, coast, etopo}});
 ```
 
+### 从目录复算一条断面
+
+[联合分析](browser/study.mjs)把选站条件、文件顺序和计算参数放进第一行 `study`，随后输出质控、温盐物性、声线、地心坐标和各站定深值。每个文件只解码一次。以下示例用目录返回的相对路径和对应的本地文件对象，`atlas` 同上。
+
+```js
+import { study } from "./browser/study.mjs";
+const [manifest, ...results] = await study({
+  index, options: {box: "7,78,10,79", start: "2021-07-16", end: "2021-07-17"},
+  sources: [{path: entryA.file, file: fileA}, {path: entryB.file, file: fileB}],
+  section: [10, 50, 200, 700], bearing: 42, atlas,
+  science: {topM: 10, bottomM: 700, angleDeg: 2}
+});
+```
+
+也可用 `cacheFile` 代替 `index`，或向模块 Worker 发送 `{id, study: request}`。查询不能带 `track` 或 `limit`，超过 4096 条命中请缩小范围。按断面方向提供 2–32 个不同路径，每个路径必须唯一命中。逐一核对主剖面的浮标号、周期、方向、延时模式、观测时间（容差 1 秒）和位置（经纬度各 0.0005°，处理跨日界线的经度）。任何一站不符即拒绝整批。
+
+`stations` 按输入顺序记录目录条目和文件字节的 SHA-256，图集记录换行规范化后的摘要。重算时可据此核对实际输入。目录只提供元数据，无法证明本地文件来自哪次修订。默认保留逐层输出，可设 `levels: false` 省略明细。声线参数默认取 10–1000 米、2°，方位角和断面深度须显式给出。
+
 ### 多批剖面复用同一份图集
 
 ```js
