@@ -240,6 +240,16 @@ moon run cmd/hydro --target js -- --atlas GSW-C --flow=700,10,50,100,300,700 sta
 
 浏览器从 `browser/hydro.mjs` 导入 `analyzeHydro`，传入 `{files, atlas, window, flow}`。两个可选参数与命令行使用相同的逗号分隔字符串。Worker 的消息格式为 `{id, hydro: {files, atlas, window, flow}}`。
 
+### 沿观测站提取垂直断面
+
+```sh
+moon run cmd/hydro --target js -- --atlas GSW-C --section=10,50,100,200,700 a.nc b.nc c.nc
+```
+
+`--section` 接受 1–64 个严格递增的深度（0–12,000 米）。浏览器的 `analyzeHydro` 可传 `section: "10,50,100,200,700"`，Worker 沿用 `hydro` 请求。按输入顺序读取 2–32 个文件各自的首条主剖面，依次追加 `section_station`。站号从 0 开始，`distance_km` 是累计球面距离，`leg_km` 和 `time_offset_h` 是相对前站的距离和有符号时差。不同时间采集的剖面可并列对照，`link` 标明邻站是否适合进一步比较。
+
+`levels` 给出每个深度的绝对盐度、保守温度、原位密度、位密度异常和声速。每项保留原始层号及取值方式。只在相邻原始层、间距不超过 100 米时作垂直线性插值。缺口、范围外和整站无合格层分别标为 `gap`、`outside`、`no_data`，数值为空。沿站间方向不插值。若所有站都没有可用剖面，整批返回错误。
+
 ## 声线会在观测范围内折返吗？
 
 ```sh

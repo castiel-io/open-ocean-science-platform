@@ -24,6 +24,11 @@ fn run() -> Unit raise {
         about="top_m,bottom_m,reference_m,threshold_kg_m3 (default 10,700,10,0.03)",
       ),
       @argparse.OptionArg(
+        "section",
+        long="section",
+        about="Section along 2..32 ordered files. Supply 1..64 increasing depths in metres.",
+      ),
+      @argparse.OptionArg(
         "flow",
         long="flow",
         about="Reference pressure and 1..64 targets in dbar. Two stations within 24 hours, positive left of file order.",
@@ -41,6 +46,7 @@ fn run() -> Unit raise {
     raise @pipeline.Invalid("Expected Argo files.")
   }
   let window = option(args.values.get("window"))
+  let section = option(args.values.get("section"))
   let flow = option(args.values.get("flow"))
   let atlas = @localatlas.read_atlas(option(args.values.get("atlas")))
   let files = []
@@ -55,7 +61,7 @@ fn run() -> Unit raise {
     remaining -= data.length()
     files.push(data)
   }
-  let result = @water.run(files, atlas, window, flow)
+  let result = @water.run(files, atlas, window, flow, section~)
   for row in result {
     println(row.stringify())
   }

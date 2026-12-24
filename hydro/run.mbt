@@ -58,14 +58,21 @@ fn parse_pressures(text : String) -> (Double, Array[Double]) raise {
 /// Each window is top,bottom,reference in metres and density increment in
 /// kg/m³. Empty window selects 10,700,10,0.03. Optional flow is reference
 /// pressure followed by target pressures in dbar. File order defines A→B.
+/// Optional section depths are increasing metres below the sea surface.
 /// Reject the complete request on a bad file or unsupported flow section.
 pub fn run(
   files : Array[Bytes],
   atlas : @salinity.Atlas,
   window : String,
   flow : String,
+  section~ : String = "",
 ) -> Array[Json] raise {
   let w = parse_window(window)
+  let grid = if section.is_empty() {
+    None
+  } else {
+    Some(section_depths(section))
+  }
   let request = if flow.is_empty() {
     None
   } else {
@@ -94,6 +101,12 @@ pub fn run(
     }
     for row in flow_rows(a, b, reference, pressures) {
       result.push(row)
+    }
+  }
+  if grid is Some(depths) {
+    let sites = transect(rows, converted, depths, files.length())
+    for i, site in sites {
+      result.push(section_row(site, i, depths))
     }
   }
   result
