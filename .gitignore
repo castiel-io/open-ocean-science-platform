@@ -12,6 +12,8 @@
 !/acoustics/moon.pkg
 !/acoustics/transit.mbt
 !/acoustics/transit_wbtest.mbt
+!/acoustics/rays.mbt
+!/acoustics/rays_wbtest.mbt
 !/cmd/
 /cmd/*
 !/cmd/profile/

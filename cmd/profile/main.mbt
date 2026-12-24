@@ -80,7 +80,18 @@ fn gradient(
 }
 
 ///|
-fn report(cast : Cast, wmo : String) -> Unit raise {
+fn ray_end(branch : @acoustics.RayBranch) -> String {
+  let label = match branch.stop {
+    Turn => "turn"
+    Edge => "coverage edge"
+    Gap => "gap"
+    Contact => "critical sample"
+  }
+  "\{label} at \{branch.endpoint.depth_m} m"
+}
+
+///|
+fn report(cast : Cast, wmo : String, angle : Double) -> Unit raise {
   let samples = cast.sound
   guard @acoustics.minimum(samples) is Some(low) else {
     fail("invalid sequence")
@@ -106,6 +117,17 @@ fn report(cast : Cast, wmo : String) -> Unit raise {
   gradient("CT", "deg C/m", cast.temperature)
   gradient("SA", "(g/kg)/m", cast.salinity)
   println("  Sampled minimum: \{low.speed_m_s} m/s at \{low.depth_m} m")
+  guard @acoustics.rays(samples, angle) is Some(ray) else {
+    fail("invalid ray")
+  }
+  println(
+    "  Ray at \{angle} deg: upper \{ray_end(ray.upper)}, lower \{ray_end(ray.lower)}",
+  )
+  match ray.cycle {
+    Some(c) =>
+      println("  Ray cycle: \{c.range_m/1000.0} km horizontal, \{c.time_s} s")
+    None => println("  Ray cycle: two interior turns required")
+  }
   for bottom in [1000.0, 1800.0] {
     let label = "  10-\{bottom} m"
     match @acoustics.vertical(samples, 10.0, bottom) {
@@ -122,12 +144,17 @@ fn report(cast : Cast, wmo : String) -> Unit raise {
 ///|
 fn run() -> Unit raise {
   let args = @argparse.Command("profile", options=[
+    @argparse.OptionArg("angle", long="angle", default_values=["3"]),
     @argparse.OptionArg("near", long="near", allow_hyphen_values=true),
     @argparse.OptionArg("box", long="box", allow_hyphen_values=true, default_values=[
       "-180,-90,180,90",
     ]),
   ]).parse()
   let bounds = @profiles.box(args.values["box"][0])
+  let angle = @string.parse_double(args.values["angle"][0])
+  guard angle >= 0.1 && angle <= 10 else {
+    fail("expected --angle between 0.1 and 10 degrees")
+  }
   let casts : Array[(String, Cast)] = []
   let points : Array[@profiles.Position] = []
   for (csv, wmo) in [(pacific, "5900400"), (atlantic, "6902746")] {
@@ -143,7 +170,7 @@ fn run() -> Unit raise {
       for hit in hits {
         let (wmo, cast) = casts[hit.index]
         println("Distance to centre: \{hit.distance_km} km")
-        report(cast, wmo)
+        report(cast, wmo, angle)
       }
       if !hits.is_empty() {
         return
@@ -151,7 +178,7 @@ fn run() -> Unit raise {
     }
     None | Some([]) => {
       for (wmo, cast) in casts {
-        report(cast, wmo)
+        report(cast, wmo, angle)
       }
       if !casts.is_empty() {
         return

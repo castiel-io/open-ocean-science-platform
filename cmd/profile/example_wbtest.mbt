@@ -77,6 +77,18 @@ test "largest positive buoyancy frequency squared below the mixed layer" {
 }
 
 ///|
+test "a complete ray cycle and an incomplete downward branch on the same cast" {
+  let ps = read_profile(pacific, "5900400").sound
+  let ray = @acoustics.rays(ps, 3).unwrap()
+  let cycle = ray.cycle.unwrap()
+  assert_true((cycle.range_m - 46785.504148).abs() < 1.0e-4)
+  assert_true((cycle.time_s - 31.529928747).abs() < 1.0e-7)
+  let steep = @acoustics.rays(ps, 5).unwrap()
+  assert_true(steep.upper.stop is Turn && steep.lower.stop is Edge)
+  assert_true(steep.cycle is None)
+}
+
+///|
 test "do not mix float identities" {
   let rejected = try {
     ignore(read_profile(atlantic, "5900400"))
