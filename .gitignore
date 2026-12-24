@@ -25,6 +25,8 @@
 !/cmd/argo/moon.pkg
 !/cmd/argo/main.mbt
 !/cmd/argo/atlas.mbt
+!/cmd/argo/compare.mbt
+!/cmd/argo/compare_wbtest.mbt
 !/cmd/argo/report.mbt
 !/cmd/argo/report_wbtest.mbt
 !/cmd/profile/

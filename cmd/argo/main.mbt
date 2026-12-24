@@ -79,12 +79,22 @@ fn run() -> Unit raise {
     about="Read local Argo 3.1 CDF-1 profiles and emit JSON Lines.",
     flags=[
       @argparse.FlagArg(
+        "compare",
+        long="compare",
+        about="Compare primary cycles of each float and direction (requires --atlas)",
+      ),
+      @argparse.FlagArg(
         "levels",
         long="levels",
         about="Include accepted and rejected levels",
       ),
     ],
     options=[
+      @argparse.OptionArg(
+        "depths",
+        long="depths",
+        about="Comparison depths in metres, e.g. 10,25,500 (implies --compare)",
+      ),
       @argparse.OptionArg(
         "atlas",
         long="atlas",
@@ -102,14 +112,28 @@ fn run() -> Unit raise {
   guard args.values.get("files") is Some(files) else {
     raise Invalid("Expected input files.")
   }
+  let requested = args.values.get("depths")
+  let compare = args.flags.get("compare") == Some(true) ||
+    requested is Some([_, ..])
+  let grid = depths(requested)
+  if compare && !(args.values.get("atlas") is Some([_])) {
+    raise Invalid("Comparisons require --atlas.")
+  }
   let rows = load(files)
   let casts : Array[@changes.Cast?] = match args.values.get("atlas") {
     None | Some([]) => Array::make(rows.length(), None)
     Some([dir]) => analyze(rows, read_atlas(dir))
     _ => raise Invalid("Expected one atlas directory.")
   }
+  let pairs = if compare { comparisons(casts, grid) } else { [] }
   for i, p in rows {
     report(p, args.flags.get("levels") == Some(true), casts[i])
+  }
+  for pair in pairs {
+    println(pair_row(pair).stringify())
+    for change in pair.depths {
+      println(difference(pair, change).stringify())
+    }
   }
 }
 
