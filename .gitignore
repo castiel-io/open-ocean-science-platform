@@ -50,6 +50,16 @@
 /cmd/sealevel/*
 !/cmd/sealevel/main.mbt
 !/cmd/sealevel/moon.pkg
+!/docs/oxygen.md
+!/oxygen/
+/oxygen/*
+!/oxygen/moon.pkg
+!/oxygen/oxygen.mbt
+!/oxygen/oxygen_wbtest.mbt
+!/cmd/oxygen/
+/cmd/oxygen/*
+!/cmd/oxygen/moon.pkg
+!/cmd/oxygen/main.mbt
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
