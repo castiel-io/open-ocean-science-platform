@@ -113,3 +113,11 @@
 !/pipeline/report_wbtest.mbt
 !/pipeline/compare.mbt
 !/pipeline/compare_wbtest.mbt
+!/browser/
+/browser/*
+!/browser/engine/
+/browser/engine/*
+!/browser/engine/moon.pkg
+!/browser/engine/engine.mbt
+!/browser/argo.mjs
+!/browser/worker.mjs

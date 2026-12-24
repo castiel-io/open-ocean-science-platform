@@ -1,0 +1,60 @@
+import { runBatch, gridHash, boundariesHash }
+  from "../_build/js/release/build/browser/engine/engine.js";
+
+const MiB = 1024 * 1024;
+
+function size(input) {
+  const n = input instanceof Blob ? input.size :
+    input instanceof ArrayBuffer || input instanceof Uint8Array ? input.byteLength : 0;
+  if (!n || n > 16 * MiB) {
+    throw new Error("Expected a nonempty File, Blob, ArrayBuffer or Uint8Array up to 16 MiB.");
+  }
+  return n;
+}
+
+async function bytes(input) {
+  size(input);
+  if (input instanceof Blob) return new Uint8Array(await input.arrayBuffer());
+  return new Uint8Array(input);
+}
+
+async function header(input, expected) {
+  if (!globalThis.crypto?.subtle) throw new Error("Atlas verification needs a secure context.");
+  const text = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true})
+    .decode(await bytes(input));
+  const normalized = text.replace(/\r\n/g, "\n");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
+  const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  if (hex !== expected) throw new Error("Unexpected GSW-C header. Check the version and file order.");
+  return normalized;
+}
+
+// A batch stays local. Resolve only after all inputs and every result have
+// been validated. Use the module worker to keep computation off the UI thread.
+export async function analyze({files, atlas, levels = false, compare = false, depths}) {
+  if (!Array.isArray(files) || files.length < 1 || files.length > 32) {
+    throw new Error("Expected 1 to 32 local Argo files.");
+  }
+  if (typeof levels !== "boolean" || typeof compare !== "boolean") {
+    throw new TypeError("levels and compare must be booleans.");
+  }
+  if (depths !== undefined && (!Array.isArray(depths) || !depths.length ||
+      depths.length > 64 || !Array.from(depths).every(z => Number.isFinite(z) && z >= 0))) {
+    throw new Error("Expected 1 to 64 finite nonnegative depths in metres.");
+  }
+  if (!atlas && (compare || depths)) throw new Error("Comparison requires an atlas.");
+  const inputs = files.slice();
+  if (inputs.reduce((n, input) => n + size(input), 0) > 64 * MiB) {
+    throw new Error("Argo files exceed the 64 MiB browser batch limit.");
+  }
+  const targets = depths?.join(",") ?? "";
+  const [grid, boundaries] = atlas === undefined ? ["", ""] : await Promise.all([
+    header(atlas?.grid, gridHash()), header(atlas?.boundaries, boundariesHash())
+  ]);
+  const data = await Promise.all(inputs.map(bytes));
+  const rows = [];
+  const error = runBatch(data, grid, boundaries, levels, compare, targets,
+    line => rows.push(JSON.parse(line)));
+  if (error) throw new Error(error);
+  return rows;
+}

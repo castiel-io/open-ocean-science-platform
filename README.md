@@ -77,6 +77,29 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 示例中两次观测相距约 37.75 km。10 m 处保守温度升高约 3.79 °C，声速增加约 11.15 m/s，2,000 m 超出观测范围。两次时间均为估算值，差值也包含采样位置变化的影响。
 
+### 在浏览器本地计算
+
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [浏览器模块](browser/argo.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+
+```js
+import { analyze } from "./browser/argo.mjs";
+
+const profiles = await analyze({ files });
+const rows = await analyze({
+  files, atlas: { grid, boundaries }, levels: true, compare: true
+});
+```
+
+`files` 是文件数组，`grid` 和 `boundaries` 分别对应上述两份头文件。也可传入 Blob、ArrayBuffer 或 Uint8Array。浏览器每批观测文件合计最多 64 MiB。只需质控时可省略数表。用 `depths: [10, 500, 2000]` 选择比较深度。返回值为与命令行逐行对应的对象数组。
+
+计算量较大时使用模块 Worker。向它发送相同参数并附带请求编号 `id`，从 `message` 事件的 `data` 中读取 `{ id, ok, rows }` 或 `{ id, ok, error }`。处理完最后一个请求后调用 `worker.terminate()`。
+
+```js
+const worker = new Worker(new URL("./browser/worker.mjs", import.meta.url), { type: "module" });
+worker.onmessage = ({ data }) => console.log(data.ok ? data.rows : data.error);
+worker.postMessage({ id: 1, files, atlas: { grid, boundaries }, compare: true });
+```
+
 ## 比较两处相同深度的海水
 
 ```sh

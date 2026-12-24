@@ -1,0 +1,12 @@
+import {
+  "castiel-io/tethys/pipeline",
+  "castiel-io/tethys/salinity",
+}
+
+pkgtype(kind: "foreign_library")
+
+supported_targets = "+js"
+
+options(
+  link: { "js": { "format": "esm" } },
+)
