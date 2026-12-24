@@ -30,6 +30,16 @@
 !/acoustics/multipath_wbtest.mbt
 !/cmd/
 /cmd/*
+!/docs/coastal.md
+!/coastal/
+/coastal/*
+!/coastal/coastal.mbt
+!/coastal/coastal_wbtest.mbt
+!/coastal/moon.pkg
+!/cmd/coastal/
+/cmd/coastal/*
+!/cmd/coastal/moon.pkg
+!/cmd/coastal/main.mbt
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
