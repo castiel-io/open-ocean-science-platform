@@ -1,0 +1,11 @@
+import {
+  "castiel-io/tethys/argo",
+  "castiel-io/tethys/seawater",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+  "moonbitlang/core/string",
+}
+
+import {
+  "moonbitlang/core/buffer",
+} for "wbtest"

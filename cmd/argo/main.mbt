@@ -1,35 +1,4 @@
 ///|
-/// Read at most the measured size of a regular file. Reject short reads,
-/// empty files, directories and inputs over the CDF reader's size limit.
-extern "js" fn read_file(path : String) -> Bytes =
-  #| path => {
-  #|   const empty = new Uint8Array();
-  #|   let fd, fs;
-  #|   try {
-  #|     fs = process.getBuiltinModule("fs");
-  #|     fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
-  #|     const stat = fs.fstatSync(fd);
-  #|     if (!stat.isFile() || !stat.size || stat.size > 16777216) return empty;
-  #|     const data = new Uint8Array(stat.size);
-  #|     let pos = 0;
-  #|     while (pos < data.length) {
-  #|       const n = fs.readSync(fd, data, pos, data.length - pos, null);
-  #|       if (!n) return empty;
-  #|       pos += n;
-  #|     }
-  #|     return fs.fstatSync(fd).size === data.length ? data : empty;
-  #|   } catch {
-  #|     return empty;
-  #|   } finally {
-  #|     if (fd !== undefined) fs.closeSync(fd);
-  #|   }
-  #| }
-
-///|
-extern "js" fn diagnostic(message : String) -> Unit =
-  #| message => { process.stderr.write(message + "\n"); process.exitCode = 2; }
-
-///|
 fn run() -> Unit raise {
   let args = @argparse.Command(
     "argo",
@@ -106,7 +75,7 @@ fn run() -> Unit raise {
   }
   @pipeline.run(
     files.length(),
-    i => read_file(files[i]),
+    i => @localfile.read_file(files[i]),
     atlas,
     levels=args.flags.get("levels") == Some(true),
     compare=args.flags.get("compare") == Some(true),
@@ -120,7 +89,7 @@ fn run() -> Unit raise {
 ///|
 fn main {
   run() catch {
-    @pipeline.Invalid(message) => diagnostic(message)
-    _ => diagnostic("Invalid arguments. See --help.")
+    @pipeline.Invalid(message) => @localfile.diagnostic(message)
+    _ => @localfile.diagnostic("Invalid arguments. See --help.")
   }
 }

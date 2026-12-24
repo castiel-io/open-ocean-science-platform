@@ -1,4 +1,5 @@
 import {
+  "castiel-io/tethys/cmd/localfile",
   "castiel-io/tethys/pipeline",
   "castiel-io/tethys/salinity",
   "moonbitlang/core/argparse",

@@ -14,11 +14,11 @@ fn read_atlas(dir : String) -> @salinity.Atlas raise {
     raise @pipeline.Invalid("Expected a GSW-C directory.")
   }
   let grid = verified(
-    read_file(dir + "/gsw_saar_data.h"),
+    @localfile.read_file(dir + "/gsw_saar_data.h"),
     @pipeline.GRID_SHA256,
   )
   let bounds = verified(
-    read_file(dir + "/gsw_internal_const.h"),
+    @localfile.read_file(dir + "/gsw_internal_const.h"),
     @pipeline.BOUNDARIES_SHA256,
   )
   guard !grid.is_empty() && !bounds.is_empty() else {

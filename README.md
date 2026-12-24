@@ -146,6 +146,19 @@ worker.postMessage({ id: 2, index, options });
 
 构建完成后可运行 `node --test browser/modules.test.mjs`，用合成目录核对压缩、排序、查询隔离和错误处理。
 
+## 核对观测位置、海岸与水深
+
+```sh
+moon run cmd/terrain --target js -- profile.nc
+moon run cmd/terrain --target js -- profile.nc --coast=coastline.shp --etopo=samples.json
+```
+
+[地形核查](terrain/profile.mbt)每次读一份 Argo 文件，要求主剖面定位 QC 为 1，合并同位置的合格层。仅给观测文件时也会输出最深观测和 `etopo1_request`，后者是原位置与周围九格的采样参数，跨极点时为空。程序不联网。
+
+两个附加文件可分别使用。海岸为解压后的二维 PolyLine Shapefile，须事先确认坐标是经度、纬度（度）。距离是到所给折线的球面最短距离，简化线和漏岛会影响结果。地形为按上述参数从 ETOPO1 获取的最近邻 getSamples 响应。请核对来源图层和缺测码，程序检查采样位置、分辨率及中心值。
+
+九格全在海平面以下时，`margin_m` 是九格最浅水深减去最深观测深度，正值标记 `above_all_nine`，零或负值标记 `check` 供复核。其余情况区分缺合格层、混合格和全干格。该余量受地形分辨率和定位影响，不能作为实际离底距离或剔除观测的依据。
+
 ## 比较两处相同深度的海水
 
 ```sh
