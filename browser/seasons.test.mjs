@@ -124,3 +124,23 @@ test("SST trends preserve the seasonal calendar and need complete years for even
   assert.equal(c.heat_days,365);
   await assert.rejects(analyzeSeries({...opts, files:[base,base]}));
 });
+
+test("wave spectra reject reordered bands and incomplete timestamps, keeping gaps explicit", async () => {
+  const hz = Array.from({length:47}, (_, i) =>
+    (i === 0 ? .02 : i < 14 ? .0275 + .005*i : i < 40 ? .1 + .01*(i-14) : .365 + .02*(i-40)).toFixed(4));
+  const header = "#YY MM DD hh mm " + hz.join(" ");
+  const density = Array(47).fill("0.00");
+  density[14] = "25.00";
+  const good = "2024 01 01 00 10 " + density.join(" ");
+  density[46] = "999.00";
+  const gap = "2024 01 01 00 40 " + density.join(" ");
+  const run = lines => analyzeSeries({series:"wave-spectrum", files:[new Blob([lines.join("\n")])], detail:true});
+  const [stats, a, b] = await run([header,good,gap]);
+  assert.equal(stats.complete,1);
+  assert.equal(stats.incomplete,1);
+  assert.equal(a.metrics.hm0_m,2);
+  assert.equal(b.metrics,null);
+  await assert.rejects(run([header.replace("0.1000","0.1100"),good]));
+  await assert.rejects(run([header,gap,good]));
+  await assert.rejects(run([header,good.slice(5)]));
+});

@@ -98,3 +98,15 @@ moon run cmd/series --target js -- --kind=sst-trend --detail reference.csv study
 使用[逐日海温](#用逐日海温识别海洋热浪)的两个 CSV。先减去同一 30 年基准的逐日气候均值，再算月平均异常。每个月至少应有当月日数的 80% 有效观测。季和年分别要求 3 个、12 个有效月份，各月等权。季节按 DJF、MAM、JJA、SON 排列，DJF 的 12 月取自上年。首个研究年缺少此前的 12 月时，该季留空。
 
 `sst_year` 按 UTC 自然年输出逐月可用天数、月异常、季异常和年异常（°C）。热浪及冷事件天数按实际日期分摊，仅对全年无缺测的年份计入趋势。各指标的 `per_decade` 为对实际年份作最小二乘拟合后乘以 10 的斜率，单位为 °C/十年或天/十年。缺年不补零，少于 3 个有效年份时仅给出均值和覆盖范围。斜率描述选定时段，不检验统计显著性，也不用于推算未来变化。
+
+### 从浮标波谱复算波高和周期
+
+```sh
+moon run cmd/series --target js --release -- --kind=wave-spectrum --detail station.txt
+```
+
+使用解压后的 [NDBC 非方向波谱](https://www.ndbc.noaa.gov/data_spec.shtml)，首行须为 `#YY MM DD hh mm` 和 [WPM 的 47 个中心频率](https://www.ndbc.noaa.gov/faq/wavespectra.shtml)（Hz）。密度单位为 m²/Hz。按 UTC 递增排列，单次最多 50,000 条并受 8 MiB 文件上限约束。忽略 0.02 Hz 噪声带。其余任一频带为缺测码 999 时，整条记录的 `metrics` 留空，保留时间。拒绝负值、乱序频带和重复时间。
+
+按各频带实际带宽 Δf 计算谱矩 mₙ = Σ fⁿ S(f) Δf。输出[谱有效波高](https://www.ndbc.noaa.gov/faq/wavecalc.shtml) Hm0 = 4√m₀、平均周期 Tm01 = m₀/m₁、过零周期估计 Tm02 = √(m₀/m₂)。波高单位为米，周期为秒。全零谱的波高为零，周期留空。摘要对完整记录等权平均。
+
+`peaks_hz` 保留所有并列最高谱密度的中心频率。仅在峰值唯一时输出 `peak_hz` 和峰值周期 `tp_s`。公开谱常已舍入，不能从并列峰中还原舍入前的主峰。[示例数据](https://www.ndbc.noaa.gov/data/historical/swden/44013w2024.txt.gz)解压后可直接运行。

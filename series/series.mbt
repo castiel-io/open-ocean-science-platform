@@ -5,6 +5,7 @@
 /// - constituents: one station, seven vs twelve terms on common hours.
 /// - backtest: one hourly_height JSON per station, independent windows.
 /// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
+/// - wave-spectrum: NDBC historical WPM non-directional spectral density.
 /// - wave-events: NDBC stdmet, half-hourly or more frequent wave reports.
 /// - waves: NDBC historical stdmet text or period_s,depth_m,height_m CSV.
 /// - enso: CPC ONI v6 page, then RONI v6 page (HTML).
@@ -23,6 +24,7 @@ pub fn analyze(
   }
   match (kind, texts) {
     ("waves", [s]) => wave_records(s, detail)
+    ("wave-spectrum", [s]) => spectral_records(s, detail)
     ("wave-events", [s]) => wave_events(s, detail)
     ("tides", [observed, predicted]) =>
       tide_records(observed, predicted, detail)
