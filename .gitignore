@@ -17,6 +17,8 @@
 !/acoustics/rays_wbtest.mbt
 !/acoustics/bottom.mbt
 !/acoustics/bottom_wbtest.mbt
+!/acoustics/multipath.mbt
+!/acoustics/multipath_wbtest.mbt
 !/cmd/
 /cmd/*
 !/cmd/cli/
@@ -267,3 +269,7 @@
 /cmd/bottom/*
 !/cmd/bottom/main.mbt
 !/cmd/bottom/moon.pkg
+!/cmd/multipath/
+/cmd/multipath/*
+!/cmd/multipath/main.mbt
+!/cmd/multipath/moon.pkg

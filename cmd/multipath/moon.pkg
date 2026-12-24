@@ -1,0 +1,8 @@
+import {
+  "castiel-io/tethys/acoustics",
+  "castiel-io/tethys/cmd/cli",
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
