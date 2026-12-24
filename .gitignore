@@ -237,6 +237,8 @@
 !/series/marine_wbtest.mbt
 !/series/extremes.mbt
 !/series/extremes_wbtest.mbt
+!/series/sst_trend.mbt
+!/series/sst_trend_wbtest.mbt
 !/series/series_wbtest.mbt
 !/cmd/series/
 /cmd/series/*

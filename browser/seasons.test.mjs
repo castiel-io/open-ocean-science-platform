@@ -96,3 +96,31 @@ test("both tails split by year, count missing years and leave flat scales ungrad
   assert.equal(summary.annual[1].heat.ungraded_days, 10);
   assert.deepEqual(await analyzeSeries({...opts, detail:false}), [report]);
 });
+
+test("SST trends preserve the seasonal calendar and need complete years for event counts", async () => {
+  function daily(first, last, value) {
+    const lines = ["date,sst_c"];
+    for (let t=Date.UTC(first,0,1); t<Date.UTC(last+1,0,1); t+=86400000) {
+      const date = new Date(t).toISOString().slice(0,10);
+      lines.push(date + "," + value(date));
+    }
+    return new Blob([lines.join("\n")]);
+  }
+  const base = daily(1990,2019, () => 20);
+  const study = daily(2020,2023, d => {
+    if (d.startsWith("2021-01") && Number(d.slice(8)) > 24) return "";
+    return Number(d.slice(0,4))-2000;
+  });
+  const opts = {series:"sst-trend", files:[base,study], detail:true};
+  const [summary,a,b,c] = await analyzeSeries(opts);
+  assert.equal(summary.annual_c.years,3);
+  assert.ok(Math.abs(summary.annual_c.per_decade - 10) < 1e-9);
+  assert.equal(a.seasonal_c[0],null);
+  assert.equal(b.anomaly_c,null);
+  assert.equal(b.heat_days,null);
+  assert.equal(b.monthly_days[0],24);
+  assert.equal(b.monthly_c[1],1);
+  assert.ok(Math.abs(c.seasonal_c[0] - 5/3) < 1e-10);
+  assert.equal(c.heat_days,365);
+  await assert.rejects(analyzeSeries({...opts, files:[base,base]}));
+});
