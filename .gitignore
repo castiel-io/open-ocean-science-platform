@@ -125,6 +125,10 @@
 /cmd/estuary/*
 !/cmd/estuary/main.mbt
 !/cmd/estuary/moon.pkg
+!/cmd/offshore/
+/cmd/offshore/*
+!/cmd/offshore/main.mbt
+!/cmd/offshore/moon.pkg
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg

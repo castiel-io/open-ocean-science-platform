@@ -127,6 +127,17 @@ moon run cmd/series --target js -- --kind=tides --detail observed.json forecast.
 
 ### 海上风能和波浪能
 
+无需下载文件即可运行[双频带实验](../cmd/offshore/main.mbt)。
+
+```sh
+moon run cmd/offshore
+moon run cmd/offshore -- --wind=20 --depth=50 --share=0.25
+```
+
+合成波谱的有效波高固定为 2 米。`--share` 给出 10 秒周期频带的方差占比（默认 0.75），余量放在 5 秒频带。默认水深 50 米时，深水近似能流约 17.16 kW/m，有限水深计算约 18.56 kW/m。调整两种周期的占比，即使波高相同，能流也会改变。风速由 10 增至 20 m/s 时，风功率密度增至 8 倍。
+
+使用实测记录时，运行以下命令。
+
 ```sh
 moon run cmd/series --target js -- --kind=wind-power --detail 44013h2024.txt
 moon run cmd/series --target js -- --kind=wave-power --detail 44013w2024.txt
