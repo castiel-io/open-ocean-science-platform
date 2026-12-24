@@ -66,6 +66,8 @@
 !/seawater/depth_wbtest.mbt
 !/seawater/state.mbt
 !/seawater/state_wbtest.mbt
+!/seawater/temperature.mbt
+!/seawater/temperature_wbtest.mbt
 !/seawater/stratification.mbt
 !/seawater/stratification_wbtest.mbt
 !/seawater/section.mbt

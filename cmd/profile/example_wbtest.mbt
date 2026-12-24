@@ -24,13 +24,17 @@ test "North Atlantic 6902746, first ascent" {
 }
 
 ///|
-test "recompute depth, density and sound speed for every bundled reference level" {
+test "recompute CT, depth, density and sound speed for every reference level" {
   for (csv, id) in [(pacific, "5900400"), (atlantic, "6902746")] {
     let rows = csv.trim_end().split("\n").to_array()
     let cast = read_profile(csv, id)
     assert_eq(rows.length(), cast.sound.length() + 1)
     for i, sample in cast.sound {
       let c = rows[i + 1].trim_end().split(",").to_array()
+      assert_true(
+        (cast.temperature[i].value - @string.parse_double(c[10])).abs() <
+        1.0e-10,
+      )
       let water = @seawater.state(
         cast.salinity[i].value,
         cast.temperature[i].value,

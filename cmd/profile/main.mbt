@@ -39,7 +39,10 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     let index = @string.parse_int(cells[3])
     let pressure = @string.parse_double(cells[6])
     let sa = @string.parse_double(cells[9])
-    let ct = @string.parse_double(cells[10])
+    let t = @string.parse_double(cells[7])
+    guard @seawater.conservative_temperature(sa, t, pressure) is Some(ct) else {
+      fail("temperature conversion failed")
+    }
     parcels.push({ level: index, p_dbar: pressure, sa_g_kg: sa, ct_c: ct, })
   }
   prepare_cast(lon, lat, parcels)
