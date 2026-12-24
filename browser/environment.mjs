@@ -4,8 +4,8 @@ import { bytes } from "./argo.mjs";
 // Input order matches the command line. No URLs, automatic downloads or
 // implicit unit conversions. Validate the whole batch before returning rows.
 export async function analyzeSeries({series, files, detail = false}) {
-  if (!["waves", "wave-events", "tides", "enso", "heat", "marine-heatwaves", "constituents", "backtest"].includes(series) || typeof detail !== "boolean") {
-    throw new TypeError("Expected waves, wave-events, tides, backtest, constituents, enso, heat or marine-heatwaves and a boolean detail flag.");
+  if (!["waves", "wave-events", "tides", "enso", "heat", "marine-heatwaves", "marine-extremes", "constituents", "backtest"].includes(series) || typeof detail !== "boolean") {
+    throw new TypeError("Expected waves, wave-events, tides, backtest, constituents, enso, heat, marine-heatwaves or marine-extremes and a boolean detail flag.");
   }
   if (!Array.isArray(files) || (series === "backtest" ? files.length < 1 || files.length > 8
       : files.length !== (["waves", "wave-events", "constituents"].includes(series) ? 1 : 2))) throw new Error("Wrong series file count.");

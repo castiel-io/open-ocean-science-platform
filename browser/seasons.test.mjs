@@ -49,3 +49,35 @@ test("constant references, leap dates, cool bridges and missing SST samples stay
   assert.equal(missing.mean_anomaly_c, null);
   assert.equal(missing.missing_days, 3);
 });
+
+test("both tails split by year, count missing years and leave flat scales ungraded", async () => {
+  const csv = rows => new Blob(["date,sst_c\n", rows.join("\n")]);
+  const base = [];
+  for (let t=Date.UTC(1990,0,1); t<Date.UTC(2020,0,1); t+=86400000) {
+    const stamp = new Date(t);
+    base.push(stamp.toISOString().slice(0,10) + "," + (stamp.getUTCFullYear() % 2 ? 19 : 21));
+  }
+  const events = Array.from({length:17}, (_, i) =>
+    new Date(Date.UTC(2020,11,29+i)).toISOString().slice(0,10) + "," +
+    (i < 5 ? 16 : i === 10 || i === 11 ? 20 : 22));
+  const input = csv([...events, "2023-01-01,"]);
+  const opts = {series:"marine-extremes", detail:true, files:[csv(base),input]};
+  const [report, heat, cold] = await analyzeSeries(opts);
+  assert.equal(report.heat_events, 1);
+  assert.equal(report.cold_events, 1);
+  assert.equal(heat.max_category, 2);
+  assert.equal(heat.duration_days, 12);
+  assert.equal(cold.max_category, 4);
+  assert.equal(cold.peak_anomaly_c, -4);
+  assert.deepEqual(report.annual.map(y => y.cold.event_days), [3,2,0,0]);
+  assert.deepEqual(report.annual.map(y => y.cold.starts), [1,0,0,0]);
+  assert.deepEqual(report.annual.map(y => y.missing_days), [0,351,365,1]);
+  assert.deepEqual(report.annual[1].heat.category_days, [0,10,0,0]);
+  assert.equal(report.annual[1].heat.bridge_days, 2);
+  const flat = csv(base.map(s => s.slice(0,11) + "20"));
+  const [summary, warm, cool] = await analyzeSeries({...opts, files:[flat, input]});
+  assert.equal(warm.max_category, null);
+  assert.equal(cool.max_category, null);
+  assert.equal(summary.annual[1].heat.ungraded_days, 10);
+  assert.deepEqual(await analyzeSeries({...opts, detail:false}), [report]);
+});

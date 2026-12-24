@@ -7,7 +7,7 @@
 /// - wave-events: NDBC stdmet, half-hourly or more frequent wave reports.
 /// - waves: NDBC historical stdmet text or period_s,depth_m,height_m CSV.
 /// - enso: CPC ONI v6 page, then RONI v6 page (HTML).
-/// - marine-heatwaves: 30-year daily reference and subsequent daily SST CSV.
+/// - marine-heatwaves or marine-extremes: 30-year daily reference and subsequent daily SST CSV.
 /// - heat: annual 0–700 m and 0–2000 m basin heat tables, in that order.
 /// Invalid required fields fail the entire batch.
 pub fn analyze(
@@ -27,6 +27,7 @@ pub fn analyze(
       tide_records(observed, predicted, detail)
     ("enso", [oni, roni]) => season_records(oni, roni, detail)
     ("marine-heatwaves", [base, study]) => marine_events(base, study, detail)
+    ("marine-extremes", [base, study]) => marine_extremes(base, study, detail)
     ("heat", [upper, full]) => heat_records(upper, full, detail)
     ("constituents", [s]) => compare_terms(s, detail)
     ("backtest", files) => backtest(files, detail)

@@ -71,7 +71,7 @@ priv struct Season {
 ///|
 /// Pool the eleven neighbouring calendar days across all reference years.
 /// Linear sample quantile (type 7), then 31-day circular smoothing.
-fn seasonal_cycle(rows : Array[SeaDay]) -> Array[Season] {
+fn seasonal_cycle(rows : Array[SeaDay], cold~ : Bool = false) -> Array[Season] {
   let pools : Array[Array[Double]] = Array::makei(365, fn(_) { [] })
   for r in rows {
     if r.slot >= 0 {
@@ -82,7 +82,7 @@ fn seasonal_cycle(rows : Array[SeaDay]) -> Array[Season] {
   }
   let raw = pools.map(fn(v) {
     v.sort()
-    let k = 9 * (v.length() - 1)
+    let k = (if cold { 1 } else { 9 }) * (v.length() - 1)
     let i = k / 10
     let q = v[i] + (v[i + 1] - v[i]) * (k % 10).to_double() / 10
     let sum = v.fold(init=0.0, fn(a, b) { a + b })
@@ -112,7 +112,7 @@ fn at_day(cycle : Array[Season], slot : Int32) -> Season {
 }
 
 ///|
-/// Require five strictly hot days before merging. A missing date or
+/// Require five days strictly beyond the threshold before merging. A missing date or
 /// reading is a hard break, even in the two-day bridge between episodes.
 fn episodes(rows : Array[SeaDay], hot : Array[Bool]) -> Array[(Int32, Int32)] {
   let events : Array[(Int32, Int32)] = []
