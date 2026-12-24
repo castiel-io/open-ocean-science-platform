@@ -84,3 +84,36 @@ test "builder never publishes a truncated or malformed directory" {
   empty.push(@utf8.encode(columns))
   assert_eq(empty.finish().total, 0)
 }
+
+///|
+test "exact tile edges visit only their owning cell, including the north pole" {
+  let rows = [columns]
+  for
+    xy in [
+      "0,-0.000001", "-0.000001,0", "0,0", "90,180", "90,179.999999", "90,-180",
+      "89.999999,-175",
+    ] {
+    rows.push(example("001", "20240101000000", xy))
+  }
+  let data = @utf8.encode(rows.join("\n"))
+  let b = GridBuilder::new()
+  b.push(data)
+  let grid = b.finish()
+  for
+    (extent, candidates) in [
+      ("0,0,0,0", 1),
+      ("180,90,180,90", 2),
+      ("-180,90,-180,90", 2),
+      ("175,90,-180,90", 3),
+    ] {
+    let options = { "box": extent }
+    same_rows(grid, data, options)
+    assert_eq(grid.query(options).scanned, candidates)
+  }
+  for
+    area in [
+      "0,0,0", "-180,90,0", "-175,89.999999,0", "-0.000001,0,0", "0,-0.000001,0",
+    ] {
+    same_rows(grid, data, { "near": area })
+  }
+}

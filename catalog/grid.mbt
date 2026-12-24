@@ -112,23 +112,27 @@ fn Scanner::visits(self : Scanner, index : Int32) -> Bool {
   let west = (index % 72 * 5 - 180).to_double()
   let south = (index / 72 * 5 - 90).to_double()
   if self.bounds is Some(b) {
-    if b.north < south || b.south > south + 5 {
+    // Cells own their west and south edges. The north pole is the only
+    // closed upper edge. Both signs of 180 degrees belong to column zero.
+    if b.north < south || (south < 85 && b.south >= south + 5) {
       return false
     }
     let intersects = if b.west <= b.east {
-      b.west <= west + 5 && b.east >= west
+      b.west < west + 5 && b.east >= west
     } else {
-      b.west <= west + 5 || b.east >= west
+      b.west < west + 5 || b.east >= west
     }
     if !intersects && !(west == -180 && b.east == 180) {
       return false
     }
   }
   if self.area is Some(area) {
-    // A cell point is at most 2.5 degrees north/south then 2.5 degrees
-    // east/west from the centre. Five equatorial degrees are under 556 km.
+    // Along a straight path in latitude and longitude, the longitude
+    // contribution to length scales by cos(latitude), at most one.
+    // Thus even the corner lies within sqrt(2)*2.5 equatorial degrees
+    // of the centre, less than 394 km on this sphere.
     let distance = area.distance_km(west + 2.5, south + 2.5).unwrap()
-    if distance > area.radius_km + 556 {
+    if distance > area.radius_km + 394 {
       return false
     }
   }
