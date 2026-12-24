@@ -105,6 +105,16 @@
 /cmd/carbonate/*
 !/cmd/carbonate/moon.pkg
 !/cmd/carbonate/main.mbt
+!/docs/optics.md
+!/optics/
+/optics/*
+!/optics/optics.mbt
+!/optics/optics_wbtest.mbt
+!/optics/moon.pkg
+!/cmd/optics/
+/cmd/optics/*
+!/cmd/optics/moon.pkg
+!/cmd/optics/main.mbt
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
