@@ -150,6 +150,7 @@
 !/browser/bulk.mjs
 !/browser/bulk-worker.mjs
 !/browser/bulk.test.mjs
+!/browser/pool.test.mjs
 !/browser/engine/catalog.mbt
 !/browser/catalog.mjs
 !/browser/cache.mjs

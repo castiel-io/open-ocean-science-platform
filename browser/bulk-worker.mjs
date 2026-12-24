@@ -1,8 +1,10 @@
-// Private protocol of evaluateBatch. Worker initialization receives a
+// Private protocol of the batch pool. Worker initialization receives a
 // compiled module once. Later messages transfer only the current rows.
 const browser = typeof self !== "undefined";
 const port = browser ? self : (await import("node:worker_threads")).parentPort;
 let engine, reference;
+
+class InvalidSample extends RangeError {}
 
 function run(kernel, start, rows) {
   const count = rows.length / 4;
@@ -15,7 +17,7 @@ function run(kernel, start, rows) {
       }
     }
     const result = kernel.solveBatch();
-    if (result < 0) throw new RangeError("Invalid seawater input at row "+(start-result-1)+".");
+    if (result < 0) return start-result-1;
     if (result !== count) throw new Error("Incomplete calculation.");
     const output = new Float64Array(count * 7);
     for (let i=0; i<output.length; ++i) {
@@ -29,7 +31,7 @@ function run(kernel, start, rows) {
   }
 }
 
-async function receive({backend,module,start,rows}) {
+async function receive({id,backend,module,start,rows}) {
   try {
     if (!engine) {
       if (!["js","wasm-gc","checked"].includes(backend)) throw new Error("Invalid backend.");
@@ -37,7 +39,7 @@ async function receive({backend,module,start,rows}) {
         await import("../_build/js/release/build/bulk/bulk.js");
       engine = backend === "js" ? js : (await WebAssembly.instantiate(module)).exports;
       if (backend === "checked") reference = js;
-      port.postMessage({ready:true});
+      port.postMessage({id,ready:true});
       return;
     }
     if (!Number.isSafeInteger(start) || start < 0 || !(rows instanceof Float64Array) ||
@@ -45,8 +47,12 @@ async function receive({backend,module,start,rows}) {
       throw new Error("Malformed science chunk.");
     }
     const data = run(engine,start,rows);
+    const expected = reference ? run(reference,start,rows) : data;
+    if (typeof data === "number" || typeof expected === "number") {
+      if (data !== expected) throw new Error("Backend mismatch on input validity.");
+      throw new InvalidSample("Invalid seawater input at row "+data+".");
+    }
     if (reference) {
-      const expected = run(reference,start,rows);
       for (let i=0; i<data.length; ++i) {
         const a = data[i], b = expected[i];
         if (Math.abs(a-b) > 1e-12 * Math.max(1,Math.abs(a),Math.abs(b))) {
@@ -54,9 +60,10 @@ async function receive({backend,module,start,rows}) {
         }
       }
     }
-    port.postMessage({start,data},[data.buffer]);
+    port.postMessage({id,start,data},[data.buffer]);
   } catch (error) {
-    port.postMessage({error:error.message || "Science calculation failed."});
+    port.postMessage({id,invalid:error instanceof InvalidSample,
+      error:error.message || "Science calculation failed."});
   }
 }
 

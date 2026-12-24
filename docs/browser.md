@@ -133,3 +133,26 @@ const first = Object.fromEntries(fields.map((key, j) => [key, values[j]]));
 backend 默认 wasm-gc，也可选 js。checked 在每个分块内用两个后端逐值核对，绝对差不超过 10⁻¹² × max(1, |a|, |b|) 时返回 Wasm 结果。后端一致性不能代替独立的物理参考。
 
 每次调用接受 1–262144 行非共享输入，最多 2048 块。workers 为 1–4，默认 2。chunkRows 为 1–4096，默认 1024。每个 Worker 一次处理一个分块，每个后端实例预留 224 KiB 数值工作区。调用方的输入缓冲区不会被转移。任一分块失败或超时，整批拒绝返回并释放 Worker。错误中的行号从 0 开始。可用选项 signal 传入 AbortSignal 取消本次调用。
+
+### 多批计算复用 Worker
+
+同一后端连续处理多批海水观测时，用 [createBatchPool](../browser/bulk.mjs) 按需启动 Worker。首次计算加载模块，后续批次复用同一组线程和计算实例。单次任务仍可用 `evaluateBatch`。
+
+~~~js
+import { createBatchPool } from "./browser/bulk.mjs";
+const pool = createBatchPool({
+  backend: "checked", workers: 2, chunkRows: 256,
+  maxJobs: 4, maxRows: 32768
+});
+try {
+  const inputs = [Float64Array.of(35, 16, 0, 35), Float64Array.of(38, 20, 1200, 33)];
+  const results = await Promise.all(inputs.map(data => pool.evaluate(data)));
+  console.log(results, pool.stats());
+} finally {
+  await pool.close();
+}
+~~~
+
+`maxJobs` 限制排队和计算中的总批数（1–32，默认 8），`maxRows` 限制这些批次的合计行数（1–262144，默认 262144）。超限时在复制输入前拒绝新批次。每行的输入快照与结果共占 88 字节，另需计入线程工作区、在途分块和调用方持有的数组。同一批的输出保持行序，批次间按分块轮转，完成顺序可不同。`stats()` 可查看当前批数、总行数、线程数和已派发的分块数。
+
+用 `pool.evaluate(data, { signal })` 取消单批。数据不合法或取消只影响该批，已派发的分块仍可能运行到结束，迟到的结果会被丢弃。初始化、通信或后端校验失败，以及启动或单块超过 60 秒，都会关闭整个池。正常收尾时先等待各批结果，再调用 `await pool.close()`。提前关闭会取消未完成批次并终止 Worker，重复关闭可安全等待同一次释放。
