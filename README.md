@@ -236,6 +236,15 @@ const selection = surface(camera);
 
 `view` 剔除视锥外和地平线下的瓦片，按预计屏幕跨度细分。`tile_px` 用于选级，不能作为误差上限。预算不足时保留较粗的父格，`limited` 标明原因。输出瓦片的 `level, x, y, stitch` 可交给 `mesh`，相邻瓦片的层级差不超过 1。默认高程范围为 −12,000 至 10,000 米，裁剪假定最低高程处的球体不透明。请用 `elevations_m` 覆盖实际地形的高程范围。
 
+### 调度地形缓存
+
+```js
+const frame = surface({op: "schedule", view: camera, capacity: 256,
+  max_loads: 8, max_pending: 16, resident: [], pending: []});
+```
+
+`resident` 按最近使用在前排列，`pending` 记录在途请求，均使用 `{level, x, y}`。容量为 16–2048 格，含在途预留。目标格最多占一半容量，以便保留父格。每次可新载 0–64 格，最多同时在途 1–128 格。宿主先执行 `cancel/evict`，保留 `keep/wait`，再执行 `load`，下次传回实际状态。调度器本身不下载文件。`coverage` 每项的 `source` 是已到位的本格或最近祖先，缺失时为空。祖先数据需按目标格裁切重采样再拼接。不同数据源和采样规格分别调度。
+
 ## 比较两处相同深度的海水
 
 ```sh

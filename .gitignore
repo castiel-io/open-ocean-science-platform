@@ -137,6 +137,7 @@
 !/browser/modules.test.mjs
 !/browser/seasons.test.mjs
 !/browser/view.test.mjs
+!/browser/schedule.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
 !/browser/hydro.mjs
@@ -226,6 +227,8 @@
 !/surface/camera.mbt
 !/surface/select.mbt
 !/surface/select_wbtest.mbt
+!/surface/schedule.mbt
+!/surface/schedule_wbtest.mbt
 !/surface/surface_wbtest.mbt
 !/hydro/
 /hydro/*
