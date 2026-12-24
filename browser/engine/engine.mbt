@@ -22,6 +22,7 @@ pub fn run_batch(
   compare : Bool,
   depths : String,
   path : String,
+  bearing : String,
   emit : (String) -> Unit,
 ) -> String {
   let science = if path.is_empty() {
@@ -32,6 +33,13 @@ pub fn run_batch(
       _ => return "Invalid path."
     }
     Some(option)
+  }
+  let bearing_deg = if bearing.is_empty() {
+    None
+  } else {
+    Some(@pipeline.bearing(bearing)) catch {
+      _ => return "Invalid bearing."
+    }
   }
   let atlas = if grid.is_empty() && boundaries.is_empty() {
     None
@@ -48,6 +56,7 @@ pub fn run_batch(
     levels~,
     compare~,
     science~,
+    bearing_deg~,
     requested=if depths.is_empty() { None } else { Some([depths]) },
     emit~,
   ) catch {

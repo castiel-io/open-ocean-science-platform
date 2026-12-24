@@ -41,6 +41,10 @@ test("profile input never falls back to a default salinity atlas", async () => {
   const files = [new Blob(["invalid"])];
   await assert.rejects(analyze({files}), /validation/);
   await assert.rejects(analyze({files, science: true}), /atlas/);
+  for (const bearing of [-1, 361, null, Infinity, "90"]) {
+    await assert.rejects(analyze({files, bearing}), /bearing/);
+  }
+  await assert.rejects(analyze({files, bearing: 0}), /atlas/);
   await assert.rejects(analyze({files, depths: [10]}), /atlas/);
   await assert.rejects(analyze({files, atlas: {grid: files[0], boundaries: files[0]}}), /header/);
 });

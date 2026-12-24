@@ -82,16 +82,20 @@ fn transit(value : @acoustics.Transit?) -> Json {
 }
 
 ///|
-fn branch(b : @acoustics.RayBranch) -> Json {
-  let stop = match b.stop {
+fn stop_name(stop : @acoustics.RayStop) -> String {
+  match stop {
     Turn => "turn"
     Contact => "contact"
     Edge => "edge"
     Gap => "gap"
   }
+}
+
+///|
+fn branch(b : @acoustics.RayBranch) -> Json {
   let x = b.endpoint
   {
-    "stop": Json(stop),
+    "stop": Json(stop_name(b.stop)),
     "vertices": Json(b.vertices.length()),
     "depth_m": Json(x.depth_m),
     "range_m": Json(x.range_m),
@@ -100,32 +104,47 @@ fn branch(b : @acoustics.RayBranch) -> Json {
 }
 
 ///|
-fn rays(value : @acoustics.RayPair?) -> Json {
-  guard value is Some(pair) else { return Json::null() }
-  let cycle : Json = match pair.cycle {
+fn cycle_json(value : @acoustics.RayCycle?) -> Json {
+  match value {
     None => Json::null()
     Some(x) => { "range_m": Json(x.range_m), "time_s": Json(x.time_s) }
-  }
-  {
-    "critical_speed_m_s": Json(pair.critical_speed_m_s),
-    "upper": branch(pair.upper),
-    "lower": branch(pair.lower),
-    "cycle": cycle,
   }
 }
 
 ///|
-fn science_row(
+fn rays(value : @acoustics.RayPair?) -> Json {
+  guard value is Some(pair) else { return Json::null() }
+  {
+    "critical_speed_m_s": Json(pair.critical_speed_m_s),
+    "upper": branch(pair.upper),
+    "lower": branch(pair.lower),
+    "cycle": cycle_json(pair.cycle),
+  }
+}
+
+///|
+priv struct Prepared {
+  science : Json
+  projection : Projection?
+}
+
+///|
+fn prepare(
   p : @reader.Profile,
   c : @changes.Cast,
   s : Settings,
-) -> Json raise {
+  bearing_deg : Double?,
+) -> Prepared raise {
   guard @analysis.summarize(p, c, s.top_m, s.bottom_m, s.angle_deg)
     is Some(result) else {
     raise Invalid("Could not match the observed levels to the converted cast.")
   }
+  let projection = match bearing_deg {
+    None => None
+    Some(deg) => Some(project_cast(c, result, s.angle_deg, deg))
+  }
   let x = result.minimum
-  {
+  let science : Json = {
     "kind": "science",
     "wmo": Json(p.wmo),
     "cycle": Json(p.cycle),
@@ -144,4 +163,5 @@ fn science_row(
     "all": peaks(result.all),
     "below_mld": result.below_mld.map(peaks).unwrap_or(Json::null()),
   }
+  { science, projection, }
 }

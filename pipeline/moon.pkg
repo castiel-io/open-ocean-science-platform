@@ -3,6 +3,7 @@ import {
   "castiel-io/tethys/changes",
   "castiel-io/tethys/analysis",
   "castiel-io/tethys/acoustics",
+  "castiel-io/tethys/globe",
   "castiel-io/tethys/salinity",
   "castiel-io/tethys/seawater",
   "castiel-io/tethys/observations",

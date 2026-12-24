@@ -31,7 +31,7 @@ async function header(input, expected) {
 
 // A batch stays local. Resolve only after all inputs and every result have
 // been validated. Use the module worker to keep computation off the UI thread.
-export async function analyze({files, atlas, levels = false, compare = false, depths, science = false}) {
+export async function analyze({files, atlas, levels = false, compare = false, depths, science = false, bearing}) {
   if (!Array.isArray(files) || files.length < 1 || files.length > 32) {
     throw new Error("Expected 1 to 32 local Argo files.");
   }
@@ -43,6 +43,12 @@ export async function analyze({files, atlas, levels = false, compare = false, de
     throw new Error("Expected 1 to 64 finite nonnegative depths in metres.");
   }
   if (!atlas && (compare || depths)) throw new Error("Comparison requires an atlas.");
+  if (bearing !== undefined) {
+    if (!Number.isFinite(bearing) || bearing < 0 || bearing > 360) {
+      throw new TypeError("Expected bearing in degrees from 0 to 360.");
+    }
+    if (!atlas) throw new Error("Geocentric output requires an atlas.");
+  }
   let path = "";
   if (science !== false) {
     if (!atlas) throw new Error("Science output requires an atlas.");
@@ -64,7 +70,7 @@ export async function analyze({files, atlas, levels = false, compare = false, de
   ]);
   const data = await Promise.all(inputs.map(bytes));
   const rows = [];
-  const error = runBatch(data, grid, boundaries, levels, compare, targets, path,
+  const error = runBatch(data, grid, boundaries, levels, compare, targets, path, String(bearing ?? ""),
     line => rows.push(JSON.parse(line)));
   if (error) throw new Error(error);
   return rows;

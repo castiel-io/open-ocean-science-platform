@@ -72,6 +72,8 @@ fn analyze(
 ///|
 /// Decode each CDF-1 input once. Finish validation, conversion and pairing
 /// before emitting the first JSON line. The host owns file and atlas I/O.
+/// A surface bearing also requests science output. With no explicit path,
+/// use a vertical window of 10..1000 m and a 2° ray angle from horizontal.
 pub fn run(
   count : Int32,
   read : (Int32) -> Bytes,
@@ -80,8 +82,10 @@ pub fn run(
   compare~ : Bool,
   requested~ : Array[String]? = None,
   science~ : Settings? = None,
+  bearing_deg~ : Double? = None,
   emit~ : (String) -> Unit,
 ) -> Unit raise {
+  let science = select_path(science, bearing_deg)
   let compare = compare || requested is Some([_, ..])
   let grid = depths(requested)
   if compare && atlas is None {
@@ -98,10 +102,10 @@ pub fn run(
     Some(table) => analyze(rows, table)
   }
   let pairs = if compare { comparisons(casts, grid) } else { [] }
-  let summaries : Array[Json?] = []
+  let summaries : Array[Prepared?] = []
   for i, p in rows {
     if science is Some(s) && casts[i] is Some(c) {
-      summaries.push(Some(science_row(p, c, s)))
+      summaries.push(Some(prepare(p, c, s, bearing_deg)))
     } else {
       summaries.push(None)
     }
@@ -109,7 +113,10 @@ pub fn run(
   for i, p in rows {
     report(p, levels, casts[i], emit)
     if summaries[i] is Some(row) {
-      emit(row.stringify())
+      emit(row.science.stringify())
+      if row.projection is Some(projection) {
+        emit_projection(p, projection, emit)
+      }
     }
   }
   for pair in pairs {

@@ -53,6 +53,11 @@ fn run() -> Unit raise {
     ],
     options=[
       @argparse.OptionArg(
+        "bearing",
+        long="bearing",
+        about="Project profile and rays on a sphere at 0..360 degrees clockwise from north (implies --science)",
+      ),
+      @argparse.OptionArg(
         "path",
         long="path",
         about="Vertical depths and independent ray angle: top_m,bottom_m,angle_deg (implies --science)",
@@ -89,6 +94,11 @@ fn run() -> Unit raise {
       }
     _ => raise @pipeline.Invalid("Expected a single path.")
   }
+  let bearing_deg = match args.values.get("bearing") {
+    Some([text]) => Some(@pipeline.bearing(text))
+    None | Some([]) => None
+    _ => raise @pipeline.Invalid("Expected one bearing.")
+  }
   let atlas = match args.values.get("atlas") {
     None | Some([]) => None
     Some([dir]) => Some(read_atlas(dir))
@@ -102,6 +112,7 @@ fn run() -> Unit raise {
     compare=args.flags.get("compare") == Some(true),
     requested=args.values.get("depths"),
     science~,
+    bearing_deg~,
     emit=line => println(line),
   )
 }
