@@ -72,6 +72,7 @@ pub fn run(
   sigma~ : String = "",
   transport~ : String = "",
   modes~ : String = "",
+  mixing~ : String = "",
   objective~ : String = "",
   domain~ : String = "",
 ) -> Array[Json] raise {
@@ -99,6 +100,7 @@ pub fn run(
     }
     Some(blend_settings(between, sigma, files.length()))
   }
+  let triangle = if mixing.is_empty() { None } else { Some(endmembers(mixing)) }
   let waves = if modes.is_empty() { None } else { Some(wave_settings(modes)) }
   let integration = if transport.is_empty() {
     None
@@ -141,6 +143,13 @@ pub fn run(
     }
     for row in flow_rows(a, b, reference, pressures) {
       result.push(row)
+    }
+  }
+  if triangle is Some(tri) {
+    for i, p in rows {
+      if p.index == 0 && p.scheme == "Primary sampling" {
+        result.push(mixing_row(p, converted[i], tri))
+      }
     }
   }
   if waves is Some(wave) {

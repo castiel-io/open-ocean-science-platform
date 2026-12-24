@@ -270,6 +270,8 @@
 !/hydro/between_wbtest.mbt
 !/hydro/objective.mbt
 !/hydro/objective_wbtest.mbt
+!/hydro/mixing.mbt
+!/hydro/mixing_wbtest.mbt
 !/hydro/transport.mbt
 !/hydro/transport_wbtest.mbt
 !/hydro/internal_waves.mbt

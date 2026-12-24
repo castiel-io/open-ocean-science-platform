@@ -54,6 +54,11 @@ fn run() -> Unit raise {
         about="west,south,east,north,nx,ny for --objective. West > east crosses the dateline.",
       ),
       @argparse.OptionArg(
+        "mixing",
+        long="mixing",
+        about="Three water types in the form SA1,CT1,SA2,CT2,SA3,CT3 (g/kg and degrees C).",
+      ),
+      @argparse.OptionArg(
         "modes",
         long="modes",
         about="Internal waves in a stably stratified slab. Supply top_m,bottom_m and 1..8 hydrostatic modes.",
@@ -87,6 +92,7 @@ fn run() -> Unit raise {
   let front = option(args.values.get("front"))
   let objective = option(args.values.get("objective"))
   let domain = option(args.values.get("domain"))
+  let mixing = option(args.values.get("mixing"))
   let modes = option(args.values.get("modes"))
   let transport = option(args.values.get("transport"))
   let flow = option(args.values.get("flow"))
@@ -114,6 +120,7 @@ fn run() -> Unit raise {
     sigma~,
     transport~,
     modes~,
+    mixing~,
     objective~,
     domain~,
   )
