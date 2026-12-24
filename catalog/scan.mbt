@@ -20,6 +20,7 @@ pub struct ResultSet {
   scanned : Int32
   matched : Int32
   rows : Array[Entry]
+  track : Bool
 }
 
 ///|
@@ -62,6 +63,7 @@ pub struct Scanner {
   priv queue : @priority_queue.PriorityQueue[Candidate]
   priv pending : @buffer.Buffer
   priv commas : FixedArray[Int32]
+  priv mut track : Bool
   priv mut tiles : FixedArray[Tile]?
   priv mut cache : CacheWriter?
   priv mut has_header : Bool
@@ -126,6 +128,7 @@ pub fn Scanner::new(
     queue: @priority_queue.PriorityQueue([]),
     pending: @buffer.Buffer(),
     commas: FixedArray::make(7, 0),
+    track: false,
     tiles: None,
     cache: None,
     has_header: false,
@@ -362,5 +365,8 @@ pub fn Scanner::finish(self : Scanner) -> ResultSet raise {
     rows.push(hit.item)
   }
   rows.rev_in_place()
-  { scanned: self.scanned, matched: self.matched, rows, }
+  guard !self.track || self.matched == rows.length() else {
+    fail("Track exceeds record limit.")
+  }
+  { scanned: self.scanned, matched: self.matched, rows, track: self.track, }
 }

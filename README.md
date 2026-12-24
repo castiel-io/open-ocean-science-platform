@@ -60,6 +60,16 @@ moon run cmd/catalog --target js --release -- --near=-179,0,600 --limit=0 ar_ind
 
 重复查询同一目录时，可向 [GridBuilder](catalog/grid.mbt) 分块传入解压后的内容，调用 `finish()` 建立内存索引。`grid.query(options)` 先筛 5° 网格，再逐条核对；`scanned` 只统计候选记录。`grid.counts()` 由南向北排列 36 行，每行自西向东 72 格，±180° 同归首列。`grid.unlocated` 单列缺位置或坐标越界的记录。索引保留全部记录，单次查询或内存有限时宜用流式扫描。
 
+### 从目录重建浮标轨迹
+
+```sh
+moon run cmd/catalog --target js --release -- --track --wmo=5900400 ar_index_global_prof.txt.gz
+```
+
+[轨迹](catalog/track.mbt)一次只看一枚浮标的一个方向，默认上升，下降用 `--direction=D`。浏览器流式扫描、网格和分块缓存都可用 `{track: 1, wmo: "5900400"}` 查询。可叠加时间或空间筛选，编号是否重复以筛选后命中的记录为准。不接受 `limit`，超过十万条时拒绝整条轨迹。
+
+逐点的 `fix` 包含目录条目、地心米坐标和跨 180° 连续的经度。仅连接时间递增、周期编号相邻且唯一的有效点，缺位置、缺时间、重复编号、同刻和周期跳号均断开。最后一行 `track` 汇总有效点、段数和各段球面距离之和。位移除以秒数仅表示两次定位之间的平均位移速率，无法反映水下实际路线或直接测得的海流。位置和时间质量仍须查原始观测。
+
 ## 直接读取 Argo 文件
 
 准备 Node.js 24，将 Argo 浮标 5900400 的[第 1 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc)和[第 10 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc)保存到当前目录。

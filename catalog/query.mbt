@@ -13,6 +13,7 @@ pub fn from_options(options : Map[String, String]) -> Scanner raise {
       | "end"
       | "changed-from"
       | "changed-to"
+      | "track"
       | "limit" => ()
       _ => fail("unsupported query option")
     }
@@ -30,18 +31,30 @@ pub fn from_options(options : Map[String, String]) -> Scanner raise {
     Some(v) => Some(@profiles.near(v))
     None => None
   }
-  Scanner::new(
+  let track = match options.get("track") {
+    None => false
+    Some("1") if options.contains("wmo") && !options.contains("limit") => true
+    _ =>
+      fail("Track queries require track=1 and one WMO, without a result limit.")
+  }
+  let scanner = Scanner::new(
     box~,
     near~,
     wmo=options.get("wmo"),
     cycle=integer("cycle"),
-    direction=options.get("direction"),
+    direction=if track && !options.contains("direction") {
+      Some("A")
+    } else {
+      options.get("direction")
+    },
     start=options.get("start"),
     end=options.get("end"),
     changed_from=options.get("changed-from"),
     changed_to=options.get("changed-to"),
-    limit=integer("limit").unwrap_or(100),
+    limit=if track { 100000 } else { integer("limit").unwrap_or(100) },
   )
+  scanner.track = track
+  scanner
 }
 
 ///|
@@ -76,6 +89,9 @@ fn entry(row : Entry) -> Json {
 ///|
 /// Always emit counts, including when the lookup has no matches.
 pub fn ResultSet::report(self : ResultSet, emit : (String) -> Unit) -> Unit {
+  if self.track {
+    return self.report_track(emit)
+  }
   let summary : Json = {
     "kind": "catalog",
     "scanned": Json(self.scanned),

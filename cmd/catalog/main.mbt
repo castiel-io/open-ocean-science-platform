@@ -32,6 +32,13 @@ fn run() -> Unit raise {
   let args = @argparse.Command(
     "catalog",
     about="Search an Argo GDAC core profile index. All filters intersect.",
+    flags=[
+      @argparse.FlagArg(
+        "track",
+        long="track",
+        about="Connect consecutive cycles of one WMO and direction (default A). Omit --limit.",
+      ),
+    ],
     positionals=[
       @argparse.PositionArg("index", about="Local index (.txt or .txt.gz)"),
     ],
@@ -94,6 +101,9 @@ fn run() -> Unit raise {
     }
     guard values is [value] else { fail("expected a single value") }
     options[name] = value
+  }
+  if args.flags.get("track") == Some(true) {
+    options["track"] = "1"
   }
   let scanner = @index.from_options(options)
   fn push(bytes : Bytes) -> Bool {

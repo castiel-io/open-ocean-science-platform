@@ -85,3 +85,16 @@ test("cancel the destination on input errors and propagate write failures", asyn
   await assert.rejects(buildCache(new Blob([text]), failed), /storage full/);
   assert.equal(failed.locked, false);
 });
+
+test("track records and segment breaks agree in the stream and cache", async () => {
+  const index = new Blob([text.replace("002.nc,20240229235959", "002.nc,20240301000000")]);
+  const options = {track: 1, wmo: "12345"};
+  const cache = await openCache(await buildCache(index));
+  const rows = await cache.query(options);
+  const direct = await search({index, options});
+  assert.deepEqual(rows.slice(0, -1), direct.slice(0, -1));
+  assert.equal(rows[1].leg.elapsed_s, 1);
+  assert.equal(rows[1].unwrapped_lon, 181);
+  assert.equal(rows.at(-1).links, 1);
+  await assert.rejects(cache.query({...options, limit: 1}));
+});

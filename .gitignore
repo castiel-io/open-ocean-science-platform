@@ -154,6 +154,8 @@
 !/catalog/grid_wbtest.mbt
 !/catalog/cache.mbt
 !/catalog/cache_wbtest.mbt
+!/catalog/track.mbt
+!/catalog/track_wbtest.mbt
 !/cmd/catalog/
 /cmd/catalog/*
 !/cmd/catalog/moon.pkg

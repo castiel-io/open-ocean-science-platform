@@ -1,5 +1,6 @@
 import {
   "castiel-io/tethys/profiles",
+  "castiel-io/tethys/globe",
   "moonbitlang/core/buffer",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/priority_queue",
