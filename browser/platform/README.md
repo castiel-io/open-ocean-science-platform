@@ -1,8 +1,16 @@
 # Tethys 三维海洋工作台
 
-[返回工程首页](../../README.md) · [浏览器计算接口](../../docs/browser.md) · [地球几何与地形](../../docs/globe.md)
+[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/) · [返回工程首页](../../README.md) · [浏览器计算接口](../../docs/browser.md) · [地球几何与地形](../../docs/globe.md)
 
-工作台把三维地球、海洋剖面、计算参数和图表放在同一个页面。构建完成后，直接用支持 WebGL 2 的现代浏览器打开 `Tethys.html`。页面包含计算引擎和示例输入，可断网运行。拖入的观测文件只在本地读取。
+用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。需要断网使用时，可[构建离线单页](#构建单页)。
+
+## 在线使用
+
+在左侧「观测站位」切换海区，点「剖面」推进到所选位置。内置 11 条可用剖面，分布在 9 个坐标。想看其他站位，可以导入含坐标且通过质控的 Argo 核心剖面。
+
+内置示例打开后即可操作。首次导入 Argo 核心剖面、联合分析或复算断面时，浏览器从 [GSW-C 固定版本](https://github.com/TEOS-10/GSW-C/tree/585a98bc5721cbf17675b4495438c784ba4f8e87) 读取两份数表，核对 SHA-256 后尝试缓存。请求只包含固定的公共资源地址。连接失败时仍可操作内置剖面，联网后重试即可。
+
+在线示例移除了原文件中的人员信息与处理备注，构建时对照原件检查逐层结果。两者的文件校验值不同。回放快照须使用生成快照时的同一批输入。
 
 ## 构建单页
 
@@ -15,6 +23,12 @@ node browser/platform/build.mjs --download
 首次运行会从 Argo GDAC 读取 [10 份核心剖面](data/profiles.json)，并从 [GSW-C 指定版本](https://github.com/TEOS-10/GSW-C/tree/585a98bc5721cbf17675b4495438c784ba4f8e87) 读取两份原始数表。构建器按 SHA-256 校验内容，将缺少的文件存入 `_build/platform/inputs/`。请遵守 [GSW-C 原版许可](https://github.com/TEOS-10/GSW-C/blob/585a98bc5721cbf17675b4495438c784ba4f8e87/LICENSE)。生成的 `browser/platform/Tethys.html` 含外部输入，供本地使用。
 
 已有输入时，省略 `--download` 即可离线构建。也可将 `TETHYS_INPUT` 指向存放十个 .nc 文件的目录，将 `TETHYS_ATLAS` 指向含 `gsw_saar_data.h` 和 `gsw_internal_const.h` 的目录。两个目录均按文件名直接读取。若上游更新了观测文件，校验会中止，保留上次构建的页面。请核对清单，使用与记录匹配的文件。
+
+## 构建在线版
+
+在仓库根目录运行 `node browser/platform/build.mjs --web --download`，再运行 `node browser/platform/test/web.mjs`。用 HTTPS 或本机静态服务器提供 `_build/platform/site/` 下的文件。此版本将地形、主程序和计算线程拆成独立资源，路径相对于站点首页。
+
+[自动发布](../../.github/workflows/pages.yml)在 `main` 收到非纯 Markdown 变更时运行，也可以在 [Actions](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/pages.yml) 对 `main` 手动运行。构建、专题测试和站点校验通过后，只发布站点目录。
 
 ## 先试三个实验
 

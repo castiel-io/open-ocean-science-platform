@@ -1,6 +1,6 @@
 # 浏览器计算与批处理
 
-[返回模块地图](../README.md#模块地图) · [构建三维工作台](../browser/platform/README.md#构建单页)
+[返回模块地图](../README.md#模块地图) · [在线体验](https://castiel-io.github.io/open-ocean-science-platform/) · [构建离线工作台](../browser/platform/README.md#构建单页)
 
 示例以仓库根目录为相对路径起点。输入均由调用方提供。图集与观测文件的准备方法见 [Argo 文件指南](argo.md#从温盐压观测计算海水性质)。
 

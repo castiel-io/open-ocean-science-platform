@@ -4,6 +4,8 @@
 
 **把整片海洋装进浏览器。**
 
+**[▶ Launch Tethys · 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　无需安装。试试切换南太平洋和北大西洋的观测站位，看看同一段声程的测距偏差如何改变。
+
 Tethys 是用 MoonBit 构建的开源海洋科学全栈平台，将全球海洋观测、科学计算与三维地理分析融入同一套工具。你可以在浏览器中追踪数十年的全球海洋储热变化，也可以用实测温盐剖面模拟声波在深海中的传播，再用命令行复算。
 
 - **全球气候与极端事件**　对比不同水层的热含量趋势，复算厄尔尼诺与拉尼娜的历史分期，用 30 年逐日海温建立基准，识别海洋热浪和冷事件。
@@ -19,11 +21,13 @@ Tethys 是用 MoonBit 构建的开源海洋科学全栈平台，将全球海洋�
 
 [三维工作台](browser/platform/README.md) · [快速运行](#快速运行) · [模块地图](#模块地图) · [使用自己的数据](#使用自己的数据) · [验证结果](#验证结果)
 
-[![Tethys 三维工作台中的南太平洋剖面、海底地形和声线](browser/platform/preview.png)](browser/platform/README.md)
+[![Tethys 三维工作台中的南太平洋剖面、海底地形和声线](browser/platform/preview.png)](https://castiel-io.github.io/open-ocean-science-platform/)
 
 ## 快速运行
 
-**浏览器工作台**　使用 Node.js 24 和 MoonBit，在仓库根目录运行 `node browser/platform/build.mjs --download`，再打开 `browser/platform/Tethys.html`。首次构建会读取示例观测和指定版本的数表。之后可离线切换观测站、调整发射角、回放轨迹或导入自己的数据。[构建说明、数据来源和三个实验](browser/platform/README.md)
+**在线工作台**　[打开三维地球](https://castiel-io.github.io/open-ocean-science-platform/)，在左侧「观测站位」选择一条剖面，再进入「水下声学 → 声道折返与反射」，调整发射角并拖动时间轴。自己的观测文件只在浏览器内处理。
+
+**离线工作台**　使用 Node.js 24 和 MoonBit，在仓库根目录运行 `node browser/platform/build.mjs --download`，再打开 `browser/platform/Tethys.html`。首次构建会读取示例观测和指定版本的数表。之后可离线切换观测站、调整发射角、回放轨迹或导入自己的数据。[构建说明、数据来源和三个实验](browser/platform/README.md)
 
 **命令行示例**　安装 [MoonBit](https://www.moonbitlang.com/) 后，在仓库根目录运行第一个示例。
 
