@@ -94,3 +94,8 @@
 !/argo/classic.mbt
 !/argo/profile.mbt
 !/argo/reader_wbtest.mbt
+!/observations/
+/observations/*
+!/observations/moon.pkg
+!/observations/convert.mbt
+!/observations/convert_wbtest.mbt

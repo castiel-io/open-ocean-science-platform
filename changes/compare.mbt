@@ -71,8 +71,16 @@ fn align(cast : Cast, depths : Array[Double]) -> Aligned? {
     guard cast.section.at_depth(z) is Some(result) else { return None }
     grid.push(result)
   }
+  let (mld, heat) = cast.diagnostics()
+  Some({ cast, grid, mld, heat, })
+}
+
+///|
+/// Return mixed-layer depth in m and 10–700 m heat content in J/m².
+/// Missing coverage may invalidate either result independently.
+pub fn Cast::diagnostics(self : Cast) -> (Double?, Double?) {
   let ps : Array[@column.Sample] = []
-  for r in cast.section.readings() {
+  for r in self.section.readings() {
     ps.push({
       level: r.level,
       depth_m: r.depth_m,
@@ -81,12 +89,10 @@ fn align(cast : Cast, depths : Array[Double]) -> Aligned? {
       sigma0_kg_m3: r.values.sigma0_kg_m3,
     })
   }
-  Some({
-    cast,
-    grid,
-    mld: @column.mixed_layer_depth(ps, 10.0, 0.03),
-    heat: @column.heat_content(ps, 10.0, 700.0),
-  })
+  (
+    @column.mixed_layer_depth(ps, 10.0, 0.03),
+    @column.heat_content(ps, 10.0, 700.0),
+  )
 }
 
 ///|
