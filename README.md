@@ -190,6 +190,21 @@ moon run cmd/profile -- --near=-133,-32,100 --angle 5
 
 [球面坐标与轨迹](globe/track.mbt)将实测剖面和声线沿指定方位映射到半径 6,371 km 的球体。地心坐标以米为单位，X 轴指向赤道零度经线，Y 轴指向赤道东经 90°，Z 轴指向北极。深度向内为正。映射保留声线的平面解、时间和停止原因，未计入地球曲率对传播的影响。
 
+## 从本地文件读取潮位、海浪和气候时序
+
+```sh
+moon run cmd/series --target js -- --kind=tides observed.json forecast.json
+moon run cmd/series --target js -- --kind=waves --detail station.txt
+moon run cmd/series --target js -- --kind=waves regular.csv
+moon run cmd/series --target js -- --kind=enso oni.html roni.html
+```
+
+[时序分析](series/series.mbt)读取解压后的 UTF-8 文件，每份最多 8 MiB。默认输出一行 JSON 摘要，`--detail` 在其后附逐条记录。程序校验所需字段，未参与计算的气象数据不作质量判定。
+
+- 水位依次传入 CO-OPS 的 `hourly_height` 实测 JSON 和连续整点预报 JSON。请在下载时核对同站、同基准面、GMT 和米制，预报文件本身缺少这些标识。只用预报窗口之前的合格水位拟合，按同一批有效整点分别评估模型和官方预报。
+- 海浪可读 NDBC 历史标准气象表（18 列）。有效波高、主导周期、平均周期和波向分别计数，缺测保留为空。规则波另用表头为 `period_s,depth_m,height_m` 的 CSV 计算波长、波速和能流，不将浮标有效波高当作规则波高。
+- 气候依次传入 CPC 的 ONI v6、RONI v6 两份 HTML 表。按中心月配对，分别标记连续冷暖季，统计分类不同的季节数。网页结构或覆盖期不符时请核对输入。
+
 ## 海浪进入浅水时，波高一定增加吗？
 
 ```sh

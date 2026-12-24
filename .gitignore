@@ -170,3 +170,15 @@
 /cmd/terrain/*
 !/cmd/terrain/moon.pkg
 !/cmd/terrain/main.mbt
+!/series/
+/series/*
+!/series/moon.pkg
+!/series/series.mbt
+!/series/tides.mbt
+!/series/waves.mbt
+!/series/enso.mbt
+!/series/series_wbtest.mbt
+!/cmd/series/
+/cmd/series/*
+!/cmd/series/moon.pkg
+!/cmd/series/main.mbt

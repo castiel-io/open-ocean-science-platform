@@ -1,0 +1,10 @@
+import {
+  "castiel-io/tethys/cmd/localfile",
+  "castiel-io/tethys/series" @records,
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+js"

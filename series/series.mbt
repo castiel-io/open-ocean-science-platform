@@ -1,0 +1,109 @@
+///|
+/// Read uncompressed text. The first row is a summary. Detail adds one row
+/// per prediction, sea state, wave case or paired season, in input order.
+/// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
+/// - waves: NDBC historical stdmet text or period_s,depth_m,height_m CSV.
+/// - enso: CPC ONI v6 page, then RONI v6 page (HTML).
+/// A malformed input fails the entire batch.
+pub fn analyze(
+  kind : String,
+  texts : Array[String],
+  detail : Bool,
+) -> Array[Json] raise {
+  for s in texts {
+    guard s.length() > 0 && s.length() <= 8388608 else {
+      fail("Expected nonempty text up to 8388608 code units per file.")
+    }
+  }
+  match (kind, texts) {
+    ("waves", [s]) => wave_records(s, detail)
+    ("tides", [observed, predicted]) =>
+      tide_records(observed, predicted, detail)
+    ("enso", [oni, roni]) => season_records(oni, roni, detail)
+    _ => fail("Expected one waves file, two tides files or two enso files.")
+  }
+}
+
+///|
+fn digits(s : StringView) -> Int32 raise {
+  guard s.length() > 0 && s.length() <= 8 else { fail("Invalid integer.") }
+  let mut n = 0
+  for i in 0..<s.length() {
+    let v = s[i].to_int() - 48
+    guard v >= 0 && v <= 9 else { fail("Expected decimal digits.") }
+    n = n * 10 + v
+  }
+  n
+}
+
+///|
+/// Whole minutes since the start of year 1, for the supported UTC range.
+fn minute(s : String) -> Int32 raise {
+  guard s.length() == 16 &&
+    s[4] == '-' &&
+    s[7] == '-' &&
+    s[10] == ' ' &&
+    s[13] == ':' else {
+    fail("Expected YYYY-MM-DD HH:mm.")
+  }
+  let year = digits(s[:4])
+  let month = digits(s[5:7])
+  let day = digits(s[8:10])
+  let hour = digits(s[11:13])
+  let mm = digits(s[14:])
+  guard year >= 1800 &&
+    year <= 3000 &&
+    month >= 1 &&
+    month <= 12 &&
+    hour < 24 &&
+    mm < 60 else {
+    fail("Invalid UTC date or time.")
+  }
+  let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+  let lengths = [
+    31,
+    if leap {
+      29
+    } else {
+      28
+    },
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ]
+  guard day >= 1 && day <= lengths[month - 1] else { fail("Invalid day.") }
+  let y = year - 1
+  let mut days = 365 * y + y / 4 - y / 100 + y / 400 + day - 1
+  for i in 0..<(month - 1) {
+    days += lengths[i]
+  }
+  (days * 24 + hour) * 60 + mm
+}
+
+///|
+fn decimal(s : StringView) -> Double raise {
+  let x = s.strip_prefix("-").unwrap_or(s)
+  match x.split_once(".") {
+    Some((a, b)) => {
+      ignore(digits(a))
+      ignore(digits(b))
+    }
+    None => ignore(digits(x))
+  }
+  @string.parse_double(s)
+}
+
+///|
+fn number(v : Double?) -> Json {
+  match v {
+    Some(n) => Json(n)
+    None => Json::null()
+  }
+}

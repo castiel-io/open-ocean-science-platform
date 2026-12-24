@@ -1,0 +1,55 @@
+///|
+fn run() -> Unit raise {
+  let args = @argparse.Command(
+    "series",
+    about="Analyze local UTF-8 files up to 8 MiB each. Output JSON Lines.",
+    flags=[
+      @argparse.FlagArg(
+        "detail",
+        long="detail",
+        about="Include records after the summary",
+      ),
+    ],
+    options=[
+      @argparse.OptionArg("kind", long="kind", about="waves, tides or enso"),
+    ],
+    positionals=[
+      @argparse.PositionArg(
+        "files",
+        num_args=@argparse.ValueRange(lower=1, upper=2),
+        about="waves: NDBC stdmet text or regular wave CSV. tides: CO-OPS hourly heights then predictions in metric GMT JSON, same station and datum. enso: CPC ONI v6 then RONI v6 HTML.",
+      ),
+    ],
+  ).parse()
+  guard args.values.get("kind") is Some([kind]) &&
+    args.values.get("files") is Some(files) else {
+    fail("Expected --kind and local files. See --help.")
+  }
+  let inputs = []
+  for i, path in files {
+    let data = @localfile.read_file(path, limit=8388608)
+    guard !data.is_empty() else {
+      fail("Input \{i+1} must be a nonempty file of at most 8 MiB.")
+    }
+    let text = @utf8.decode(data) catch {
+      _ => fail("Input \{i+1} is not valid UTF-8.")
+    }
+    inputs.push(text)
+  }
+  let rows = @records.analyze(
+    kind,
+    inputs,
+    args.flags.get("detail") == Some(true),
+  )
+  for row in rows {
+    println(row.stringify())
+  }
+}
+
+///|
+fn main {
+  run() catch {
+    Failure(message) => @localfile.diagnostic(message)
+    _ => @localfile.diagnostic("Invalid input or arguments. See --help.")
+  }
+}

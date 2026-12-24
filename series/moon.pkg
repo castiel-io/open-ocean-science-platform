@@ -1,0 +1,7 @@
+import {
+  "castiel-io/tethys/climate",
+  "castiel-io/tethys/tides",
+  "castiel-io/tethys/waves",
+  "moonbitlang/core/string",
+  "moonbitlang/core/json",
+}
