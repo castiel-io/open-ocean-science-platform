@@ -82,3 +82,9 @@
 !/changes/moon.pkg
 !/changes/compare.mbt
 !/changes/compare_wbtest.mbt
+!/salinity/
+/salinity/*
+!/salinity/moon.pkg
+!/salinity/atlas.mbt
+!/salinity/salinity.mbt
+!/salinity/salinity_wbtest.mbt

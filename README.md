@@ -27,6 +27,8 @@ moon test
 
 示例根据海压和纬度[计算深度并支持反算海压](seawater/depth.mbt)，采用[标准海洋静力关系](https://www.teos-10.org/pubs/gsw/pdf/p_from_z.pdf)，动力高度异常和海面位势修正均取零。程序读取表中的绝对盐度、原位温度和海压，先按等熵条件和位焓[求零海压位温和保守温度](seawater/temperature.mbt)，再用 [TEOS-10 比容 75 项近似式](https://www.teos-10.org/pubs/gsw/pdf/specvol.pdf#page=4)[计算密度和声速](seawater/state.mbt)。表中的保守温度、密度、声速与深度只用于逐层测试。输入数值检查未涵盖近似式的[全部适用条件](https://www.teos-10.org/pubs/gsw/html/gsw_infunnel.html)。
 
+[实用盐度换算](salinity/salinity.mbt)支持显式给定盐度异常比，或用当地海压和经纬度查询[外部数表](salinity/atlas.mbt)。分区与插值参照 [TEOS-10 绝对盐度说明](https://www.teos-10.org/pubs/gsw/pdf/SA_from_SP.pdf)。无可用格点时返回缺测，仓库不含地理数表。
+
 [水柱诊断](column/diagnostics.mbt)从 10 m 向下寻找位密度异常 σ₀ 首次增加 0.03 kg/m³ 的位置，估算混合层深度。南太平洋为 124.86 m，北大西洋为 24.75 m。10–700 m 水柱相对保守温度 0 °C 的热含量分别为 29.91 和 48.80 GJ/m²。缺层或层间相距超过 100 m 时，程序不会跨过缺口积分。
 
 南太平洋剖面在混合层以下的[最大正 N²](seawater/stratification.mbt)出现在 140–170 m，整条剖面温度变化最陡的区间在 259–289 m。[浮力频率平方](https://www.teos-10.org/pubs/gsw/pdf/Nsquared.pdf)同时取决于温度和盐度的变化。程序保留负值，只从完整层段中选取正峰。
