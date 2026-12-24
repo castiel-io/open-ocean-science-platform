@@ -18,11 +18,7 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
   guard rows.length() > 1 && rows[0].trim_end() == header[:] else {
     fail("unexpected table header")
   }
-  let sound : Array[@acoustics.Sample] = []
-  let water_column : Array[@column.Sample] = []
   let parcels : Array[@seawater.Parcel] = []
-  let temperature : Array[@profiles.Level] = []
-  let salinity : Array[@profiles.Level] = []
   let mut lon = 0.0
   let mut lat = 0.0
   for i in 1..<rows.length() {
@@ -46,7 +42,50 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     let ct = @string.parse_double(cells[10])
     parcels.push({ level: index, p_dbar: pressure, sa_g_kg: sa, ct_c: ct, })
   }
-  guard @seawater.Section::new(parcels, lat) is Some(section) else {
+  prepare_cast(lon, lat, parcels)
+}
+
+///|
+/// A single user-supplied cast. Original level numbers preserve sampling gaps.
+/// The first pair is longitude and latitude. Each subsequent record supplies
+/// index, sea pressure, Absolute Salinity and Conservative Temperature.
+fn parse_cast(text : String) -> Cast raise {
+  let parts = text.split("|").to_array()
+  guard parts.length() >= 2 else {
+    fail("expected coordinates and at least one sample")
+  }
+  let coordinates = parts[0].split(",").to_array()
+  guard coordinates.length() == 2 else { fail("expected longitude,latitude") }
+  let lon = @string.parse_double(coordinates[0])
+  let lat = @string.parse_double(coordinates[1])
+  let parcels : Array[@seawater.Parcel] = []
+  for i in 1..<parts.length() {
+    let fields = parts[i].split(",").to_array()
+    guard fields.length() == 4 else {
+      fail("expected level,p_dbar,SA_g_kg,CT_C")
+    }
+    parcels.push({
+      level: @string.parse_int(fields[0]),
+      p_dbar: @string.parse_double(fields[1]),
+      sa_g_kg: @string.parse_double(fields[2]),
+      ct_c: @string.parse_double(fields[3]),
+    })
+  }
+  prepare_cast(lon, lat, parcels)
+}
+
+///|
+fn prepare_cast(
+  lon : Double,
+  lat : Double,
+  parcels : Array[@seawater.Parcel],
+) -> Cast raise {
+  let sound : Array[@acoustics.Sample] = []
+  let water_column : Array[@column.Sample] = []
+  let temperature : Array[@profiles.Level] = []
+  let salinity : Array[@profiles.Level] = []
+  guard lon.abs() <= 180 &&
+    @seawater.Section::new(parcels, lat) is Some(section) else {
     fail("invalid cast")
   }
   for row in section.readings() {
@@ -101,7 +140,7 @@ fn describe(v : @seawater.Values) -> String {
 ///|
 fn report(
   cast : Cast,
-  wmo : String,
+  label : String,
   angle : Double,
   depths : Array[Double],
 ) -> Unit raise {
@@ -109,7 +148,7 @@ fn report(
   guard @acoustics.minimum(samples) is Some(low) else {
     fail("invalid sequence")
   }
-  println("Argo \{wmo} (\{samples.length()} levels)")
+  println("\{label} (\{samples.length()} levels)")
   for z in depths {
     let result = match cast.section.at_depth(z) {
       Some(Outside) => "outside coverage"
@@ -167,6 +206,7 @@ fn report(
 ///|
 fn run() -> Unit raise {
   let args = @argparse.Command("profile", options=[
+    @argparse.OptionArg("cast", long="cast", allow_hyphen_values=true),
     @argparse.OptionArg("depths", long="depths"),
     @argparse.OptionArg("angle", long="angle", default_values=["3"]),
     @argparse.OptionArg("near", long="near", allow_hyphen_values=true),
@@ -192,10 +232,18 @@ fn run() -> Unit raise {
   }
   let casts : Array[(String, Cast)] = []
   let points : Array[@profiles.Position] = []
-  for (csv, wmo) in [(pacific, "5900400"), (atlantic, "6902746")] {
-    let cast = read_profile(csv, wmo)
+  let inputs = match args.values.get("cast") {
+    Some([text]) => [("Input profile", parse_cast(text))]
+    None | Some([]) =>
+      [
+        ("Argo 5900400", read_profile(pacific, "5900400")),
+        ("Argo 6902746", read_profile(atlantic, "6902746")),
+      ]
+    _ => fail("expected a single --cast")
+  }
+  for (label, cast) in inputs {
     if bounds.contains(cast.lon, cast.lat) {
-      casts.push((wmo, cast))
+      casts.push((label, cast))
       points.push({ lon: cast.lon, lat: cast.lat, position_qc: 1, })
     }
   }
@@ -203,17 +251,17 @@ fn run() -> Unit raise {
     Some([text]) => {
       let hits = @profiles.near(text).search(points)
       for hit in hits {
-        let (wmo, cast) = casts[hit.index]
+        let (label, cast) = casts[hit.index]
         println("Distance to centre: \{hit.distance_km} km")
-        report(cast, wmo, angle, depths)
+        report(cast, label, angle, depths)
       }
       if !hits.is_empty() {
         return
       }
     }
     None | Some([]) => {
-      for (wmo, cast) in casts {
-        report(cast, wmo, angle, depths)
+      for (label, cast) in casts {
+        report(cast, label, angle, depths)
       }
       if !casts.is_empty() {
         return
@@ -221,7 +269,7 @@ fn run() -> Unit raise {
     }
     _ => fail("expected a single radius search")
   }
-  println("No sample profiles match the geographic filters.")
+  println("No profiles match the geographic filters.")
 }
 
 ///|

@@ -100,6 +100,33 @@ test "the two casts differ in coverage at 1800 metres" {
 }
 
 ///|
+test "a custom cast keeps original levels and does not fill missing samples" {
+  let c = parse_cast("-150,45|0,0,35,14|1,20,35,13|3,40,35,10")
+  assert_eq(c.sound.length(), 3)
+  assert_true(c.section.at_depth(10) is Some(Linear(0, 1, _)))
+  assert_true(c.section.at_depth(30) is Some(Gap))
+  assert_true(@acoustics.vertical(c.sound, 0, 30) is None)
+  assert_true(@column.heat_content(c.water_column, 0, 30) is None)
+}
+
+///|
+test "reject malformed custom profiles before starting a report" {
+  for
+    raw in [
+      "", "0,0", "1|0,0,35,12", "181,0|0,0,35,12", "0,-91|0,0,35,12", "0,0|0,1,35",
+      "1,1|0,0,35,10|1,0,35,9", "0,0|0,1,35,10|0,2,35,9", "0,0|0,1,35,NaN", "0,0|0,1,999,10",
+    ] {
+    let rejected = try {
+      ignore(parse_cast(raw))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
 test "do not mix float identities" {
   let rejected = try {
     ignore(read_profile(atlantic, "5900400"))
