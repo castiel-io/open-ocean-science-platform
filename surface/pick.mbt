@@ -67,7 +67,12 @@ pub fn Ray::sphere(self : Ray) -> Hit? {
 ///|
 /// Intersect in a coordinate frame near the face. Reject parallel rays,
 /// back faces and the far hemisphere even for steep terrain.
-fn Ray::triangle(self : Ray, a : Vec, b : Vec, c : Vec) -> Double? {
+fn Ray::triangle(
+  self : Ray,
+  a : Vec,
+  b : Vec,
+  c : Vec,
+) -> (Double, Double, Double)? {
   let ab = b.offset(a, -1)
   let ac = c.offset(a, -1)
   let normal = ab.cross(ac)
@@ -85,7 +90,7 @@ fn Ray::triangle(self : Ray, a : Vec, b : Vec, c : Vec) -> Double? {
   guard u >= -1.0e-9 && v >= -1.0e-9 && u + v <= 1.0 + 1.0e-9 else {
     return None
   }
-  Some(t.max(0.0))
+  Some((t.max(0.0), u, v))
 }
 
 ///|
@@ -104,7 +109,8 @@ pub fn Ray::terrain(self : Ray, mesh : Mesh) -> Hit? {
       c < points.length() else {
       return None
     }
-    if self.triangle(points[a], points[b], points[c]) is Some(t) && t < distance {
+    if self.triangle(points[a], points[b], points[c]) is Some((t, _, _)) &&
+      t < distance {
       distance = t
       face = i
     }

@@ -90,6 +90,8 @@ fn mesh_request(fields : Map[String, Json]) -> Mesh raise {
 }
 
 ///|
+/// op=probe picks terrain and scalar layers. op=slice clips the same
+/// joined surface with an arbitrary Cartesian plane.
 /// op=patch joins adjacent grids and projects optional scalar depth layers.
 /// op=view selects tiles from a perspective camera under explicit limits.
 /// op=schedule takes a view, resident (MRU first) and pending tile keys,
@@ -112,6 +114,8 @@ pub fn execute(request : String) -> Json raise {
     "view" => return view_request(fields).report()
     "schedule" => return schedule_request(fields)
     "patch" => return patch_request(fields)
+    "probe" => return probe_request(fields)
+    "slice" => return slice_request(fields)
     "tile" => {
       keys(fields, ["level", "lon", "lat"])
       guard doc is { "lon": Number(lon, ..), "lat": Number(lat, ..), .. } else {

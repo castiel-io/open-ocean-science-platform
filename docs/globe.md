@@ -70,3 +70,25 @@ const patch = surface({ op: "patch", origin_m: [6371001, 0, 0],
 传入调度结果的 coverage 时，使用 grids 中已加载的本格或祖先网格，按目标范围双线性重采样。参与插值的节点有缺测时该值留空。source 为空的目标列入 missing。省略 coverage 时直接按 grids 拼接。相邻目标最多相差一级，细边的中间节点同时进入粗侧三角形。共点采用来源等级更高的数据，在同一节点并列最高等级的来源须一致。多个独立请求间不共享边界，需一起拼接的相邻格应放在同一请求中。
 
 terrain 和 layers 共享节点编号，tiles 中的 indices 将各格采样点对应到全局编号。terrain.values 表示高程。陆地、海底以下和缺测处不输出对应层的三角形。high_m 和 low_m 分别保留相对原点的单精度高位和余量，各分量用双精度相加再加回 origin_m 可恢复地心坐标。深度为节点处的径向深度，三角面内部仍采用平面近似。
+
+### 沿射线拾取或沿平面剖切
+
+[空间拾取](../surface/probe.mbt)和[平面剖切](../surface/slice.mbt)使用与 `patch` 相同的网格、深度、缺测规则和可选的 `coverage`。下面在赤道附近用两层示例标量分别查询一个观测方向和一个剖面。
+
+~~~js
+import { surface } from "./browser/surface.mjs";
+const data = {
+  n: 3, depths_m: [10, 100],
+  grids: [{ level: 14, x: 32768, y: 16384,
+    heights_m: Array(9).fill(-300),
+    values: [Array(9).fill(19), Array(9).fill(12)] }]
+};
+const ray = surface({ ...data, op: "probe",
+  origin_m: [6372000, 150, 100], direction: [-1, 0, 0] });
+const section = surface({ ...data, op: "slice",
+  normal: [0, 0, 1], offset_m: 100 });
+~~~
+
+`probe` 返回近半球最近的正面地形交点 `terrain` 和各层的 `layers[i].hit`。地形会遮挡后面的水层，允许水层与海底相接。无交点时为 null。交点含地心坐标 `point_m`、经纬度、径向高程 `elevation_m`、沿射线的距离 `distance_m`、与同一输入的 patch 对应的节点编号 `indices`、重心权重 `weights` 和插值结果 `value`。地形的插值高程与平面三角形内部的径向高程会有弦高差。
+
+`slice` 取满足 `单位法向量 · 地心坐标 = offset_m` 的平面，偏移量带符号，绝对值最多 700 万米。地形和各水层各自返回交点数组 `points` 与线段端点编号 `segments`。共享边交点合并，孤立相切点略去，共面三角形的每条边只保留一次。全部层合计最多 8192 段。两种查询仅计算已有三角面，缺格列入 `missing`，不跨缺测或在相邻深度之间补值。

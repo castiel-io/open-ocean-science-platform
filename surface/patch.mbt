@@ -193,19 +193,20 @@ fn layer(
 }
 
 ///|
-fn patch_request(f : Map[String, Json]) -> Json raise {
-  keys(f, ["origin_m", "n", "depths_m", "grids", "coverage"])
-  guard f.get("origin_m") is Some(o) else { fail("Missing local origin.") }
-  let origin = vector(o)
+priv struct JoinedPatch {
+  depths : Array[Double]
+  nodes : Array[GridNode]
+  faces : Array[(Int32, Int32, Int32)]
+  tiles : Array[Json]
+  missing : Array[Json]
+  splits : Int32
+}
+
+///|
+/// Projection, probing and clipping all use identical topology and masks.
+fn joined_patch(f : Map[String, Json]) -> JoinedPatch raise {
   let n = natural(f, "n")
-  guard origin.x.abs() <= 1.0e9 &&
-    origin.y.abs() <= 1.0e9 &&
-    origin.z.abs() <= 1.0e9 &&
-    n >= 3 &&
-    n <= 65 &&
-    n % 2 == 1 else {
-    fail("Invalid origin or grid size.")
-  }
+  guard n >= 3 && n <= 65 && n % 2 == 1 else { fail("Invalid grid size.") }
   let depths = patch_depths(f.get("depths_m"))
   let (targets, missing) = patch_targets(f, n, depths)
   targets.sort_by((a, b) => {
@@ -254,17 +255,38 @@ fn patch_request(f : Map[String, Json]) -> Json raise {
       }
     }
   }
+  {
+    depths,
+    nodes: lattice.nodes,
+    faces,
+    tiles,
+    missing,
+    splits: lattice.splits.length(),
+  }
+}
+
+///|
+fn patch_request(f : Map[String, Json]) -> Json raise {
+  keys(f, ["origin_m", "n", "depths_m", "grids", "coverage"])
+  guard f.get("origin_m") is Some(o) else { fail("Missing local origin.") }
+  let origin = vector(o)
+  guard origin.x.abs() <= 1.0e9 &&
+    origin.y.abs() <= 1.0e9 &&
+    origin.z.abs() <= 1.0e9 else {
+    fail("Invalid origin.")
+  }
+  let { depths, nodes, faces, tiles, missing, splits, } = joined_patch(f)
   let fields = []
   for k, z in depths {
-    fields.push(layer(lattice.nodes, faces, origin, k + 1, z))
+    fields.push(layer(nodes, faces, origin, k + 1, z))
   }
   {
     "kind": "patch",
     "origin_m": origin.array(),
     "tiles": Json::array(tiles),
     "missing": Json::array(missing),
-    "splits": Json(lattice.splits.length()),
-    "terrain": layer(lattice.nodes, faces, origin, 0, 0),
+    "splits": Json(splits),
+    "terrain": layer(nodes, faces, origin, 0, 0),
     "layers": Json::array(fields),
   }
 }

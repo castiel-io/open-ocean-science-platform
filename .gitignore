@@ -155,6 +155,7 @@
 !/browser/seasons.test.mjs
 !/browser/view.test.mjs
 !/browser/patch.test.mjs
+!/browser/probe.test.mjs
 !/browser/schedule.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
@@ -257,6 +258,9 @@
 !/surface/patch.mbt
 !/surface/patch_data.mbt
 !/surface/patch_wbtest.mbt
+!/surface/probe.mbt
+!/surface/slice.mbt
+!/surface/probe_wbtest.mbt
 !/surface/pick.mbt
 !/surface/request.mbt
 !/surface/camera.mbt
