@@ -28,3 +28,8 @@
 /cmd/waves/*
 !/cmd/waves/moon.pkg
 !/cmd/waves/main.mbt
+!/profiles/
+/profiles/*
+!/profiles/moon.pkg
+!/profiles/window.mbt
+!/profiles/window_wbtest.mbt

@@ -1,12 +1,25 @@
 ///|
+priv struct Cast {
+  lat : Double
+  lon : Double
+  sound : Array[@acoustics.Sample]
+  temperature : Array[@profiles.Level]
+  salinity : Array[@profiles.Level]
+}
+
+///|
 /// Read the fixed, unquoted numeric schema of the two bundled Argo tables.
-fn read_profile(csv : String, wmo : String) -> Array[@acoustics.Sample] raise {
+fn read_profile(csv : String, wmo : String) -> Cast raise {
   let rows = csv.trim_end().split("\n").to_array()
   let header = "wmo,cycle,profile_index,level_index,lat,lon,p_dbar,t90_C,SP,SA_g_kg,CT_C,rho_kg_m3,sound_m_s,depth_m"
   guard rows.length() > 1 && rows[0].trim_end() == header[:] else {
     fail("unexpected table header")
   }
-  let samples : Array[@acoustics.Sample] = []
+  let sound : Array[@acoustics.Sample] = []
+  let temperature : Array[@profiles.Level] = []
+  let salinity : Array[@profiles.Level] = []
+  let mut lon = 0.0
+  let mut lat = 0.0
   for i in 1..<rows.length() {
     let cells = rows[i].trim_end().split(",").to_array()
     guard cells.length() == 14 &&
@@ -15,22 +28,50 @@ fn read_profile(csv : String, wmo : String) -> Array[@acoustics.Sample] raise {
       cells[2] == "0" else {
       fail("unexpected profile or column count")
     }
-    samples.push({
-      level: @string.parse_int(cells[3]),
-      depth_m: @string.parse_double(cells[13]),
+    let y = @string.parse_double(cells[4])
+    let x = @string.parse_double(cells[5])
+    guard x.abs() <= 180 && y.abs() <= 90 && (i == 1 || (x == lon && y == lat)) else {
+      fail("position changed within one cast")
+    }
+    lon = x
+    lat = y
+    let index = @string.parse_int(cells[3])
+    let depth_m = @string.parse_double(cells[13])
+    sound.push({
+      level: index,
+      depth_m,
       speed_m_s: @string.parse_double(cells[12]),
     })
+    temperature.push({ index, depth_m, value: @string.parse_double(cells[10]), })
+    salinity.push({ index, depth_m, value: @string.parse_double(cells[9]), })
   }
-  samples
+  { lon, lat, sound, temperature, salinity, }
 }
 
 ///|
-fn report(csv : String, wmo : String) -> Unit raise {
-  let samples = read_profile(csv, wmo)
+fn gradient(
+  name : String,
+  unit : String,
+  points : Array[@profiles.Level],
+) -> Unit {
+  match @profiles.steepest(points) {
+    None => println("  \{name}: no supported gradient")
+    Some(g) =>
+      println(
+        "  Steepest \{name}: \{g.per_m} \{unit} at \{g.from_m}-\{g.to_m} m",
+      )
+  }
+}
+
+///|
+fn report(cast : Cast, wmo : String) -> Unit raise {
+  let samples = cast.sound
   guard @acoustics.minimum(samples) is Some(low) else {
     fail("invalid sequence")
   }
   println("Argo \{wmo} (\{samples.length()} levels)")
+  gradient("CT", "deg C/m", cast.temperature)
+  gradient("SA", "(g/kg)/m", cast.salinity)
   println("  Sampled minimum: \{low.speed_m_s} m/s at \{low.depth_m} m")
   for bottom in [1000.0, 1800.0] {
     let label = "  10-\{bottom} m"
@@ -46,7 +87,29 @@ fn report(csv : String, wmo : String) -> Unit raise {
 }
 
 ///|
+fn run() -> Unit raise {
+  let args = @argparse.Command("profile", options=[
+    @argparse.OptionArg("box", long="box", allow_hyphen_values=true, default_values=[
+      "-180,-90,180,90",
+    ]),
+  ]).parse()
+  let bounds = @profiles.box(args.values["box"][0])
+  let mut matched = false
+  for (csv, wmo) in [(pacific, "5900400"), (atlantic, "6902746")] {
+    let cast = read_profile(csv, wmo)
+    if bounds.contains(cast.lon, cast.lat) {
+      report(cast, wmo)
+      matched = true
+    }
+  }
+  if !matched {
+    println("Neither of the two sample profiles is in this box.")
+  }
+}
+
+///|
 fn main {
-  try! report(pacific, "5900400")
-  try! report(atlantic, "6902746")
+  run() catch {
+    e => println("Cannot analyze profiles: \{e}")
+  }
 }

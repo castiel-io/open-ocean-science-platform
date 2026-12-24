@@ -1,6 +1,6 @@
 ///|
 test "South Pacific 5900400, first ascent" {
-  let ps = read_profile(pacific, "5900400")
+  let ps = read_profile(pacific, "5900400").sound
   assert_eq(ps.length(), 55)
   guard @acoustics.minimum(ps) is Some(p) else { fail("no minimum") }
   assert_eq(p.level, 45)
@@ -13,7 +13,7 @@ test "South Pacific 5900400, first ascent" {
 
 ///|
 test "North Atlantic 6902746, first ascent" {
-  let ps = read_profile(atlantic, "6902746")
+  let ps = read_profile(atlantic, "6902746").sound
   assert_eq(ps.length(), 109)
   guard @acoustics.minimum(ps) is Some(p) else { fail("no minimum") }
   assert_eq(p.level, 66)
@@ -32,4 +32,17 @@ test "do not mix float identities" {
     _ => true
   }
   assert_true(rejected)
+}
+
+///|
+test "filter the two casts and locate the largest absolute gradients" {
+  let area = @profiles.box("-135,-34,-132,-31")
+  let a = read_profile(pacific, "5900400")
+  let b = read_profile(atlantic, "6902746")
+  assert_true(area.contains(a.lon, a.lat))
+  assert_false(area.contains(b.lon, b.lat))
+  guard @profiles.steepest(a.temperature) is Some(t) else { fail("CT") }
+  guard @profiles.steepest(b.salinity) is Some(s) else { fail("SA") }
+  assert_true((t.per_m + 0.03844947413331).abs() < 1.0e-12)
+  assert_true((s.per_m - 0.05425870048045).abs() < 1.0e-12)
 }
