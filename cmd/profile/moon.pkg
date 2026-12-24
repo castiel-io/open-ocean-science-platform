@@ -1,0 +1,21 @@
+import {
+  "castiel-io/tethys/acoustics",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  "pre-build": [
+    {
+      "input": "../../docs/argo-5900400.csv",
+      "output": "pacific.mbt",
+      "command": ":embed -i $input -o $output --name pacific",
+    },
+    {
+      "input": "../../docs/argo-6902746.csv",
+      "output": "atlantic.mbt",
+      "command": ":embed -i $input -o $output --name atlantic",
+    },
+  ],
+)

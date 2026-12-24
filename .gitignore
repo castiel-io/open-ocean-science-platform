@@ -6,3 +6,16 @@
 !/docs/浮标案例与验证.md
 !/docs/argo-5900400.csv
 !/docs/argo-6902746.csv
+!/moon.mod
+!/acoustics/
+/acoustics/*
+!/acoustics/moon.pkg
+!/acoustics/transit.mbt
+!/acoustics/transit_wbtest.mbt
+!/cmd/
+/cmd/*
+!/cmd/profile/
+/cmd/profile/*
+!/cmd/profile/moon.pkg
+!/cmd/profile/main.mbt
+!/cmd/profile/example_wbtest.mbt
