@@ -1,4 +1,4 @@
-// Fetch only on explicit request. No network access is needed to use the finished page.
+// Build-time downloads require --download. The single-file build works offline.
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { basename, join } from 'node:path'
@@ -12,6 +12,9 @@ const tables = [
   ['boundaries', 'gsw_internal_const.h', '6c0ceff0c3a85fa6f4036793eb325ea61942fb58c802263cf3265755b79b56c5']
 ]
 
+export const remote = Object.fromEntries(tables.map(([key, name, sha256]) =>
+  [key, {url: 'https://raw.githubusercontent.com/TEOS-10/GSW-C/' + revision + '/' + name, sha256}]))
+
 async function readInput(dir, name, url, hash, download) {
   const path = join(dir, name)
   const missing = !existsSync(path)
@@ -19,10 +22,18 @@ async function readInput(dir, name, url, hash, download) {
   let data
   if (missing) {
     console.log('Reading ' + url)
-    const r = await fetch(url, { signal: AbortSignal.timeout(90000) })
-    if (!r.ok) throw Error('HTTP ' + r.status + ' for ' + url)
-    if (Number(r.headers.get('content-length')) > 16 * 1024 * 1024) throw Error('Unexpected length for ' + name)
-    data = Buffer.from(await r.arrayBuffer())
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(45000) })
+        if (!r.ok) throw Error('HTTP ' + r.status + ' for ' + url)
+        if (Number(r.headers.get('content-length')) > 16 * 1024 * 1024) throw Error('Unexpected length for ' + name)
+        data = Buffer.from(await r.arrayBuffer())
+        break
+      } catch (e) {
+        if (attempt === 3) throw e
+        await new Promise(done => setTimeout(done, attempt * 1500))
+      }
+    }
   } else data = readFileSync(path)
   const digest = createHash('sha256').update(data).digest('hex')
   if (digest !== hash) throw Error('Unexpected SHA-256 for ' + name + '. See browser/platform/README.md for the reference inputs.')
@@ -36,7 +47,7 @@ async function readInput(dir, name, url, hash, download) {
 export async function inputs(download = false) {
   const headers = {}, demo = { names: [], files: [] }
   for (const [key, name, hash] of tables) {
-    const url = 'https://raw.githubusercontent.com/TEOS-10/GSW-C/' + revision + '/' + name
+    const {url} = remote[key]
     headers[key] = gzipSync(await readInput(atlas, name, url, hash, download), {level: 7}).toString('base64')
   }
   for (const { path, sha256 } of profiles) {

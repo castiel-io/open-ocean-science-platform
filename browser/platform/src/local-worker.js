@@ -1,11 +1,16 @@
 // All study data stays in the page's dedicated local worker.
 const decode=b=>Uint8Array.fromBase64?Uint8Array.fromBase64(b):Uint8Array.from(atob(b),c=>c.charCodeAt(0))
 const unpack=b=>new Response(new Blob([decode(b)]).stream().pipeThrough(new DecompressionStream('gzip'))).blob()
-let localSession,atlas,grid,wasm,batch,ready
+let localSession,atlas,wasm,batch,ready,atlasTask
+async function loadAtlas(){
+  if(localSession)return
+  const source=headers.remote?await remoteAtlas(headers.remote):
+    {grid:await unpack(headers.grid),boundaries:await unpack(headers.boundaries)}
+  localSession=await openAtlas(source)
+  atlas=source
+}
 async function initialize(){
-  const [grid,boundaries]=await Promise.all([unpack(headers.grid),unpack(headers.boundaries)])
-  atlas={grid,boundaries}
-  localSession=await openAtlas(atlas)
+  if(!headers.remote)await loadAtlas()
   try{wasm=(await WebAssembly.instantiate(decode(wasmBytes))).instance.exports}catch{}
   return wasm?'Wasm GC + JS':'JavaScript'
 }
@@ -78,8 +83,8 @@ async function verify(rows){
   }finally{if(pool)await pool.close()}
   return {checked,worst,wasm:!!wasm,fields:7,parallel:workers>1,workers,chunks}
 }
-async function analyzeData(files){
-  const result=await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
+async function analyzeData(files,prepared){
+  const result=prepared?JSON.parse(await (await unpack(prepared)).text()):await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
   const check=await verify(result)
   const profiles=[],lookup=new Map(),quality=[],deltas=[]
   for(const r of result){
@@ -94,6 +99,7 @@ async function analyzeData(files){
     }else if(r.kind==='delta')deltas.push(r)
   }
   batch=files
+  lastStudy=null
   const originals=new Map(trackText.split('\n').map(line=>[line.split(',')[0].split('/').pop(),line]))
   const lines=['file,date,latitude,longitude,ocean,profiler_type,institution,date_update']
   for(const p of profiles){
@@ -110,7 +116,7 @@ async function dispatch(d){
   if(!ready)ready=initialize()
   const backend=await ready
   switch(d.action){
-    case 'init':return {backend,builtin:true,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])))}
+    case 'init':return {backend,builtin:true,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])),demo.prepared)}
     case 'fileAt':return batch[d.index||0]
     case 'files':return analyzeData(d.files)
     case 'index':return openDirectory(d.file,d.kind)
@@ -142,6 +148,12 @@ async function dispatch(d){
 }
 let tasks=Promise.resolve()
 self.onmessage=({data:d})=>{
+  // Atlas downloads must never block catalog, time series or terrain work.
+  if(d.action==='atlas'){
+    if(!atlasTask)atlasTask=loadAtlas().catch(error=>{atlasTask=null;throw error})
+    atlasTask.then(()=>postMessage({id:d.id,data:true}),e=>postMessage({id:d.id,error:e.message}))
+    return
+  }
   tasks=tasks.then(async()=>{
     try{postMessage({id:d.id,data:await dispatch(d)})}
     catch(e){postMessage({id:d.id,error:String(e.message||e).slice(0,320)})}

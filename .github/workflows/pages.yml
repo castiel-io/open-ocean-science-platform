@@ -1,0 +1,71 @@
+name: Publish Tethys
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Prepare MoonBit 0.10.17+093cb8f9c
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/moon"
+          mkdir -p "$sdk/lib"
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/0.10.17%2B093cb8f9c/moonbit-linux-x86_64.tar.gz' -o moon.tar.gz
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-0.10.17%2B093cb8f9c.tar.gz' -o core.tar.gz
+          echo 'e9a52300d137d43d122f26b78d307e08aaaaa644b9fad50ebfd709d7ae927cf6  moon.tar.gz' | sha256sum -c -
+          echo 'a83410b3e337edf275176291a4532604997f9180fd5ed7a5ba7cf521ff0898e0  core.tar.gz' | sha256sum -c -
+          tar -xzf moon.tar.gz -C "$sdk"
+          tar -xzf core.tar.gz -C "$sdk/lib"
+          chmod +x "$sdk"/bin/* "$sdk/bin/internal/tcc"
+          export PATH="$sdk/bin:$PATH"
+          unset MOON_HOME MOON_TOOLCHAIN_ROOT
+          moon -C "$sdk/lib/core" bundle --warn-list -a --all
+          moon -C "$sdk/lib/core" bundle --warn-list -a --target wasm-gc --quiet
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+          echo "MOON_HOME=$sdk" >> "$GITHUB_ENV"
+      - name: Build and verify the workbench
+        run: |
+          node browser/platform/build.mjs --web --download
+          node browser/platform/modules/profiles/verify.mjs
+          node browser/platform/modules/earthlab/verify.cjs
+          node browser/platform/modules/oceanlab/verify.mjs
+          node browser/platform/test/web.mjs
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _build/platform/site
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

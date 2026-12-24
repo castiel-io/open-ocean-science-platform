@@ -1,5 +1,10 @@
 /*
 !/.gitignore
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/pages.yml
 !/README.md
 !/LICENSE
 !/docs/
@@ -432,6 +437,8 @@
 !/browser/platform/inputs.mjs
 !/browser/platform/pack-worker.mjs
 !/browser/platform/paths.mjs
+!/browser/platform/public-casts.mjs
+!/browser/platform/web.mjs
 !/browser/platform/preview.png
 !/browser/platform/README.md
 !/browser/platform/data/
@@ -512,6 +519,7 @@
 !/browser/platform/src/local-worker.js
 !/browser/platform/src/motion.js
 !/browser/platform/src/platform.css
+!/browser/platform/src/remote-atlas.js
 !/browser/platform/src/renderer.js
 !/browser/platform/src/scene.html
 !/browser/platform/src/science-scene.js
@@ -522,3 +530,4 @@
 !/browser/platform/test/fixtures.py
 !/browser/platform/test/interactive.py
 !/browser/platform/test/views.py
+!/browser/platform/test/web.mjs

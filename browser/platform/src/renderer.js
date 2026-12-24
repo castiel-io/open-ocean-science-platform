@@ -500,13 +500,27 @@ function interact(){
 async function start(){
   if(!gl)throw Error('WebGL 2 unavailable')
   const encoded=document.getElementById('earth')
-  const compressed=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded.textContent):Uint8Array.from(atob(encoded.textContent),s=>s.charCodeAt(0))
+  const unpacked=(async()=>{
+    let stream
+    if(encoded.dataset.url){
+      const response=await fetch(encoded.dataset.url)
+      if(!response.ok)throw Error('terrain')
+      stream=response.body
+    }else{
+      const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded.textContent):Uint8Array.from(atob(encoded.textContent),s=>s.charCodeAt(0))
+      stream=new Blob([bytes]).stream()
+    }
+    const data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    if(data.byteLength!==4096*2048)throw Error('terrain')
+    return data
+  })().catch(()=>null)
   encoded.remove()
-  const unpacked=new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const programs=[[quad,bakeWaves],[quad,bakeBed],[quad,bakeLighting],[quad,sky],[quad,'\n#define FULL_SPHERE\n'+globeFS],[globeVS,globeFS],[lidVS,globeFS],[waterVS,waterFS],[bedVS,bedFS],[rayVS,rayFS],[dotVS,dotFS],[routeVS,routeFS]].map(x=>program(...x))
   texture(0,256,256,Uint8Array.from({length:65536},()=>random()*256),true)
   texture(3,1024,1,temperature())
-  geo=new Uint8Array(await unpacked)
+  const earthBytes=await unpacked
+  if(!earthBytes)throw Error('terrain')
+  geo=new Uint8Array(earthBytes)
   texture(1,4096,2048,geo,true)
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
@@ -526,4 +540,4 @@ async function start(){
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspendSurface();message.hidden=false;message.textContent='正在恢复图形设备…'})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
-function startPage(){start().catch(e=>{console.error(e.message);message.textContent='无法绘制剖面，请在启用硬件加速的浏览器中重新打开。'})}
+function startPage(){start().catch(e=>{console.error(e.message);message.textContent=e.message==='terrain'?'地形数据未能载入，请刷新页面重试。':'无法绘制剖面，请在启用硬件加速的浏览器中重新打开。'})}
