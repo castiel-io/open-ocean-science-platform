@@ -1,0 +1,135 @@
+# 浏览器计算与批处理
+
+[返回模块地图](../README.md#模块地图)
+
+示例以仓库根目录为相对路径起点。输入均由调用方提供。图集与观测文件的准备方法见 [Argo 文件指南](argo.md#从温盐压观测计算海水性质)。
+
+## 在浏览器本地计算
+
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](../browser/argo.mjs)、[目录模块](../browser/catalog.mjs)、[分块缓存](../browser/cache.mjs)、[时序与地形模块](../browser/environment.mjs)、[地球几何模块](../browser/surface.mjs)、[水文模块](../browser/hydro.mjs)、[联合分析模块](../browser/study.mjs)、[Worker](../browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+
+```js
+import { analyze } from "./browser/argo.mjs";
+
+const profiles = await analyze({ files });
+const rows = await analyze({
+  files, atlas: { grid, boundaries }, levels: true, compare: true
+});
+```
+
+`files` 是文件数组，`grid` 和 `boundaries` 分别对应 `gsw_saar_data.h` 和 `gsw_internal_const.h`。也可传入 Blob、ArrayBuffer 或 Uint8Array。浏览器每批观测文件合计最多 64 MiB。只需质控时可省略数表。用 `depths: [10, 500, 2000]` 选择比较深度。返回值为与命令行逐行对应的对象数组。
+
+计算量较大时使用模块 Worker。向它发送相同参数并附带请求编号 `id`，从 `message` 事件的 `data` 中读取 `{ id, ok, rows }` 或 `{ id, ok, error }`。处理完最后一个请求后调用 `worker.terminate()`。
+
+```js
+const worker = new Worker(new URL("./browser/worker.mjs", import.meta.url), { type: "module" });
+worker.onmessage = ({ data }) => console.log(data.ok ? data.rows : data.error);
+worker.postMessage({ id: 1, files, atlas: { grid, boundaries }, compare: true });
+```
+
+同一个 Worker 也能查询本地目录。将 `index` 设为普通文本或 gzip 格式的 File 或 Blob。选项与 `cmd/catalog` 同名，省略开头的两个短横线。
+
+```js
+import { search } from "./browser/catalog.mjs";
+
+const options = { box: "-135,-34,-132,-31", wmo: "5900400", limit: 100 };
+const [counts, ...entries] = await search({ index, options });
+// 需要在后台查询时，改用前面创建的 Worker
+worker.postMessage({ id: 2, index, options });
+```
+
+多次检索可从同一模块导入 `buildGrid`，用 `const catalog = await buildGrid(index)` 建立索引，再调用 `catalog.query(options)`。Worker 按请求顺序处理 `grid: "build"`（附 `index`，返回 `total`、`unlocated` 和 `counts`）、`grid: "query"`（附 `options`）和 `grid: "clear"`（释放索引）。每个 Worker 保存一份索引，新目录通过完整校验后才替换旧目录。
+
+运行全部浏览器模块测试需先构建常规引擎和两个批处理后端。以下命令使用 Node.js 24。
+
+```sh
+moon build browser/engine --target js --release
+moon build bulk --target js --release
+moon build bulk --target wasm-gc --release
+node --test browser/*.test.mjs
+```
+
+需要跨会话查询时可将目录建成分块文件。下例返回可保存的 Blob，再次使用时把已保存的文件传给 `openCache`。也可调用 `await buildCache(index, writableStream)` 顺序写入临时目标，成功后自动关闭，失败时应丢弃该目标。
+
+```js
+import { buildCache, openCache } from "./browser/cache.mjs";
+const fileCache = await buildCache(index);
+const cached = await openCache(fileCache);
+const rows = await cached.query({wmo: "5900400", start: "2000-01-01"});
+```
+
+缓存可按浮标号、位置、观测时间和更新时间跳过无关块，仍逐行核实所有筛选条件。`scanned` 只计入候选行。打开时检查长度和目录，按需读取的块在查询时校验。无筛选的 `query({limit: 0})` 会遍历全部块。校验用于发现意外损坏，请保留可信的原目录。缓存文件上限为 2 GiB 减一字节。仅按方向等条件全表检索时，直接流式扫描更合适。
+
+Worker 支持 `cache: "build"`（附 index，返回 rows[0].file）、`"open"`（附 file）、`"query"`（附 options）和 `"clear"`。构建本身不替换当前打开的文件。
+
+时序和地形也可在本地计算，文件格式见[时序](series.md)和[地形](globe.md)指南。两个方法都返回记录数组。示例中的 `station` 是解压后的气象表，`file`、`coast`、`etopo` 分别是剖面、海岸线和地形采样文件，后两项可省略。
+
+```js
+import { analyzeSeries, checkTerrain } from "./browser/environment.mjs";
+
+const waves = await analyzeSeries({series: "waves", files: [station], detail: true});
+const [location] = await checkTerrain({file, coast, etopo});
+worker.postMessage({id: 3, series: "tides", files: [observed, forecast]});
+worker.postMessage({id: 4, terrain: {file, coast, etopo}});
+```
+
+## 从目录复算一条断面
+
+[联合分析](../browser/study.mjs)把选站条件、文件顺序和计算参数放进第一行 `study`，随后输出质控、温盐物性、声线、地心坐标和各站定深值。每个文件只解码一次。以下示例用目录返回的相对路径和对应的本地文件对象，图集使用前面准备的 `grid` 与 `boundaries`。
+
+```js
+import { study } from "./browser/study.mjs";
+const atlas = {grid, boundaries};
+const [manifest, ...results] = await study({
+  index, options: {box: "7,78,10,79", start: "2021-07-16", end: "2021-07-17"},
+  sources: [{path: entryA.file, file: fileA}, {path: entryB.file, file: fileB}],
+  section: [10, 50, 200, 700], bearing: 42, atlas,
+  science: {topM: 10, bottomM: 700, angleDeg: 2}
+});
+```
+
+也可用 `cacheFile` 代替 `index`，或向模块 Worker 发送 `{id, study: request}`。查询不能带 `track` 或 `limit`，超过 4096 条命中请缩小范围。按断面方向提供 2–32 个不同路径，每个路径必须唯一命中。逐一核对主剖面的浮标号、周期、方向、延时模式、观测时间（容差 1 秒）和位置（经纬度各 0.0005°，处理跨日界线的经度）。任何一站不符即拒绝整批。
+
+`stations` 按输入顺序记录目录条目和文件字节的 SHA-256，图集记录换行规范化后的摘要。重算时可据此核对实际输入。目录只提供元数据，无法证明本地文件来自哪次修订。默认保留逐层输出，可设 `levels: false` 省略明细。声线参数默认取 10–1000 米、2°，方位角和断面深度须显式给出。
+
+## 多批剖面复用同一份图集
+
+```js
+import { openAtlas } from "./browser/argo.mjs";
+const session = await openAtlas({ grid, boundaries });
+try {
+  for (const files of batches) {
+    const rows = await session.analyze({ files, depths: [10, 100], compare: true });
+    console.log(rows.length);
+  }
+} finally {
+  session.close();
+}
+```
+
+`openAtlas` 在安全上下文中校验两份本地图集头文件并解析一次。会话持有解析结果，后续各批仍逐一校验剖面和参数。会话中的 `analyze` 沿用原有选项，无须再传 `atlas`。关闭后不能启动新批次，已开始的批次可完成。普通 `analyze` 和 `analyzeHydro` 不会自动使用会话中的图集。
+
+Worker 可以按顺序发送 `{id, atlasSession: "open", atlas: {grid, boundaries}}`、`{id, atlasSession: "analyze", files, compare: true}` 和 `{id, atlasSession: "clear"}`。每个 Worker 保留一个会话。新图集校验或解析失败时，原会话仍可用。
+
+## 多线程批量计算海水物性
+
+在工程根目录构建两个后端，再运行 Node.js 测试。浏览器需以同源方式提供 browser 和两个构建目录，支持模块 Worker，执行 Wasm 后端还需支持 WebAssembly GC。
+
+~~~sh
+moon build bulk --target js --release
+moon build bulk --target wasm-gc --release
+node --test browser/bulk.test.mjs
+~~~
+
+~~~js
+import { evaluateBatch, fields } from "./browser/bulk.mjs";
+const data = Float64Array.of(35, 16, 0, 35, 38, 20, 1200, 33);
+const values = await evaluateBatch(data, { backend: "checked", workers: 2, chunkRows: 1 });
+const first = Object.fromEntries(fields.map((key, j) => [key, values[j]]));
+~~~
+
+输入和返回值均为按行排列的 Float64Array。输入每行依次为绝对盐度 SA（g/kg）、ITS-90 原位温度（°C）、海压（dbar）和纬度（°）。输入需事先完成质控和绝对盐度换算。输出按原顺序逐行返回保守温度（°C）、原位密度（kg/m³）、位密度异常 σ₀（kg/m³）、声速（m/s）、热膨胀系数（1/K）、盐收缩系数（kg/g）及深度（m）。沿用标量算法的有效范围与近似条件。
+
+backend 默认 wasm-gc，也可选 js。checked 在每个分块内用两个后端逐值核对，绝对差不超过 10⁻¹² × max(1, |a|, |b|) 时返回 Wasm 结果。后端一致性不能代替独立的物理参考。
+
+每次调用接受 1–262144 行非共享输入，最多 2048 块。workers 为 1–4，默认 2。chunkRows 为 1–4096，默认 1024。每个 Worker 一次处理一个分块，每个后端实例预留 224 KiB 数值工作区。调用方的输入缓冲区不会被转移。任一分块失败或超时，整批拒绝返回并释放 Worker。错误中的行号从 0 开始。可用选项 signal 传入 AbortSignal 取消本次调用。
