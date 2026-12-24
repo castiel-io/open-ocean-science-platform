@@ -24,7 +24,9 @@ moon test
 
 [声程计算](acoustics/transit.mbt) · [示例入口](cmd/profile/main.mbt) · [真实剖面测试](cmd/profile/example_wbtest.mbt) · [公式与边界条件](docs/浮标案例与验证.md#垂直声程)
 
-示例根据海压和纬度[计算深度并支持反算海压](seawater/depth.mbt)，采用[标准海洋静力关系](https://www.teos-10.org/pubs/gsw/pdf/p_from_z.pdf)，动力高度异常和海面位势修正均取零。声速、保守温度和绝对盐度取自表格。用经纬度框选中南太平洋剖面，可以查看温度与盐度变化最陡的区间。
+示例根据海压和纬度[计算深度并支持反算海压](seawater/depth.mbt)，采用[标准海洋静力关系](https://www.teos-10.org/pubs/gsw/pdf/p_from_z.pdf)，动力高度异常和海面位势修正均取零。程序从表中读取绝对盐度、保守温度和海压，用 [TEOS-10 比容 75 项近似式](https://www.teos-10.org/pubs/gsw/pdf/specvol.pdf#page=4)[计算密度和声速](seawater/state.mbt)。表中已有的密度、声速与深度只用于逐层测试。输入数值检查未涵盖近似式的[全部适用条件](https://www.teos-10.org/pubs/gsw/html/gsw_infunnel.html)。
+
+用经纬度框选中南太平洋剖面，可以查看温度与盐度变化最陡的区间。
 
 ```sh
 moon run cmd/profile -- --box=-135,-34,-132,-31

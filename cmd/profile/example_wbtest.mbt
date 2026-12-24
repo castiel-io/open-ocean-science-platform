@@ -24,6 +24,30 @@ test "North Atlantic 6902746, first ascent" {
 }
 
 ///|
+test "recompute depth, density and sound speed for every bundled reference level" {
+  for (csv, id) in [(pacific, "5900400"), (atlantic, "6902746")] {
+    let rows = csv.trim_end().split("\n").to_array()
+    let cast = read_profile(csv, id)
+    assert_eq(rows.length(), cast.sound.length() + 1)
+    for i, sample in cast.sound {
+      let c = rows[i + 1].trim_end().split(",").to_array()
+      let water = @seawater.state(
+        cast.salinity[i].value,
+        cast.temperature[i].value,
+        @string.parse_double(c[6]),
+      ).unwrap()
+      assert_true(
+        (water.rho_kg_m3 - @string.parse_double(c[11])).abs() < 1.0e-9,
+      )
+      assert_true(
+        (sample.speed_m_s - @string.parse_double(c[12])).abs() < 1.0e-8,
+      )
+      assert_true((sample.depth_m - @string.parse_double(c[13])).abs() < 1.0e-8)
+    }
+  }
+}
+
+///|
 test "do not mix float identities" {
   let rejected = try {
     ignore(read_profile(atlantic, "5900400"))

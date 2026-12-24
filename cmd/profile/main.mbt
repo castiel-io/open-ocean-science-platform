@@ -40,13 +40,14 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     guard @seawater.depth_m(pressure, lat) is Some(depth_m) else {
       fail("invalid pressure")
     }
-    sound.push({
-      level: index,
-      depth_m,
-      speed_m_s: @string.parse_double(cells[12]),
-    })
-    temperature.push({ index, depth_m, value: @string.parse_double(cells[10]), })
-    salinity.push({ index, depth_m, value: @string.parse_double(cells[9]), })
+    let sa = @string.parse_double(cells[9])
+    let ct = @string.parse_double(cells[10])
+    guard @seawater.state(sa, ct, pressure) is Some(water) else {
+      fail("invalid seawater state")
+    }
+    sound.push({ level: index, depth_m, speed_m_s: water.speed_m_s, })
+    temperature.push({ index, depth_m, value: ct, })
+    salinity.push({ index, depth_m, value: sa, })
   }
   { lon, lat, sound, temperature, salinity, }
 }
