@@ -84,6 +84,13 @@ fn run() -> Unit raise {
         about="Include accepted and rejected levels",
       ),
     ],
+    options=[
+      @argparse.OptionArg(
+        "atlas",
+        long="atlas",
+        about="GSW-C directory for seawater properties and column diagnostics",
+      ),
+    ],
     positionals=[
       @argparse.PositionArg(
         "files",
@@ -96,8 +103,13 @@ fn run() -> Unit raise {
     raise Invalid("Expected input files.")
   }
   let rows = load(files)
-  for p in rows {
-    report(p, args.flags.get("levels") == Some(true))
+  let casts : Array[@changes.Cast?] = match args.values.get("atlas") {
+    None | Some([]) => Array::make(rows.length(), None)
+    Some([dir]) => analyze(rows, read_atlas(dir))
+    _ => raise Invalid("Expected one atlas directory.")
+  }
+  for i, p in rows {
+    report(p, args.flags.get("levels") == Some(true), casts[i])
   }
 }
 

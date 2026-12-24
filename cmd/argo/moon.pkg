@@ -1,5 +1,9 @@
 import {
   "castiel-io/tethys/argo" @reader,
+  "castiel-io/tethys/changes",
+  "castiel-io/tethys/salinity",
+  "castiel-io/tethys/seawater",
+  "castiel-io/tethys/observations",
   "moonbitlang/core/argparse",
 }
 

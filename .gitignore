@@ -24,6 +24,7 @@
 /cmd/argo/*
 !/cmd/argo/moon.pkg
 !/cmd/argo/main.mbt
+!/cmd/argo/atlas.mbt
 !/cmd/argo/report.mbt
 !/cmd/argo/report_wbtest.mbt
 !/cmd/profile/

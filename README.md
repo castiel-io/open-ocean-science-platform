@@ -55,6 +55,16 @@ moon run cmd/argo --target js -- --levels D5900400_001.nc
 
 输出为 JSON Lines，每条 `profile` 保留采样方式、质量码、通过层数和各类剔除数。`--levels` 增加通过的 `level` 和逐层剔除的 `rejected`，剖面与层号从 0 开始。整条跳过的剖面只给出状态。重复输入或文件损坏时整批报错。
 
+### 从温盐压观测计算海水性质
+
+将 [GSW-C 指定版本](https://github.com/TEOS-10/GSW-C/tree/585a98bc5721cbf17675b4495438c784ba4f8e87)中的 `gsw_saar_data.h` 和 `gsw_internal_const.h` 原样保存在同一目录。以下命令假设该目录名为 `GSW-C`。程序校验文件内容，只读取数值，不执行其中的代码。
+
+```sh
+moon run cmd/argo --target js -- --atlas GSW-C --levels D5900400_001.nc
+```
+
+[逐层换算](observations/convert.mbt)给出深度、绝对盐度、保守温度、密度、声速和 σ₀。剖面摘要给出混合层深度 `mld_m` 和 10–700 m 热含量 `heat_j_m2`。未指定 `--atlas` 时这些量为 `null`，仍可查看质控结果。指定了数表但校验失败或有合格观测层无法换算，整批报错。水柱覆盖不足时，对应诊断量为 `null`。
+
 ## 比较两处相同深度的海水
 
 ```sh
