@@ -73,6 +73,16 @@
 /cmd/currents/*
 !/cmd/currents/moon.pkg
 !/cmd/currents/main.mbt
+!/docs/seaice.md
+!/seaice/
+/seaice/*
+!/seaice/index.mbt
+!/seaice/index_wbtest.mbt
+!/seaice/moon.pkg
+!/cmd/seaice/
+/cmd/seaice/*
+!/cmd/seaice/main.mbt
+!/cmd/seaice/moon.pkg
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
