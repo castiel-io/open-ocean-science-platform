@@ -48,6 +48,25 @@ test "recompute depth, density and sound speed for every bundled reference level
 }
 
 ///|
+test "mixed layer and heat content from the two recomputed casts" {
+  for
+    (csv, id, depth, heat) in [
+      (pacific, "5900400", 124.85563752, 29.90822310),
+      (atlantic, "6902746", 24.75158883, 48.79703086),
+    ] {
+    let samples = read_profile(csv, id).water_column
+    assert_true(
+      (@column.mixed_layer_depth(samples, 10, 0.03).unwrap() - depth).abs() <
+      1.0e-6,
+    )
+    assert_true(
+      (@column.heat_content(samples, 10, 700).unwrap() / 1.0e9 - heat).abs() <
+      1.0e-7,
+    )
+  }
+}
+
+///|
 test "do not mix float identities" {
   let rejected = try {
     ignore(read_profile(atlantic, "5900400"))

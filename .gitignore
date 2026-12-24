@@ -49,3 +49,8 @@
 !/seawater/depth_wbtest.mbt
 !/seawater/state.mbt
 !/seawater/state_wbtest.mbt
+!/column/
+/column/*
+!/column/moon.pkg
+!/column/diagnostics.mbt
+!/column/diagnostics_wbtest.mbt

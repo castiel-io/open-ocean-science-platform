@@ -3,6 +3,7 @@ priv struct Cast {
   lat : Double
   lon : Double
   sound : Array[@acoustics.Sample]
+  water_column : Array[@column.Sample]
   temperature : Array[@profiles.Level]
   salinity : Array[@profiles.Level]
 }
@@ -16,6 +17,7 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     fail("unexpected table header")
   }
   let sound : Array[@acoustics.Sample] = []
+  let water_column : Array[@column.Sample] = []
   let temperature : Array[@profiles.Level] = []
   let salinity : Array[@profiles.Level] = []
   let mut lon = 0.0
@@ -45,11 +47,18 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     guard @seawater.state(sa, ct, pressure) is Some(water) else {
       fail("invalid seawater state")
     }
+    water_column.push({
+      level: index,
+      depth_m,
+      ct_c: ct,
+      rho_kg_m3: water.rho_kg_m3,
+      sigma0_kg_m3: water.sigma0_kg_m3,
+    })
     sound.push({ level: index, depth_m, speed_m_s: water.speed_m_s, })
     temperature.push({ index, depth_m, value: ct, })
     salinity.push({ index, depth_m, value: sa, })
   }
-  { lon, lat, sound, temperature, salinity, }
+  { lon, lat, sound, water_column, temperature, salinity, }
 }
 
 ///|
@@ -74,6 +83,14 @@ fn report(cast : Cast, wmo : String) -> Unit raise {
     fail("invalid sequence")
   }
   println("Argo \{wmo} (\{samples.length()} levels)")
+  match @column.mixed_layer_depth(cast.water_column, 10, 0.03) {
+    Some(d) => println("  Mixed layer depth: \{d} m")
+    None => println("  Mixed layer depth: unavailable")
+  }
+  match @column.heat_content(cast.water_column, 10, 700) {
+    Some(j) => println("  Heat content (10-700 m): \{j/1.0e9} GJ/m^2")
+    None => println("  Heat content (10-700 m): incomplete coverage")
+  }
   gradient("CT", "deg C/m", cast.temperature)
   gradient("SA", "(g/kg)/m", cast.salinity)
   println("  Sampled minimum: \{low.speed_m_s} m/s at \{low.depth_m} m")

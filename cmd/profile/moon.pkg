@@ -1,5 +1,6 @@
 import {
   "castiel-io/tethys/acoustics",
+  "castiel-io/tethys/column",
   "castiel-io/tethys/profiles",
   "castiel-io/tethys/seawater",
   "moonbitlang/core/argparse",
