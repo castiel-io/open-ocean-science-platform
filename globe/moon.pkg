@@ -1,0 +1,9 @@
+import {
+  "castiel-io/tethys/acoustics",
+  "castiel-io/tethys/seawater",
+  "moonbitlang/core/math",
+}
+
+import {
+  "castiel-io/tethys/profiles",
+} for "wbtest"

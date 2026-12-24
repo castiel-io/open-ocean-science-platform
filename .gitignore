@@ -143,3 +143,9 @@
 /cmd/catalog/*
 !/cmd/catalog/moon.pkg
 !/cmd/catalog/main.mbt
+!/globe/
+/globe/*
+!/globe/moon.pkg
+!/globe/coordinates.mbt
+!/globe/track.mbt
+!/globe/globe_wbtest.mbt
