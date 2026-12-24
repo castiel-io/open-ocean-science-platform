@@ -156,3 +156,22 @@ try {
 `maxJobs` 限制排队和计算中的总批数（1–32，默认 8），`maxRows` 限制这些批次的合计行数（1–262144，默认 262144）。超限时在复制输入前拒绝新批次。每行的输入快照与结果共占 88 字节，另需计入线程工作区、在途分块和调用方持有的数组。同一批的输出保持行序，批次间按分块轮转，完成顺序可不同。`stats()` 可查看当前批数、总行数、线程数和已派发的分块数。
 
 用 `pool.evaluate(data, { signal })` 取消单批。数据不合法或取消只影响该批，已派发的分块仍可能运行到结束，迟到的结果会被丢弃。初始化、通信或后端校验失败，以及启动或单块超过 60 秒，都会关闭整个池。正常收尾时先等待各批结果，再调用 `await pool.close()`。提前关闭会取消未完成批次并终止 Worker，重复关闭可安全等待同一次释放。
+
+## 保存、重放和比较断面
+
+在[联合分析](#从目录复算一条断面)中保留 `study(request)` 的完整返回数组。下面的 `files` 按原来的站点顺序提供，`index` 和 `atlas` 仍由调用方选择。
+
+```js
+import { saveStudy, replayStudy, compareStudies } from "./browser/workflow.mjs";
+
+const snapshot = saveStudy([manifest, ...results]);
+const file = new Blob([snapshot], {type: "application/json"});
+const restored = await replayStudy({snapshot: await file.text(), index, atlas, files});
+const comparison = compareStudies([manifest, ...results], restored);
+```
+
+保存的是版本化 JSON 字符串，包含检索条件、站序、目录条目、输入摘要、分析参数及断面结果。上限为 2,097,152 个 UTF-16 码元。保留原始数据和图集，快照不含原始文件。可把 `index` 改为 `cacheFile`，或给模块 Worker 发送 `{id, replay: request}`。需同时提供 [workflow.mjs](../browser/workflow.mjs)。
+
+重放重新执行检索与计算，检查命中总数、选中条目的修订时间及元数据、观测和图集摘要。断面数值允许 10⁻¹² × max(1, |a|, |b|) 的差异，其余字段需要一致。检查范围只覆盖快照记录的输入和结果，不能证明文件来源。声线、质控和逐层物性按原参数重新生成。
+
+比较时把第二个参数换成另一次完整分析。两次须使用相同图集和同一组浮标及方向，每次每个浮标方向只保留一个周期。按浮标号和方向配对，允许站序改变。仅比较精确共有深度，`delta` 为第二次减第一次的五项物性差值。缺测时保留双方的取值方式，差值为空。浮标可能移动，解读变化时请同时查看两次位置和带符号的时间差。

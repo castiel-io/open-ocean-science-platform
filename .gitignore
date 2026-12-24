@@ -169,6 +169,8 @@
 !/browser/hydro.mjs
 !/browser/study.mjs
 !/browser/study.test.mjs
+!/browser/workflow.mjs
+!/browser/workflow.test.mjs
 !/browser/engine/hydro.mbt
 !/browser/engine/study.mbt
 !/browser/engine/surface.mbt
