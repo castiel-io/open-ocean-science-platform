@@ -129,6 +129,8 @@
 !/browser/catalog.mjs
 !/browser/modules.test.mjs
 !/browser/environment.mjs
+!/browser/surface.mjs
+!/browser/engine/surface.mbt
 !/browser/engine/environment.mbt
 !/analysis/
 /analysis/*
@@ -188,3 +190,11 @@
 /cmd/series/*
 !/cmd/series/moon.pkg
 !/cmd/series/main.mbt
+!/surface/
+/surface/*
+!/surface/moon.pkg
+!/surface/tile.mbt
+!/surface/mesh.mbt
+!/surface/pick.mbt
+!/surface/request.mbt
+!/surface/surface_wbtest.mbt

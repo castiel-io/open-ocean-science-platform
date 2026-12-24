@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { surface } from "./surface.mjs";
 import { analyzeSeries, checkTerrain } from "./environment.mjs";
 import { analyze } from "./argo.mjs";
 import { search, buildGrid } from "./catalog.mjs";
@@ -90,4 +91,17 @@ test("empty terrain attachments cannot silently become absent", async () => {
   await assert.rejects(checkTerrain({file, etopo: new Uint8Array(65537)}), /65536/);
   await assert.rejects(checkTerrain({file, coast: file}), /coastline/);
   await assert.rejects(checkTerrain({file}), /Argo/);
+});
+
+test("surface operations agree on the seam and preserve holes", () => {
+  const tile = lon => surface({op: "tile", level: 4, lon, lat: -2});
+  assert.deepEqual(tile(180), tile(-180));
+  const ray = {op: "sphere", origin_m: [7000000, 0, 0], direction: [-1, 0, 0]};
+  assert.equal(surface(ray).hit.distance_m, 629000);
+  assert.equal(surface({...ray, direction: [1, 0, 0]}).hit, null);
+  const mesh = {op: "mesh", level: 4, x: 1, y: 3, n: 3, heights_m: Array(9).fill(-300)};
+  mesh.heights_m[4] = null;
+  assert.equal(surface(mesh).sample_indices[4], -1);
+  mesh.heights_m[4] = NaN;
+  assert.throws(() => surface(mesh), /finite/);
 });

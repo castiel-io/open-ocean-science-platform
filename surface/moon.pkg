@@ -1,0 +1,6 @@
+import {
+  "castiel-io/tethys/globe",
+  "castiel-io/tethys/terrain",
+  "moonbitlang/core/math",
+  "moonbitlang/core/json",
+}

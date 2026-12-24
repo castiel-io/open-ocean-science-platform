@@ -212,3 +212,9 @@ pub fn etopo1(text : String, lon : Double, lat : Double) -> Grid raise {
   }
   Grid::new(elevations[:9].to_owned())
 }
+
+///|
+/// Copy of the validated samples, west to east and then south to north.
+pub fn Grid::elevations_m(self : Grid) -> Array[Double] {
+  self.values.copy()
+}

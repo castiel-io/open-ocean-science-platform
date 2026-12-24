@@ -110,7 +110,7 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 ### 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[时序与地形模块](browser/environment.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -169,6 +169,20 @@ moon run cmd/terrain --target js -- profile.nc --coast=coastline.shp --etopo=sam
 两个附加文件可分别使用。海岸为解压后的二维 PolyLine Shapefile，须事先确认坐标是经度、纬度（度）。距离是到所给折线的球面最短距离，简化线和漏岛会影响结果。地形为按上述参数从 ETOPO1 获取的最近邻 getSamples 响应。请核对来源图层和缺测码，程序检查采样位置、分辨率及中心值。
 
 九格全在海平面以下时，`margin_m` 是九格最浅水深减去最深观测深度，正值标记 `above_all_nine`，零或负值标记 `check` 供复核。其余情况区分缺合格层、混合格和全干格。该余量受地形分辨率和定位影响，不能作为实际离底距离或剔除观测的依据。
+
+### 球面分块与射线拾取
+
+[地形几何](surface/request.mbt)使用与声线一致的地心坐标。经纬网第 0 级有 4×2 个瓦片，向东和向北编号，每升一级每个瓦片分成四块，最高 16 级。`tile` 返回所在瓦片、边界、父子及邻块。射线从 `origin_m` 出发，`direction` 为地心坐标系中的方向向量。未命中时 `hit` 为空。
+
+```js
+import { surface } from "./browser/surface.mjs";
+const cell = surface({op: "tile", level: 3, lon: 179.9, lat: -10});
+const ray = {origin_m: [7000000, 0, 0], direction: [-1, 0, 0]};
+const { hit } = surface({op: "sphere", ...ray});
+worker.postMessage({id: 5, surface: {op: "sphere", ...ray}});
+```
+
+`mesh` 接收 `level, x, y, n, heights_m`。输入 n×n 个高程（米，向外为正），从南到北逐行自西向东排列，缺测用 null。相邻瓦片低一级时可用 `stitch: ["west"]` 等指定拼接边。`etopo` 接收 `lon, lat, response`，其中 response 为原始采样 JSON 对象。两者返回顶点、三角面和样本索引，可同时传入射线求最近可见交点。平面三角形与球面间存在弦高差，粗网格上的交点高程不能当作实测值。
 
 ## 比较两处相同深度的海水
 
