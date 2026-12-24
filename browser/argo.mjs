@@ -29,12 +29,24 @@ async function header(input, expected) {
   return normalized;
 }
 
-// A batch stays local. Resolve only after all inputs and every result have
-// been validated. Use the module worker to keep computation off the UI thread.
-export async function analyze({files, atlas, levels = false, compare = false, depths, science = false, bearing}) {
+export async function readProfiles(files, atlas) {
   if (!Array.isArray(files) || files.length < 1 || files.length > 32) {
     throw new Error("Expected 1 to 32 local Argo files.");
   }
+  const inputs = files.slice();
+  if (inputs.reduce((n, input) => n + size(input), 0) > 64 * MiB) {
+    throw new Error("Argo files exceed the 64 MiB browser batch limit.");
+  }
+  const [grid, boundaries] = atlas === undefined ? ["", ""] : await Promise.all([
+    header(atlas?.grid, gridHash()), header(atlas?.boundaries, boundariesHash())
+  ]);
+  const data = await Promise.all(inputs.map(file => bytes(file)));
+  return { data, grid, boundaries };
+}
+
+// A batch stays local. Resolve only after all inputs and every result have
+// been validated. Use the module worker to keep computation off the UI thread.
+export async function analyze({files, atlas, levels = false, compare = false, depths, science = false, bearing}) {
   if (typeof levels !== "boolean" || typeof compare !== "boolean") {
     throw new TypeError("levels and compare must be booleans.");
   }
@@ -60,15 +72,8 @@ export async function analyze({files, atlas, levels = false, compare = false, de
       path = values.join(",");
     }
   }
-  const inputs = files.slice();
-  if (inputs.reduce((n, input) => n + size(input), 0) > 64 * MiB) {
-    throw new Error("Argo files exceed the 64 MiB browser batch limit.");
-  }
   const targets = depths?.join(",") ?? "";
-  const [grid, boundaries] = atlas === undefined ? ["", ""] : await Promise.all([
-    header(atlas?.grid, gridHash()), header(atlas?.boundaries, boundariesHash())
-  ]);
-  const data = await Promise.all(inputs.map(file => bytes(file)));
+  const { data, grid, boundaries } = await readProfiles(files, atlas);
   const rows = [];
   const error = runBatch(data, grid, boundaries, levels, compare, targets, path, String(bearing ?? ""),
     line => rows.push(JSON.parse(line)));

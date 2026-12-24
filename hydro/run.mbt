@@ -1,0 +1,100 @@
+///|
+fn values(text : String, limit : Int32) -> Array[Double] raise {
+  let result = []
+  for part in text.split(",") {
+    guard result.length() < limit && part.length() > 0 && part.length() <= 64 else {
+      raise @pipeline.Invalid(
+        "Invalid number of values or numeric field length.",
+      )
+    }
+    let n = @string.parse_double(part) catch {
+      _ => raise @pipeline.Invalid("Expected comma-separated numbers.")
+    }
+    result.push(n)
+  }
+  result
+}
+
+///|
+fn parse_window(text : String) -> Window raise {
+  if text.is_empty() {
+    return { top_m: 10, bottom_m: 700, reference_m: 10, threshold_kg_m3: 0.03, }
+  }
+  guard values(text, 4) is [top_m, bottom_m, reference_m, threshold_kg_m3] else {
+    raise @pipeline.Invalid(
+      "Expected top_m,bottom_m,reference_m,threshold_kg_m3.",
+    )
+  }
+  let w : Window = { top_m, bottom_m, reference_m, threshold_kg_m3, }
+  guard w.valid() else {
+    raise @pipeline.Invalid("Invalid heat interval or mixed layer settings.")
+  }
+  w
+}
+
+///|
+fn parse_pressures(text : String) -> (Double, Array[Double]) raise {
+  let ps = values(text, 65)
+  guard ps.length() >= 2 else {
+    raise @pipeline.Invalid(
+      "Expected reference pressure, then 1..64 target pressures.",
+    )
+  }
+  let targets = []
+  for i, p in ps {
+    guard p >= 0 && p <= 10000 && !targets.contains(p) else {
+      raise @pipeline.Invalid(
+        "Expected distinct pressure targets within 0..10000 dbar.",
+      )
+    }
+    if i > 0 {
+      targets.push(p)
+    }
+  }
+  (ps[0], targets)
+}
+
+///|
+/// Each window is top,bottom,reference in metres and density increment in
+/// kg/m³. Empty window selects 10,700,10,0.03. Optional flow is reference
+/// pressure followed by target pressures in dbar. File order defines A→B.
+/// Reject the complete request on a bad file or unsupported flow section.
+pub fn run(
+  files : Array[Bytes],
+  atlas : @salinity.Atlas,
+  window : String,
+  flow : String,
+) -> Array[Json] raise {
+  let w = parse_window(window)
+  let request = if flow.is_empty() {
+    None
+  } else {
+    guard files.length() == 2 else {
+      raise @pipeline.Invalid("Expected two flow files, in section order.")
+    }
+    Some(parse_pressures(flow))
+  }
+  let rows = @pipeline.load(files.length(), i => files[i])
+  let converted = @pipeline.analyze(rows, atlas)
+  let casts = []
+  let stations = []
+  for i, c in converted {
+    if c is Some(cast) {
+      casts.push(cast)
+      if request is Some(_) && cast.primary {
+        stations.push(station(rows[i], cast))
+      }
+    }
+  }
+  guard !casts.is_empty() else { raise @pipeline.Invalid("No usable casts.") }
+  let result = budgets(casts, w)
+  if request is Some((reference, pressures)) {
+    guard stations is [a, b] else {
+      raise @pipeline.Invalid("Expected a usable primary station in each file.")
+    }
+    for row in flow_rows(a, b, reference, pressures) {
+      result.push(row)
+    }
+  }
+  result
+}

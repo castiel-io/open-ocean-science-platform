@@ -2,6 +2,9 @@ import { analyze } from "./argo.mjs";
 
 let grid, cache;
 async function dispatch(data) {
+  if (data && Object.hasOwn(data, "hydro")) {
+    return (await import("./hydro.mjs")).analyzeHydro(data.hydro);
+  }
   if (data && Object.hasOwn(data, "surface")) {
     return [(await import("./surface.mjs")).surface(data.surface)];
   }

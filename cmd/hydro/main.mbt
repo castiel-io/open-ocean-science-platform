@@ -1,0 +1,70 @@
+///|
+fn option(value : Array[String]?) -> String raise {
+  match value {
+    None | Some([]) => ""
+    Some([x]) if !x.is_empty() => x
+    _ => raise @pipeline.Invalid("Expected one nonempty value per option.")
+  }
+}
+
+///|
+fn run() -> Unit raise {
+  let args = @argparse.Command(
+    "hydro",
+    about="Compare column heat and mixed layer depth. Optionally compute relative geostrophic velocity.",
+    options=[
+      @argparse.OptionArg(
+        "atlas",
+        long="atlas",
+        about="GSW-C directory (required)",
+      ),
+      @argparse.OptionArg(
+        "window",
+        long="window",
+        about="top_m,bottom_m,reference_m,threshold_kg_m3 (default 10,700,10,0.03)",
+      ),
+      @argparse.OptionArg(
+        "flow",
+        long="flow",
+        about="Reference pressure and 1..64 targets in dbar. Two stations within 24 hours, positive left of file order.",
+      ),
+    ],
+    positionals=[
+      @argparse.PositionArg(
+        "files",
+        num_args=@argparse.ValueRange(lower=1, upper=32),
+        about="Local Argo core casts",
+      ),
+    ],
+  ).parse()
+  guard args.values.get("files") is Some(paths) else {
+    raise @pipeline.Invalid("Expected Argo files.")
+  }
+  let window = option(args.values.get("window"))
+  let flow = option(args.values.get("flow"))
+  let atlas = @localatlas.read_atlas(option(args.values.get("atlas")))
+  let files = []
+  let mut remaining = 67108864
+  for p in paths {
+    let data = @localfile.read_file(p, limit=remaining.min(16777216))
+    guard data.length() > 0 else {
+      raise @pipeline.Invalid(
+        "Cannot read input. Expected 16 MiB per file and 64 MiB per batch at most.",
+      )
+    }
+    remaining -= data.length()
+    files.push(data)
+  }
+  let result = @water.run(files, atlas, window, flow)
+  for row in result {
+    println(row.stringify())
+  }
+}
+
+///|
+fn main {
+  run() catch {
+    @pipeline.Invalid(message) => @localfile.diagnostic(message)
+    _ => @localfile.diagnostic("Invalid hydrographic arguments. See --help.")
+  }
+}

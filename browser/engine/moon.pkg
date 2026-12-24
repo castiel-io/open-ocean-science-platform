@@ -4,6 +4,7 @@ import {
   "castiel-io/tethys/series",
   "castiel-io/tethys/terrain",
   "castiel-io/tethys/surface",
+  "castiel-io/tethys/hydro",
   "moonbitlang/core/encoding/utf8",
   "castiel-io/tethys/salinity",
 }

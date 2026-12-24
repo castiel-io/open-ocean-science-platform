@@ -133,6 +133,8 @@
 !/browser/modules.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
+!/browser/hydro.mjs
+!/browser/engine/hydro.mbt
 !/browser/engine/surface.mbt
 !/browser/engine/environment.mbt
 !/analysis/
@@ -208,3 +210,15 @@
 !/surface/pick.mbt
 !/surface/request.mbt
 !/surface/surface_wbtest.mbt
+!/hydro/
+/hydro/*
+!/hydro/moon.pkg
+!/hydro/budget.mbt
+!/hydro/budget_wbtest.mbt
+!/hydro/flow.mbt
+!/hydro/flow_wbtest.mbt
+!/hydro/run.mbt
+!/cmd/hydro/
+/cmd/hydro/*
+!/cmd/hydro/moon.pkg
+!/cmd/hydro/main.mbt

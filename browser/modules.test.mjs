@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { analyzeHydro } from "./hydro.mjs";
 import { surface } from "./surface.mjs";
 import { analyzeSeries, checkTerrain } from "./environment.mjs";
 import { analyze } from "./argo.mjs";
@@ -37,6 +38,15 @@ test("a malformed tail fails the batch without affecting the next query", async 
   const rows = await search({index, options: {wmo: "12345", limit: 1}});
   assert.equal(rows[0].matched, 2);
   assert.equal(rows.length, 2);
+});
+
+test("profile and hydro batches enforce the same file limits before reading", async () => {
+  const file = new Blob(["sample"]);
+  for (const files of [undefined, [], Array(33).fill(file)]) {
+    await assert.rejects(analyze({files}), /1 to 32/);
+    await assert.rejects(analyzeHydro({files, atlas: {}}), /1 to 32/);
+  }
+  await assert.rejects(analyzeHydro({files: [file]}), /atlas/);
 });
 
 test("profile input never falls back to a default salinity atlas", async () => {

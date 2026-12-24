@@ -110,7 +110,7 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 ### 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[分块缓存](browser/cache.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[分块缓存](browser/cache.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[水文模块](browser/hydro.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -212,6 +212,21 @@ moon run cmd/profile -- --cast="-150,45|0,0,35,14|1,20,35,13|3,40,35,10" --depth
 ```
 
 第一组是经度和纬度，之后每组依次为原始层号、海压（dbar）、绝对盐度（g/kg）和保守温度（°C）。传入一条已质控的剖面时，程序只分析这条输入。请保留层号缺口，按海压递增排列。上例在 10 m 可以插值，在 30 m 因缺第 2 层显示 gap。长序列可直接用 MoonBit 的 [Section::new](seawater/section.mbt) 传入采样数组。
+
+## 自选水层与相对地转流
+
+```sh
+moon run cmd/hydro --target js -- --atlas GSW-C --window=20,150,15,0.075 first.nc later.nc
+moon run cmd/hydro --target js -- --atlas GSW-C --flow=700,10,50,100,300,700 station-a.nc station-b.nc
+```
+
+[水柱诊断](hydro/budget.mbt)用 `--window` 指定积分上下界、混合层参考深度（均为米）及 σ₀ 增量（kg/m³），默认值为 `10,700,10,0.03`。`budget` 按剖面给出相对 0 °C 保守温度的热含量（J/m²）和混合层深度，`budget_change` 比较同浮标同方向的主剖面。覆盖不足或跨缺口时保留空值。
+
+[相对地转流](hydro/flow.mbt)用 `--flow` 指定参考海压和 1–64 个目标海压（dbar）。按文件顺序从 A 指向 B，`left_relative_m_s` 表示相对参考层、垂直于连线的速度分量，向左为正。参考层的零值只定义相对基准。沿线分量和绝对流速均未知。
+
+程序限用两个不同浮标的主剖面，定位和时间 QC 均为 1，同半球、绝对纬度至少 5° 且不在极点，相距 1–500 km、时间相差不超过 24 小时。两站都须连续覆盖所求压力区间。依照 [TEOS-10 动力高度](https://www.teos-10.org/pubs/gsw/html/gsw_geo_strf_dyn_height.html)和[地转流关系](https://www.teos-10.org/pubs/gsw/html/gsw_geostrophic_velocity.html)，在观测层间线性插值标准比容异常，用梯形法积分。层距、采样时间差与参考层选择都会影响结果。
+
+浏览器从 `browser/hydro.mjs` 导入 `analyzeHydro`，传入 `{files, atlas, window, flow}`。两个可选参数与命令行使用相同的逗号分隔字符串。Worker 的消息格式为 `{id, hydro: {files, atlas, window, flow}}`。
 
 ## 声线会在观测范围内折返吗？
 
