@@ -7,8 +7,9 @@ pub(all) struct Sample {
 }
 
 ///|
-/// Seven fixed harmonics and a constant offset. Not for navigation.
+/// Fixed harmonics and a constant offset. Not for navigation.
 pub struct Model {
+  priv frequencies : Array[Double]
   priv beta : Array[Double]
   priv last_hour : Double
 }
@@ -29,6 +30,14 @@ pub(all) struct Errors {
 let omega : Array[Double] = [
   28.984104, 30.0, 28.43973, 15.041069, 13.943035, 13.398661, 57.96821,
 ].map(fn(d) { d * 3.141592653589793 / 180.0 })
+
+///|
+/// Add MN4, MS4, S4, MK3 and M6. Degrees per hour follow NOAA CO-OPS.
+/// https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8443970/harcon.json
+let expanded : Array[Double] = omega +
+  [57.423832, 58.984104, 60.0, 44.025173, 86.95232].map(fn(d) {
+    d * 3.141592653589793 / 180.0
+  })
 
 ///|
 fn valid(p : Sample) -> Bool {
@@ -89,7 +98,32 @@ fn conditioned(r : Array[Array[Double]]) -> Bool {
 /// compressing their time gaps. At least 15 samples spanning 28 days are
 /// required. A valid fit is not evidence of predictive skill.
 pub fn fit(samples : Array[Sample]) -> Model? {
-  let n = 1 + omega.length() * 2
+  solve(samples, omega)
+}
+
+///|
+/// Fit the original seven terms plus MN4, MS4, S4, MK3 and M6.
+/// Uses the same gaps, time origin and conditioning checks as fit.
+pub fn fit_extended(samples : Array[Sample]) -> Model? {
+  solve(samples, expanded)
+}
+
+///|
+/// Height amplitudes in metres for the fitted basis, excluding its mean.
+pub fn Model::amplitudes(self : Model) -> Array[(String, Double)] {
+  let names = [
+    "M2", "S2", "N2", "K1", "O1", "Q1", "M4", "MN4", "MS4", "S4", "MK3", "M6",
+  ]
+  Array::makei(self.frequencies.length(), fn(i) {
+    let x = self.beta[2 * i + 1]
+    let y = self.beta[2 * i + 2]
+    (names[i], (x * x + y * y).sqrt())
+  })
+}
+
+///|
+fn solve(samples : Array[Sample], frequencies : Array[Double]) -> Model? {
+  let n = 1 + frequencies.length() * 2
   guard samples.length() >= n &&
     samples[samples.length() - 1].hours - samples[0].hours >= 672.0 else {
     return None
@@ -100,7 +134,7 @@ pub fn fit(samples : Array[Sample]) -> Model? {
     guard valid(p) && p.hours > last_hour else { return None }
     last_hour = p.hours
     let row = [1.0]
-    for w in omega {
+    for w in frequencies {
       row.push(@math.cos(w * p.hours))
       row.push(@math.sin(w * p.hours))
     }
@@ -127,7 +161,7 @@ pub fn fit(samples : Array[Sample]) -> Model? {
   for x in beta {
     guard x.abs() < 100.0 else { return None }
   }
-  Some({ beta, last_hour, })
+  Some({ frequencies, beta, last_hour, })
 }
 
 ///|
@@ -136,7 +170,7 @@ pub fn fit(samples : Array[Sample]) -> Model? {
 pub fn predict(model : Model, hours : Double) -> Double? {
   guard hours >= 0.0 && hours < 1000000.0 else { return None }
   let mut y = model.beta[0]
-  for i, w in omega {
+  for i, w in model.frequencies {
     let angle = w * hours
     y += model.beta[2 * i + 1] * @math.cos(angle) +
       model.beta[2 * i + 2] * @math.sin(angle)

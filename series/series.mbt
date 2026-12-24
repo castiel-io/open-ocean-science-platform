@@ -1,6 +1,7 @@
 ///|
 /// Read uncompressed text. The first row is a summary. Detail adds one row
 /// per prediction, sea state, wave case or paired season, in input order.
+/// - constituents: one station, seven vs twelve terms on common hours.
 /// - backtest: one hourly_height JSON per station, independent windows.
 /// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
 /// - wave-events: NDBC stdmet, half-hourly or more frequent wave reports.
@@ -25,6 +26,7 @@ pub fn analyze(
       tide_records(observed, predicted, detail)
     ("enso", [oni, roni]) => season_records(oni, roni, detail)
     ("heat", [upper, full]) => heat_records(upper, full, detail)
+    ("constituents", [s]) => compare_terms(s, detail)
     ("backtest", files) => backtest(files, detail)
     _ => fail("Unknown series or wrong number of files.")
   }

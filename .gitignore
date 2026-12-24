@@ -61,6 +61,7 @@
 /tides/*
 !/tides/moon.pkg
 !/tides/harmonic.mbt
+!/tides/extended_wbtest.mbt
 !/tides/harmonic_wbtest.mbt
 !/cmd/tides/
 /cmd/tides/*
@@ -132,6 +133,7 @@
 !/browser/cache.test.mjs
 !/browser/engine/cache.mbt
 !/browser/modules.test.mjs
+!/browser/seasons.test.mjs
 !/browser/view.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
@@ -196,6 +198,8 @@
 !/series/series.mbt
 !/series/tides.mbt
 !/series/rolling.mbt
+!/series/paired.mbt
+!/series/paired_wbtest.mbt
 !/series/rolling_wbtest.mbt
 !/series/waves.mbt
 !/series/wave_events.mbt
