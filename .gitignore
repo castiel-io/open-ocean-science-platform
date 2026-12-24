@@ -19,3 +19,12 @@
 !/cmd/profile/moon.pkg
 !/cmd/profile/main.mbt
 !/cmd/profile/example_wbtest.mbt
+!/waves/
+/waves/*
+!/waves/moon.pkg
+!/waves/dispersion.mbt
+!/waves/dispersion_wbtest.mbt
+!/cmd/waves/
+/cmd/waves/*
+!/cmd/waves/moon.pkg
+!/cmd/waves/main.mbt

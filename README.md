@@ -4,7 +4,7 @@
 
 把整片海洋装进浏览器。
 
-## 运行第一个 MoonBit 示例
+## 运行 MoonBit 示例
 
 同样是从 10 米深处到 1,000 米再返回，为什么按固定声速换算会在一处高估距离，在另一处低估距离？
 
@@ -12,6 +12,7 @@
 
 ```sh
 moon run cmd/profile
+moon run cmd/waves
 moon test
 ```
 
@@ -23,6 +24,16 @@ moon test
 [声程计算](acoustics/transit.mbt) · [示例入口](cmd/profile/main.mbt) · [真实剖面测试](cmd/profile/example_wbtest.mbt) · [公式与边界条件](docs/浮标案例与验证.md#垂直声程)
 
 示例从表中已经计算好的深度和声速开始。下文中的原始文件解码和海水物理验证另有说明。
+
+## 海浪进入浅水时，波高一定增加吗？
+
+```sh
+moon run cmd/waves -- --period 10 --height 0.1
+```
+
+从 200 米水深处出发，指定规则波周期（秒）与波峰至波谷的高度（米）。默认算例中，波高从 0.100 米降至水深 20 米处的 0.092 米，再升至水深 2 米处的 0.135 米。群速先升后降，每米波峰宽度的能量通量保持约 98.05 W。
+
+[计算函数](waves/dispersion.mbt)求解有限水深的[线性波色散关系](https://coastalwiki.org/wiki/Shallow-water_wave_theory)，假设波浪垂直于等深线传播，海底缓变，无流、无耗散、无反射。密度取 1,025 kg/m³，重力加速度取 9.80665 m/s²。局部波高超过水深的 10% 或波长的 5% 时输出 NA。[测试](waves/dispersion_wbtest.mbt)覆盖深浅水极限和能量通量守恒。此模型未模拟破碎或实际海况。
 
 ## 从一枚浮标看深海声速
 
