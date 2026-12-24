@@ -1,5 +1,6 @@
 ///|
 priv struct Cast {
+  section : @seawater.Section
   lat : Double
   lon : Double
   sound : Array[@acoustics.Sample]
@@ -41,27 +42,29 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     lat = y
     let index = @string.parse_int(cells[3])
     let pressure = @string.parse_double(cells[6])
-    guard @seawater.depth_m(pressure, lat) is Some(depth_m) else {
-      fail("invalid pressure")
-    }
     let sa = @string.parse_double(cells[9])
     let ct = @string.parse_double(cells[10])
-    guard @seawater.state(sa, ct, pressure) is Some(water) else {
-      fail("invalid seawater state")
-    }
     parcels.push({ level: index, p_dbar: pressure, sa_g_kg: sa, ct_c: ct, })
+  }
+  guard @seawater.Section::new(parcels, lat) is Some(section) else {
+    fail("invalid cast")
+  }
+  for row in section.readings() {
+    let index = row.level
+    let depth_m = row.depth_m
+    let v = row.values
     water_column.push({
       level: index,
       depth_m,
-      ct_c: ct,
-      rho_kg_m3: water.rho_kg_m3,
-      sigma0_kg_m3: water.sigma0_kg_m3,
+      ct_c: v.ct_c,
+      rho_kg_m3: v.rho_kg_m3,
+      sigma0_kg_m3: v.sigma0_kg_m3,
     })
-    sound.push({ level: index, depth_m, speed_m_s: water.speed_m_s, })
-    temperature.push({ index, depth_m, value: ct, })
-    salinity.push({ index, depth_m, value: sa, })
+    sound.push({ level: index, depth_m, speed_m_s: v.speed_m_s, })
+    temperature.push({ index, depth_m, value: v.ct_c, })
+    salinity.push({ index, depth_m, value: v.sa_g_kg, })
   }
-  { lon, lat, sound, water_column, temperature, salinity, parcels, }
+  { section, lon, lat, sound, water_column, temperature, salinity, parcels, }
 }
 
 ///|
@@ -91,12 +94,32 @@ fn ray_end(branch : @acoustics.RayBranch) -> String {
 }
 
 ///|
-fn report(cast : Cast, wmo : String, angle : Double) -> Unit raise {
+fn describe(v : @seawater.Values) -> String {
+  "SA \{v.sa_g_kg} g/kg, CT \{v.ct_c} deg C, density \{v.rho_kg_m3} kg/m^3, sound \{v.speed_m_s} m/s, sigma0 \{v.sigma0_kg_m3} kg/m^3"
+}
+
+///|
+fn report(
+  cast : Cast,
+  wmo : String,
+  angle : Double,
+  depths : Array[Double],
+) -> Unit raise {
   let samples = cast.sound
   guard @acoustics.minimum(samples) is Some(low) else {
     fail("invalid sequence")
   }
   println("Argo \{wmo} (\{samples.length()} levels)")
+  for z in depths {
+    let result = match cast.section.at_depth(z) {
+      Some(Outside) => "outside coverage"
+      Some(Gap) => "gap"
+      Some(Sample(i, v)) => "sample \{i}: \{describe(v)}"
+      Some(Linear(i, j, v)) => "linear \{i}-\{j}: \{describe(v)}"
+      None => fail("invalid depth")
+    }
+    println("  \{z} m: \{result}")
+  }
   match @column.mixed_layer_depth(cast.water_column, 10, 0.03) {
     Some(d) => {
       println("  Mixed layer depth: \{d} m")
@@ -144,6 +167,7 @@ fn report(cast : Cast, wmo : String, angle : Double) -> Unit raise {
 ///|
 fn run() -> Unit raise {
   let args = @argparse.Command("profile", options=[
+    @argparse.OptionArg("depths", long="depths"),
     @argparse.OptionArg("angle", long="angle", default_values=["3"]),
     @argparse.OptionArg("near", long="near", allow_hyphen_values=true),
     @argparse.OptionArg("box", long="box", allow_hyphen_values=true, default_values=[
@@ -151,6 +175,17 @@ fn run() -> Unit raise {
     ]),
   ]).parse()
   let bounds = @profiles.box(args.values["box"][0])
+  let depths : Array[Double] = []
+  match args.values.get("depths") {
+    Some([text]) =>
+      for item in text.split(",") {
+        let z = @string.parse_double(item)
+        guard z >= 0 && !z.is_inf() else { fail("expected nonnegative depths") }
+        depths.push(z)
+      }
+    None | Some([]) => ()
+    _ => fail("expected --depths=10,500,1000")
+  }
   let angle = @string.parse_double(args.values["angle"][0])
   guard angle >= 0.1 && angle <= 10 else {
     fail("expected --angle between 0.1 and 10 degrees")
@@ -170,7 +205,7 @@ fn run() -> Unit raise {
       for hit in hits {
         let (wmo, cast) = casts[hit.index]
         println("Distance to centre: \{hit.distance_km} km")
-        report(cast, wmo, angle)
+        report(cast, wmo, angle, depths)
       }
       if !hits.is_empty() {
         return
@@ -178,7 +213,7 @@ fn run() -> Unit raise {
     }
     None | Some([]) => {
       for (wmo, cast) in casts {
-        report(cast, wmo, angle)
+        report(cast, wmo, angle, depths)
       }
       if !casts.is_empty() {
         return

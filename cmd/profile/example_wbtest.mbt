@@ -89,6 +89,17 @@ test "a complete ray cycle and an incomplete downward branch on the same cast" {
 }
 
 ///|
+test "the two casts differ in coverage at 1800 metres" {
+  let a = read_profile(pacific, "5900400").section
+  let b = read_profile(atlantic, "6902746").section
+  assert_true(a.at_depth(1800) is Some(Outside))
+  assert_true(b.at_depth(1800) is Some(Linear(_, _, _)))
+  guard a.at_depth(1000) is Some(Linear(41, 42, v)) else { fail("1000 m") }
+  assert_true((v.speed_m_s - 1484.51598447).abs() < 1.0e-7)
+  assert_true((v.ct_c - 4.50597622).abs() < 1.0e-7)
+}
+
+///|
 test "do not mix float identities" {
   let rejected = try {
     ignore(read_profile(atlantic, "5900400"))

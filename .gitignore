@@ -64,6 +64,8 @@
 !/seawater/state_wbtest.mbt
 !/seawater/stratification.mbt
 !/seawater/stratification_wbtest.mbt
+!/seawater/section.mbt
+!/seawater/section_wbtest.mbt
 !/column/
 /column/*
 !/column/moon.pkg
