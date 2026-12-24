@@ -66,6 +66,12 @@ moon run cmd/enso
 | 建立断面，估算地转流、输运和内波模态 | [hydro](hydro) · [modes](modes) | [水文与动力](docs/hydro.md) |
 | 计算声线折射、边界反射和传播损失 | [acoustics](acoustics) | [水声模型](docs/acoustics.md) |
 | 分析波浪、潮汐和海洋气候事件 | [waves](waves) · [tides](tides) · [climate](climate) · [series](series) | [时序分析](docs/series.md) |
+| 比较全球海平面和两极海冰的长期变化 | [sealevel](sealevel) · [seaice](seaice) | [卫星测高](docs/sealevel.md) · [海冰](docs/seaice.md) |
+| 从流场追踪粒子，模拟溢油、漂移和微塑料沉降 | [currents](currents) · [drift](drift) | [洋流](docs/currents.md) · [漂移实验](docs/drift.md) |
+| 估算海啸长波走时与风暴增水，分析河口羽流 | [coastal](coastal) · [estuary](estuary) | [近岸实验](docs/coastal.md) · [河口](docs/estuary.md) |
+| 比较表层海水酸化情景，筛查低氧水样 | [carbonate](carbonate) · [oxygen](oxygen) | [碳酸盐平衡](docs/carbonate.md) · [溶解氧](docs/oxygen.md) |
+| 计算水下光照，筛查叶绿素异常 | [optics](optics) | [海洋光学](docs/optics.md) |
+| 比较风功率密度和波浪能流 | [series](series/energy.mbt) · [offshore](cmd/offshore) | [海上能源](docs/series.md#海上风能和波浪能) |
 | 核查水深，拼接球面地形，投影分层数据 | [terrain](terrain) · [globe](globe) · [surface](surface) | [三维地球](docs/globe.md) |
 | 在浏览器复算断面、并行计算海水物性 | [engine](browser/engine) · [bulk](bulk) | [浏览器与 Worker](docs/browser.md) |
 
@@ -106,9 +112,9 @@ const rows = await analyze({ files, levels: true });
 
 | 运行环境 | 通过 | 复验命令 |
 |---|---:|---|
-| WebAssembly GC | 283 / 283 | `moon test --target wasm-gc` |
-| JavaScript | 285 / 285 | `moon test --target js` |
-| Windows 原生 | 283 / 283 | `moon test --target native` |
+| WebAssembly GC | 338 / 338 | `moon test --target wasm-gc` |
+| JavaScript | 340 / 340 | `moon test --target js` |
+| Windows 原生 | 338 / 338 | `moon test --target native` |
 | Node.js 浏览器模块 | 53 / 53 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
 
 各后端包含共用测试。独立数值对照使用 GSW-C 和公开海洋观测，具体样本、适用条件及误差见[浮标案例与验证](docs/浮标案例与验证.md)和各模块指南。

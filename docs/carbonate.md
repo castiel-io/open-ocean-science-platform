@@ -1,5 +1,7 @@
 # 海水碳酸盐平衡与加碳情景
 
+[返回模块地图](../README.md#模块地图)
+
 ```sh
 moon run cmd/carbonate
 moon run cmd/carbonate -- --sp=35 --temp=25 --ta=2300 --dic=2000 --add=100

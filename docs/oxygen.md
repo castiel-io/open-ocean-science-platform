@@ -1,5 +1,7 @@
 # 溶解氧、饱和度与低氧筛查
 
+[返回模块地图](../README.md#模块地图)
+
 ```sh
 moon run cmd/oxygen
 moon run cmd/oxygen -- --water=35,15,1025 --oxygen=50
