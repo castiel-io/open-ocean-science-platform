@@ -315,6 +315,16 @@ moon run cmd/hydro --target js -- --atlas GSW-C --flow=700,10,50,100,300,700 sta
 
 浏览器从 `browser/hydro.mjs` 导入 `analyzeHydro`，传入 `{files, atlas, window, flow}`。两个可选参数与命令行使用相同的逗号分隔字符串。Worker 的消息格式为 `{id, hydro: {files, atlas, window, flow}}`。
 
+### 估算断面相对地转输运
+
+```sh
+moon run cmd/hydro --target js -- --atlas GSW-C --transport=700,10,50,100,300,700 a.nc b.nc c.nc
+```
+
+首个数为参考海压，随后 2–64 个递增海压给出积分分层边界（dbar）。沿输入顺序依次连接 2–32 个不同浮标的主剖面。每段向左为正，向右为负。参考面上的相对速度为零，真实的参考层流速未知。故 `left_relative_sv` 是相对体积输运（1 Sv = 10⁶ m³/s），不含参考面上的背景流。
+
+每个 `transport_leg` 沿用两站地转流的距离、时间、纬度和观测连续性限制。以两站实测海压、分层边界和参考面合并得到共同等压面，按两站对应深度的平均值计算层厚，以相邻等压面法向速度的均值乘层厚和站距，再逐层累加。缺口与参考面隔开的层留空，保留其余有效层。任一段不完整、重复浮标或整条断面采样跨度超过 24 小时，`transport_summary` 的总输运留空。请按实际断面方向排列文件，避免折返或自交。
+
 ### 沿观测站提取垂直断面
 
 ```sh

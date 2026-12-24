@@ -70,6 +70,7 @@ pub fn run(
   front~ : String = "",
   between~ : String = "",
   sigma~ : String = "",
+  transport~ : String = "",
 ) -> Array[Json] raise {
   let w = parse_window(window)
   let grid = if section.is_empty() {
@@ -94,6 +95,11 @@ pub fn run(
       )
     }
     Some(blend_settings(between, sigma, files.length()))
+  }
+  let integration = if transport.is_empty() {
+    None
+  } else {
+    Some(transport_grid(transport))
   }
   let request = if flow.is_empty() {
     None
@@ -122,6 +128,11 @@ pub fn run(
       raise @pipeline.Invalid("Expected a usable primary station in each file.")
     }
     for row in flow_rows(a, b, reference, pressures) {
+      result.push(row)
+    }
+  }
+  if integration is Some((reference, edges)) {
+    for row in transport_rows(rows, converted, files.length(), reference, edges) {
       result.push(row)
     }
   }

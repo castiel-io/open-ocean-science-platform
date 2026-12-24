@@ -44,6 +44,11 @@ fn run() -> Unit raise {
         about="Screen adjacent stations at section depths, e.g. ct,0.005. Absolute threshold per km for ct, sa, rho or sigma0.",
       ),
       @argparse.OptionArg(
+        "transport",
+        long="transport",
+        about="Reference pressure and 2..64 increasing bounds in dbar for relative transport in Sv. Positive left of file order.",
+      ),
+      @argparse.OptionArg(
         "flow",
         long="flow",
         about="Reference pressure and 1..64 targets in dbar. Two stations within 24 hours, positive left of file order.",
@@ -65,6 +70,7 @@ fn run() -> Unit raise {
   let between = option(args.values.get("between"))
   let sigma = option(args.values.get("sigma"))
   let front = option(args.values.get("front"))
+  let transport = option(args.values.get("transport"))
   let flow = option(args.values.get("flow"))
   let atlas = @localatlas.read_atlas(option(args.values.get("atlas")))
   let files = []
@@ -88,6 +94,7 @@ fn run() -> Unit raise {
     front~,
     between~,
     sigma~,
+    transport~,
   )
   for row in result {
     println(row.stringify())
