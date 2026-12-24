@@ -16,8 +16,18 @@ fn series(hour : Int32, residual : Double) -> @tide.Sample {
 ///|
 fn run() -> Unit raise {
   let args = @argparse.Command("tides", options=[
-    @argparse.OptionArg("hours", long="hours", default_values=["24"]),
-    @argparse.OptionArg("residual", long="residual", default_values=["0.08"]),
+    @argparse.OptionArg(
+      "hours",
+      long="hours",
+      about="Hold out the next 1 to 168 hourly samples",
+      default_values=["24"],
+    ),
+    @argparse.OptionArg(
+      "residual",
+      long="residual",
+      about="Amplitude of the extra 73-hour oscillation in metres (0 to 1)",
+      default_values=["0.08"],
+    ),
   ]).parse()
   let n = @string.parse_int(args.values["hours"][0])
   let residual = @string.parse_double(args.values["residual"][0])
@@ -49,7 +59,7 @@ fn run() -> Unit raise {
 fn main {
   run() catch {
     _ =>
-      println(
+      @cli.invalid(
         "Usage: moon run cmd/tides -- --hours 24 --residual 0.08 (1 to 168 hours, 0 to 1 m, synthetic data only)",
       )
   }

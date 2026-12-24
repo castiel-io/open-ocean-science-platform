@@ -16,6 +16,10 @@
 !/acoustics/rays_wbtest.mbt
 !/cmd/
 /cmd/*
+!/cmd/cli/
+/cmd/cli/*
+!/cmd/cli/moon.pkg
+!/cmd/cli/status.mbt
 !/cmd/profile/
 /cmd/profile/*
 !/cmd/profile/moon.pkg

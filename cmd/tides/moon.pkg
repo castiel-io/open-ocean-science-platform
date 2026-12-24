@@ -1,4 +1,5 @@
 import {
+  "castiel-io/tethys/cmd/cli",
   "castiel-io/tethys/tides" @tide,
   "moonbitlang/core/argparse",
   "moonbitlang/core/string",

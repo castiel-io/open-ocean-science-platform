@@ -206,13 +206,36 @@ fn report(
 ///|
 fn run() -> Unit raise {
   let args = @argparse.Command("profile", options=[
-    @argparse.OptionArg("cast", long="cast", allow_hyphen_values=true),
-    @argparse.OptionArg("depths", long="depths"),
-    @argparse.OptionArg("angle", long="angle", default_values=["3"]),
-    @argparse.OptionArg("near", long="near", allow_hyphen_values=true),
-    @argparse.OptionArg("box", long="box", allow_hyphen_values=true, default_values=[
-      "-180,-90,180,90",
-    ]),
+    @argparse.OptionArg(
+      "cast",
+      long="cast",
+      about="One cast: lon,lat|level,p_dbar,SA_g_kg,CT_C|... (quote the argument)",
+      allow_hyphen_values=true,
+    ),
+    @argparse.OptionArg(
+      "depths",
+      long="depths",
+      about="Query depths in metres, for example 10,500,1000",
+    ),
+    @argparse.OptionArg(
+      "angle",
+      long="angle",
+      about="Ray angle from horizontal in degrees (0.1 to 10)",
+      default_values=["3"],
+    ),
+    @argparse.OptionArg(
+      "near",
+      long="near",
+      about="Centre longitude,latitude and search radius in km",
+      allow_hyphen_values=true,
+    ),
+    @argparse.OptionArg(
+      "box",
+      long="box",
+      about="West,south,east,north in degrees. West > east crosses 180 degrees.",
+      allow_hyphen_values=true,
+      default_values=["-180,-90,180,90"],
+    ),
   ]).parse()
   let bounds = @profiles.box(args.values["box"][0])
   let depths : Array[Double] = []
@@ -275,6 +298,9 @@ fn run() -> Unit raise {
 ///|
 fn main {
   run() catch {
-    e => println("Cannot analyze profiles: \{e}")
+    _ =>
+      @cli.invalid(
+        "Cannot analyze profile. Check --cast, --depths, --box, --near and --angle (0.1 to 10 degrees).",
+      )
   }
 }

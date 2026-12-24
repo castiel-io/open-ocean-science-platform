@@ -1,8 +1,18 @@
 ///|
 fn run() -> Unit raise {
   let cmd = @argparse.Command("waves", options=[
-    @argparse.OptionArg("period", long="period", default_values=["10"]),
-    @argparse.OptionArg("height", long="height", default_values=["0.1"]),
+    @argparse.OptionArg(
+      "period",
+      long="period",
+      about="Wave period in seconds",
+      default_values=["10"],
+    ),
+    @argparse.OptionArg(
+      "height",
+      long="height",
+      about="Initial wave height in metres at 200 m depth",
+      default_values=["0.1"],
+    ),
   ])
   let args = cmd.parse()
   let period = @string.parse_double(args.values["period"][0])
@@ -29,8 +39,8 @@ fn run() -> Unit raise {
 fn main {
   run() catch {
     _ =>
-      println(
-        "Usage: moon run cmd/waves -- --period 10 --height 0.1  (seconds, metres; use a small regular wave)",
+      @cli.invalid(
+        "Usage: moon run cmd/waves -- --period 10 --height 0.1  (seconds and metres, small regular waves only)",
       )
   }
 }

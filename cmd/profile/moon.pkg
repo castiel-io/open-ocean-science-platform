@@ -1,4 +1,5 @@
 import {
+  "castiel-io/tethys/cmd/cli",
   "castiel-io/tethys/acoustics",
   "castiel-io/tethys/column",
   "castiel-io/tethys/profiles",
