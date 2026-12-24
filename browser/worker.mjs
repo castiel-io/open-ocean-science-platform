@@ -1,6 +1,6 @@
 import { analyze } from "./argo.mjs";
 
-let grid;
+let grid, cache;
 async function dispatch(data) {
   if (data && Object.hasOwn(data, "surface")) {
     return [(await import("./surface.mjs")).surface(data.surface)];
@@ -10,6 +10,27 @@ async function dispatch(data) {
   }
   if (data && Object.hasOwn(data, "terrain")) {
     return (await import("./environment.mjs")).checkTerrain(data.terrain);
+  }
+  if (data && Object.hasOwn(data, "cache")) {
+    switch (data.cache) {
+      case "build": {
+        const { buildCache } = await import("./cache.mjs");
+        return [{kind: "cache", file: await buildCache(data.index)}];
+      }
+      case "open": {
+        const { openCache } = await import("./cache.mjs");
+        cache = await openCache(data.file);
+        return [{kind: "cache", total: cache.total, blocks: cache.blocks}];
+      }
+      case "query":
+        if (!cache) throw new Error("Open a catalog cache first.");
+        return cache.query(data.options);
+      case "clear":
+        cache = undefined;
+        return [];
+      default:
+        throw new Error("Unknown cache operation.");
+    }
   }
   if (data && Object.hasOwn(data, "grid")) {
     switch (data.grid) {

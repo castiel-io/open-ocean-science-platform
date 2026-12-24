@@ -110,7 +110,7 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 ### 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[分块缓存](browser/cache.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -145,6 +145,19 @@ worker.postMessage({ id: 2, index, options });
 多次检索可从同一模块导入 `buildGrid`，用 `const catalog = await buildGrid(index)` 建立索引，再调用 `catalog.query(options)`。Worker 按请求顺序处理 `grid: "build"`（附 `index`，返回 `total`、`unlocated` 和 `counts`）、`grid: "query"`（附 `options`）和 `grid: "clear"`（释放索引）。每个 Worker 保存一份索引，新目录通过完整校验后才替换旧目录。
 
 构建完成后可运行 `node --test browser/modules.test.mjs`，用合成目录核对压缩、排序、查询隔离和错误处理。
+
+需要跨会话查询时可将目录建成分块文件。下例返回可保存的 Blob，再次使用时把已保存的文件传给 `openCache`。也可调用 `await buildCache(index, writableStream)` 顺序写入临时目标，成功后自动关闭，失败时应丢弃该目标。
+
+```js
+import { buildCache, openCache } from "./browser/cache.mjs";
+const fileCache = await buildCache(index);
+const cached = await openCache(fileCache);
+const rows = await cached.query({wmo: "5900400", start: "2000-01-01"});
+```
+
+缓存可按浮标号、位置、观测时间和更新时间跳过无关块，仍逐行核实所有筛选条件。`scanned` 只计入候选行。打开时检查长度和目录，按需读取的块在查询时校验。无筛选的 `query({limit: 0})` 会遍历全部块。校验用于发现意外损坏，请保留可信的原目录。缓存文件上限为 2 GiB 减一字节。仅按方向等条件全表检索时，直接流式扫描更合适。
+
+Worker 支持 `cache: "build"`（附 index，返回 rows[0].file）、`"open"`（附 file）、`"query"`（附 options）和 `"clear"`。构建本身不替换当前打开的文件。
 
 时序和地形也可在本地计算，文件格式与下文的命令行一致。两个方法都返回记录数组。示例中的 `station` 是解压后的气象表，`file`、`coast`、`etopo` 分别是剖面、海岸线和地形采样文件，后两项可省略。
 

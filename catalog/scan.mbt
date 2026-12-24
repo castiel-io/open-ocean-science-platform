@@ -63,6 +63,7 @@ pub struct Scanner {
   priv pending : @buffer.Buffer
   priv commas : FixedArray[Int32]
   priv mut tiles : FixedArray[Tile]?
+  priv mut cache : CacheWriter?
   priv mut has_header : Bool
   priv mut scanned : Int32
   priv mut matched : Int32
@@ -126,6 +127,7 @@ pub fn Scanner::new(
     pending: @buffer.Buffer(),
     commas: FixedArray::make(7, 0),
     tiles: None,
+    cache: None,
     has_header: false,
     scanned: 0,
     matched: 0,
@@ -211,6 +213,21 @@ fn Scanner::row(
   if self.tiles is Some(tiles) {
     let index = if mapped { cell(lon, lat) } else { UNLOCATED }
     tiles[index].append(self.scanned, line)
+    return
+  }
+  if self.cache is Some(writer) {
+    let index = if mapped { cell(lon, lat) } else { UNLOCATED }
+    writer.append(
+      line,
+      cache_id(key.wmo),
+      if dated {
+        day_code(stamp)
+      } else {
+        0
+      },
+      day_code(revision),
+      index,
+    )
     return
   }
   if self.id is Some(id) && id[:] != key.wmo {

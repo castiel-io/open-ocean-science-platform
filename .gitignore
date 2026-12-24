@@ -127,6 +127,9 @@
 !/browser/worker.mjs
 !/browser/engine/catalog.mbt
 !/browser/catalog.mjs
+!/browser/cache.mjs
+!/browser/cache.test.mjs
+!/browser/engine/cache.mbt
 !/browser/modules.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
@@ -147,6 +150,8 @@
 !/catalog/query_wbtest.mbt
 !/catalog/grid.mbt
 !/catalog/grid_wbtest.mbt
+!/catalog/cache.mbt
+!/catalog/cache_wbtest.mbt
 !/cmd/catalog/
 /cmd/catalog/*
 !/cmd/catalog/moon.pkg

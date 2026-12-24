@@ -1,6 +1,6 @@
 import { openIndex, openGrid } from "../_build/js/release/build/browser/engine/engine.js";
 
-function filters(options) {
+export function filters(options) {
   if (!options || typeof options !== "object" || Array.isArray(options) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(options))) {
     throw new TypeError("Expected query options.");
@@ -16,7 +16,7 @@ function filters(options) {
 
 // Read only the first two bytes to choose the decoder, then process the
 // entire stream. No filename or media type is required for an in-memory Blob.
-async function feed(index, open) {
+export async function feed(index, open, drain) {
   if (!(index instanceof Blob) || !index.size) throw new Error("Expected a local index File or Blob.");
   let push, finish;
   if (!open((write, end) => { push = write; finish = end; })) throw new Error("Invalid catalog query.");
@@ -34,11 +34,13 @@ async function feed(index, open) {
         await reader.cancel();
         throw new Error("Malformed core profile index.");
       }
+      if (drain) await drain();
     }
   } finally {
     reader.releaseLock();
   }
   if (!finish()) throw new Error("Incomplete or malformed core profile index.");
+  if (drain) await drain();
 }
 
 export async function search({index, options = {}}) {

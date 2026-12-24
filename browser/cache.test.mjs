@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
+import { buildCache, openCache } from "./cache.mjs";
+import { search } from "./catalog.mjs";
+
+const header = "file,date,latitude,longitude,ocean,profiler_type,institution,date_update";
+const text = [
+  header,
+  "demo/12345/profiles/D12345_001.nc,20240229235959,0,179,P,123,XX,20240401120000",
+  "demo/67890/profiles/R67890_000D.nc,20230101000000,1,181,P,123,XX,20230301120000",
+  "demo/12345/profiles/D12345_002.nc,20240229235959,1,-179,P,123,XX,20240501120000"
+].join("\r\n");
+
+test("build through a writable stream, reopen, and read only selected spans", async () => {
+  const index = new Blob([gzipSync(text)]);
+  const parts = [];
+  let closed = false;
+  const sink = new WritableStream({
+    write(chunk) { parts.push(chunk); },
+    close() { closed = true; }
+  });
+  await buildCache(index, sink);
+  assert.equal(closed, true);
+  assert.equal(sink.locked, false);
+  const reads = [];
+  class LoggedBlob extends Blob {
+    slice(start, end) {
+      reads.push([start, end]);
+      return super.slice(start, end);
+    }
+  }
+  const cache = await openCache(new LoggedBlob(parts));
+  assert.equal(cache.total, 3);
+  assert.equal(cache.blocks, 3);
+  assert.equal(reads.length, 2);
+  const [empty] = await cache.query({wmo: "77777"});
+  assert.equal(empty.scanned, 0);
+  assert.equal(reads.length, 2);
+  const options = {wmo: "12345", start: "2024-02-29", limit: 1};
+  const [summary, first] = await cache.query(options);
+  assert.equal(summary.scanned, 2);
+  assert.equal(summary.matched, 2);
+  assert.equal(first.cycle, 1);
+  assert.equal(reads.length, 4);
+  assert.ok(reads[2][1] < reads[3][0]);
+  const [full, match] = await Promise.all([cache.query(), cache.query({direction: "D"})]);
+  assert.deepEqual(full, await search({index}));
+  assert.equal(match[1].lon, -179);
+  assert.equal(match[1].wrapped, true);
+  await assert.rejects(cache.query({wom: "12345"}));
+});
+
+test("file corruption fails at open or on first read of the damaged block", async () => {
+  const saved = await buildCache(new Blob([text]));
+  const raw = new Uint8Array(await saved.arrayBuffer());
+  function damage(offset) {
+    const bytes = raw.slice();
+    bytes[offset] ^= 1;
+    return new Blob([bytes]);
+  }
+  for (const file of [saved.slice(1), saved.slice(0, -1), damage(raw.length - 16),
+      damage(raw.length - 17), damage(raw.length - 1)]) {
+    await assert.rejects(openCache(file));
+  }
+  const broken = await openCache(damage(20));
+  await assert.rejects(broken.query(), /block/);
+  const [good] = await broken.query({wmo: "67890"});
+  assert.equal(good.scanned, 1);
+  assert.equal(good.matched, 1);
+  const empty = await openCache(await buildCache(new Blob([header])));
+  assert.equal(empty.total, 0);
+  assert.equal((await empty.query())[0].matched, 0);
+});
+
+test("cancel the destination on input errors and propagate write failures", async () => {
+  let aborted = false;
+  const sink = new WritableStream({
+    abort() { aborted = true; }
+  });
+  await assert.rejects(buildCache(new Blob([text, "\nbad"]), sink));
+  assert.equal(aborted, true);
+  assert.equal(sink.locked, false);
+  const failed = new WritableStream({write() { throw new Error("storage full"); }});
+  await assert.rejects(buildCache(new Blob([text]), failed), /storage full/);
+  assert.equal(failed.locked, false);
+});
