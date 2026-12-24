@@ -1,0 +1,296 @@
+///|
+/// A locator from a GDAC directory. Check the actual profile file for
+/// time and position QC and DATA_MODE. mode is the D or R filename prefix.
+pub struct Entry {
+  file : String
+  wmo : String
+  cycle : Int32
+  mode : String
+  direction : String
+  observed : String?
+  updated : String
+  lat : Double?
+  lon : Double?
+  wrapped : Bool
+  distance_km : Double?
+}
+
+///|
+pub struct ResultSet {
+  scanned : Int32
+  matched : Int32
+  rows : Array[Entry]
+}
+
+///|
+priv struct Candidate {
+  stamp : Double
+  sequence : Int32
+  item : Entry
+}
+
+///|
+impl Eq for Candidate with fn equal(a, b) {
+  a.stamp == b.stamp && a.sequence == b.sequence
+}
+
+///|
+impl Compare for Candidate with fn compare(a, b) {
+  let order = a.stamp.compare(b.stamp)
+  if order != 0 {
+    order
+  } else {
+    a.sequence.compare(b.sequence)
+  }
+}
+
+///|
+/// One pass over an uncompressed GDAC core profile index. Only the earliest
+/// limit hits and one partial line survive between calls. The input needs
+/// the eight-column header. Ocean, profiler type and institution are skipped.
+pub struct Scanner {
+  priv bounds : @profiles.Box?
+  priv area : @profiles.Near?
+  priv id : Bytes?
+  priv lower : Double?
+  priv upper : Double?
+  priv limit : Int32
+  priv queue : @priority_queue.PriorityQueue[Candidate]
+  priv pending : @buffer.Buffer
+  priv commas : FixedArray[Int32]
+  priv mut has_header : Bool
+  priv mut scanned : Int32
+  priv mut matched : Int32
+  priv mut closed : Bool
+}
+
+///|
+/// All filters intersect. Dates are inclusive UTC observation dates
+/// (YYYY-MM-DD or YYYYMMDDhhmmss). A zero limit just counts matches.
+pub fn Scanner::new(
+  box~ : @profiles.Box? = None,
+  near~ : @profiles.Near? = None,
+  wmo~ : String? = None,
+  start~ : String? = None,
+  end~ : String? = None,
+  limit~ : Int32 = 100,
+) -> Scanner raise {
+  guard limit >= 0 && limit <= 100000 else { fail("limit outside 0..100000") }
+  if box is Some(b) && !b.contains(b.west, b.south) {
+    fail("invalid box")
+  }
+  if near is Some(n) && !n.contains(n.lon, n.lat) {
+    fail("invalid circle")
+  }
+  let id = match wmo {
+    None => None
+    Some(text) => {
+      guard text.length() <= 7 else { fail("invalid WMO number") }
+      let bytes = @utf8.encode(text)
+      identifier(bytes)
+      Some(bytes)
+    }
+  }
+  let lower = match start {
+    None => None
+    Some(text) => Some(boundary(text, false))
+  }
+  let upper = match end {
+    None => None
+    Some(text) => Some(boundary(text, true))
+  }
+  if lower is Some(a) && upper is Some(b) && a > b {
+    fail("reversed time interval")
+  }
+  {
+    bounds: box,
+    area: near,
+    id,
+    lower,
+    upper,
+    limit,
+    queue: @priority_queue.PriorityQueue([]),
+    pending: @buffer.Buffer(),
+    commas: FixedArray::make(7, 0),
+    has_header: false,
+    scanned: 0,
+    matched: 0,
+    closed: false,
+  }
+}
+
+///|
+let header : Bytes = b"file,date,latitude,longitude,ocean,profiler_type,institution,date_update"
+
+///|
+fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
+  let line = raw.strip_suffix(b"\r").unwrap_or(raw)
+  if line.length() == 0 {
+    return
+  }
+  if !self.has_header {
+    let first = line.strip_prefix(b"\xef\xbb\xbf").unwrap_or(line)
+    if first.length() > 0 && first[0] == b'#' {
+      return
+    }
+    guard first == header[:] else { fail("expected GDAC core profile header") }
+    self.has_header = true
+    return
+  }
+  let c = self.commas
+  let mut count = 0
+  for i in 0..<line.length() {
+    let ch = line[i]
+    if ch == b',' {
+      guard count < 7 else { fail("extra column") }
+      c[count] = i
+      count += 1
+    } else if ch < b' ' || ch > b'~' || ch == b'"' {
+      fail("expected unquoted ASCII")
+    }
+  }
+  guard count == 7 else { fail("missing column") }
+  let file = line[:c[0]]
+  let key = file_key(file)
+  let date = line[c[0] + 1:c[1]]
+  let y = line[c[1] + 1:c[2]]
+  let x = line[c[2] + 1:c[3]]
+  let updated = line[c[6] + 1:]
+  ignore(timestamp(updated))
+  let dated = date.length() != 0
+  let stamp = if dated { timestamp(date) } else { 100000000000000.0 }
+  guard (y.length() == 0) == (x.length() == 0) else {
+    fail("incomplete position")
+  }
+  let lat = if y.length() == 0 { 999.0 } else { coordinate(y) }
+  let raw_lon = if x.length() == 0 { 999.0 } else { coordinate(x) }
+  let mapped = lat.abs() <= 90 && raw_lon >= -180 && raw_lon <= 360
+  let wrapped = mapped && raw_lon > 180
+  let lon = if wrapped {
+    // Subtract on the decimal grid, keeping points on closed boundaries.
+    ((raw_lon * 1000000.0).round() - 360000000.0) / 1000000.0
+  } else {
+    raw_lon
+  }
+  guard self.scanned < 2147483647 else { fail("too many index records") }
+  self.scanned += 1
+  if self.id is Some(id) && id[:] != key.wmo {
+    return
+  }
+  if self.lower is Some(low) && (!dated || stamp < low) {
+    return
+  }
+  if self.upper is Some(high) && (!dated || stamp > high) {
+    return
+  }
+  if self.bounds is Some(extent) && (!mapped || !extent.contains(lon, lat)) {
+    return
+  }
+  let distance_km = match self.area {
+    None => None
+    Some(circle) => {
+      guard mapped &&
+        circle.distance_km(lon, lat) is Some(d) &&
+        d <= circle.radius_km else {
+        return
+      }
+      Some(d)
+    }
+  }
+  self.matched += 1
+  if self.limit == 0 {
+    return
+  }
+  // The heap root is the latest retained row. A later tie cannot replace it.
+  if self.queue.length() == self.limit {
+    if self.queue.peek() is Some(last) && stamp >= last.stamp {
+      return
+    }
+    ignore(self.queue.pop())
+  }
+  let item : Entry = {
+    file: @utf8.decode(file),
+    wmo: @utf8.decode(key.wmo),
+    cycle: key.cycle,
+    mode: if key.delayed {
+      "D"
+    } else {
+      "R"
+    },
+    direction: if key.descending {
+      "D"
+    } else {
+      "A"
+    },
+    observed: if dated {
+      Some(@utf8.decode(date))
+    } else {
+      None
+    },
+    updated: @utf8.decode(updated),
+    lat: if mapped {
+      Some(lat)
+    } else {
+      None
+    },
+    lon: if mapped {
+      Some(lon)
+    } else {
+      None
+    },
+    wrapped,
+    distance_km,
+  }
+  self.queue.push({ stamp, sequence: self.scanned, item, })
+}
+
+///|
+/// Accept arbitrary chunks including split CRLF sequences. A validation
+/// failure closes the scanner so it cannot return a partial answer.
+/// The maximum line length is 4096 bytes excluding LF.
+pub fn Scanner::push(self : Scanner, chunk : Bytes) -> Unit raise {
+  guard !self.closed else { fail("index scanner closed") }
+  self.closed = true
+  let mut start = 0
+  for i in 0..<chunk.length() {
+    if chunk[i] != b'\n' {
+      continue
+    }
+    guard i - start <= 4096 - self.pending.length() else {
+      fail("index line too long")
+    }
+    if self.pending.is_empty() {
+      self.row(chunk[start:i])
+    } else {
+      self.pending.write_bytes(chunk[start:i])
+      self.row(self.pending.to_bytes())
+      self.pending.reset()
+    }
+    start = i + 1
+  }
+  if start < chunk.length() {
+    guard chunk.length() - start <= 4096 - self.pending.length() else {
+      fail("index line too long")
+    }
+    self.pending.write_bytes(chunk[start:])
+  }
+  self.closed = false
+}
+
+///|
+/// Finish once. Order by observation time, then input order, with undated
+/// records last. matched includes hits beyond the output limit.
+pub fn Scanner::finish(self : Scanner) -> ResultSet raise {
+  guard !self.closed else { fail("index scanner closed") }
+  self.closed = true
+  if !self.pending.is_empty() {
+    self.row(self.pending.to_bytes())
+  }
+  guard self.has_header else { fail("missing GDAC core profile header") }
+  let rows = []
+  while self.queue.pop() is Some(hit) {
+    rows.push(hit.item)
+  }
+  rows.rev_in_place()
+  { scanned: self.scanned, matched: self.matched, rows, }
+}
