@@ -88,3 +88,13 @@ moon run cmd/hydro --target js -- --atlas GSW-C --mixing=33,-1,36.5,-1,35.5,15 D
 按顺序给出三个端元各自的绝对盐度（g/kg）与保守温度（°C），示例为假设值。[三端元计算](../hydro/mixing.mbt)假定两项示踪量均按质量比例线性混合，用温盐平面中的三角形求解比例，三者之和为 1。重合、近共线或超出取值范围的端元会被拒绝。仅处理主剖面已通过质控的观测层，保留原始层号。
 
 `water_mass` 中 `fractions` 与端元输入顺序一致，`dominant` 从 0 编号，最大比例并列时为空。`vertex`、`edge`、`inside` 分别表示顶点、边界和内部。超出三角形的点标为 `outside`，比例与主导端元留空。比例边界容差 10⁻¹⁰ 仅用于数值舍入。结果取决于给定端元，不能单独确定水团的地理来源或形成过程。
+
+### 给定水平波长，比较内波相速和群速
+
+```sh
+moon run cmd/hydro --target js -- --atlas GSW-C --modes=200,400,3 --wavelength=5,10,50 D5900400_001.nc
+```
+
+`--wavelength` 接受 1–16 个递增的水平波长（0.01–10,000 km）。每个已求出的垂向模态增加 `dispersion`，依次给出角波数（rad/m）、角频率（rad/s）、周期（小时）、水平相速和群速（m/s）。[计算](../hydro/dispersion.mbt)在局部恒定科氏参数、无背景流的静水近似下，按[旋转浅水色散关系](https://staff.cgd.ucar.edu/islas/teaching/4_Shallow_water.pdf)取 ω² = f² + c²k²，水平相速为 ω/k，群速为 c²k/ω，c 是该模态的长波特征速度。
+
+波长小于窗口厚度 20 倍时标记 `short_wave`，这是模型采用的保守筛选条件。角频率不在整个深度窗口共有的 |f| < ω < min(N) 内时标记 `outside_band`。两种情况下周期、频率和速度均留空。结果取决于给定的波长和层结，不代表发现了实际波列。

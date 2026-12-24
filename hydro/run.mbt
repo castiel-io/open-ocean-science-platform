@@ -72,6 +72,7 @@ pub fn run(
   sigma~ : String = "",
   transport~ : String = "",
   modes~ : String = "",
+  wavelength~ : String = "",
   mixing~ : String = "",
   objective~ : String = "",
   domain~ : String = "",
@@ -102,6 +103,14 @@ pub fn run(
   }
   let triangle = if mixing.is_empty() { None } else { Some(endmembers(mixing)) }
   let waves = if modes.is_empty() { None } else { Some(wave_settings(modes)) }
+  let lengths = if wavelength.is_empty() {
+    []
+  } else {
+    guard waves is Some(_) else {
+      raise @pipeline.Invalid("Wavelengths require vertical mode settings.")
+    }
+    wavelengths(wavelength)
+  }
   let integration = if transport.is_empty() {
     None
   } else {
@@ -155,7 +164,7 @@ pub fn run(
   if waves is Some(wave) {
     for i, p in rows {
       if p.index == 0 && p.scheme == "Primary sampling" {
-        result.push(wave_row(p, converted[i], wave))
+        result.push(wave_row(p, converted[i], wave, lengths~))
       }
     }
   }

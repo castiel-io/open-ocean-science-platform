@@ -278,6 +278,8 @@
 !/hydro/transport_wbtest.mbt
 !/hydro/internal_waves.mbt
 !/hydro/internal_waves_wbtest.mbt
+!/hydro/dispersion.mbt
+!/hydro/dispersion_wbtest.mbt
 !/hydro/section.mbt
 !/hydro/study.mbt
 !/hydro/section_wbtest.mbt

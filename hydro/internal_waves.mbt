@@ -68,7 +68,12 @@ fn wave_column(
 }
 
 ///|
-fn wave_row(p : @argo.Profile, cast : @changes.Cast?, w : WaveRequest) -> Json {
+fn wave_row(
+  p : @argo.Profile,
+  cast : @changes.Cast?,
+  w : WaveRequest,
+  lengths~ : Array[Double] = [],
+) -> Json {
   let (reason, layers) = wave_column(p, cast, w)
   let result = @modes.solve(layers, p.lat, w.count)
   let status = if reason == "ok" && result is None {
@@ -83,11 +88,25 @@ fn wave_row(p : @argo.Profile, cast : @changes.Cast?, w : WaveRequest) -> Json {
       high = Some(s.min_n_rad_s)
     }
     for mode in s.modes {
-      modes.push({
+      let fields : Map[String, Json] = {
         "order": Json(mode.order),
         "speed_m_s": Json(mode.speed_m_s),
         "displacement": Json(mode.displacement),
-      })
+      }
+      if !lengths.is_empty() {
+        fields["dispersion"] = Json::array(
+          lengths.map(km => {
+            dispersion(
+              km,
+              w.bottom_m - w.top_m,
+              mode.speed_m_s,
+              s.coriolis_s_inv,
+              s.min_n_rad_s,
+            )
+          }),
+        )
+      }
+      modes.push(Json::object(fields))
     }
   }
   {
