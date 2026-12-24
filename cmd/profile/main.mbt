@@ -4,6 +4,7 @@ priv struct Cast {
   lon : Double
   sound : Array[@acoustics.Sample]
   water_column : Array[@column.Sample]
+  parcels : Array[@seawater.Parcel]
   temperature : Array[@profiles.Level]
   salinity : Array[@profiles.Level]
 }
@@ -18,6 +19,7 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
   }
   let sound : Array[@acoustics.Sample] = []
   let water_column : Array[@column.Sample] = []
+  let parcels : Array[@seawater.Parcel] = []
   let temperature : Array[@profiles.Level] = []
   let salinity : Array[@profiles.Level] = []
   let mut lon = 0.0
@@ -47,6 +49,7 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     guard @seawater.state(sa, ct, pressure) is Some(water) else {
       fail("invalid seawater state")
     }
+    parcels.push({ level: index, p_dbar: pressure, sa_g_kg: sa, ct_c: ct, })
     water_column.push({
       level: index,
       depth_m,
@@ -58,7 +61,7 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     temperature.push({ index, depth_m, value: ct, })
     salinity.push({ index, depth_m, value: sa, })
   }
-  { lon, lat, sound, water_column, temperature, salinity, }
+  { lon, lat, sound, water_column, temperature, salinity, parcels, }
 }
 
 ///|
@@ -84,7 +87,16 @@ fn report(cast : Cast, wmo : String) -> Unit raise {
   }
   println("Argo \{wmo} (\{samples.length()} levels)")
   match @column.mixed_layer_depth(cast.water_column, 10, 0.03) {
-    Some(d) => println("  Mixed layer depth: \{d} m")
+    Some(d) => {
+      println("  Mixed layer depth: \{d} m")
+      match @seawater.strongest(cast.parcels, cast.lat, d) {
+        Some(x) =>
+          println(
+            "  Peak N^2 below mixed layer: \{x.n2} s^-2 at \{x.top_m}-\{x.bottom_m} m",
+          )
+        None => println("  No supported positive N^2 below mixed layer")
+      }
+    }
     None => println("  Mixed layer depth: unavailable")
   }
   match @column.heat_content(cast.water_column, 10, 700) {

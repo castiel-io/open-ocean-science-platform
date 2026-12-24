@@ -67,6 +67,16 @@ test "mixed layer and heat content from the two recomputed casts" {
 }
 
 ///|
+test "largest positive buoyancy frequency squared below the mixed layer" {
+  let cast = read_profile(pacific, "5900400")
+  let depth = @column.mixed_layer_depth(cast.water_column, 10, 0.03).unwrap()
+  let x = @seawater.strongest(cast.parcels, cast.lat, depth).unwrap()
+  assert_true((x.n2 - 4.91304040257e-5).abs() < 1.0e-14)
+  assert_true((x.top_m - 139.964852).abs() < 1.0e-6)
+  assert_true((x.bottom_m - 169.732277).abs() < 1.0e-6)
+}
+
+///|
 test "do not mix float identities" {
   let rejected = try {
     ignore(read_profile(atlantic, "5900400"))
