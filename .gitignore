@@ -109,6 +109,8 @@
 /pipeline/*
 !/pipeline/moon.pkg
 !/pipeline/flow.mbt
+!/pipeline/science.mbt
+!/pipeline/science_wbtest.mbt
 !/pipeline/report.mbt
 !/pipeline/report_wbtest.mbt
 !/pipeline/compare.mbt

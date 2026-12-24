@@ -31,7 +31,7 @@ async function header(input, expected) {
 
 // A batch stays local. Resolve only after all inputs and every result have
 // been validated. Use the module worker to keep computation off the UI thread.
-export async function analyze({files, atlas, levels = false, compare = false, depths}) {
+export async function analyze({files, atlas, levels = false, compare = false, depths, science = false}) {
   if (!Array.isArray(files) || files.length < 1 || files.length > 32) {
     throw new Error("Expected 1 to 32 local Argo files.");
   }
@@ -43,6 +43,17 @@ export async function analyze({files, atlas, levels = false, compare = false, de
     throw new Error("Expected 1 to 64 finite nonnegative depths in metres.");
   }
   if (!atlas && (compare || depths)) throw new Error("Comparison requires an atlas.");
+  let path = "";
+  if (science !== false) {
+    if (!atlas) throw new Error("Science output requires an atlas.");
+    if (science === true) {
+      path = "10,1000,2";
+    } else {
+      const values = [science?.topM, science?.bottomM, science?.angleDeg];
+      if (!values.every(Number.isFinite)) throw new Error("Expected topM, bottomM and angleDeg.");
+      path = values.join(",");
+    }
+  }
   const inputs = files.slice();
   if (inputs.reduce((n, input) => n + size(input), 0) > 64 * MiB) {
     throw new Error("Argo files exceed the 64 MiB browser batch limit.");
@@ -53,7 +64,7 @@ export async function analyze({files, atlas, levels = false, compare = false, de
   ]);
   const data = await Promise.all(inputs.map(bytes));
   const rows = [];
-  const error = runBatch(data, grid, boundaries, levels, compare, targets,
+  const error = runBatch(data, grid, boundaries, levels, compare, targets, path,
     line => rows.push(JSON.parse(line)));
   if (error) throw new Error(error);
   return rows;

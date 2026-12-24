@@ -36,6 +36,11 @@ fn run() -> Unit raise {
     about="Read local Argo 3.1 CDF-1 profiles and emit JSON Lines.",
     flags=[
       @argparse.FlagArg(
+        "science",
+        long="science",
+        about="Include acoustic paths and stratification (requires --atlas)",
+      ),
+      @argparse.FlagArg(
         "compare",
         long="compare",
         about="Compare primary cycles of each float and direction (requires --atlas)",
@@ -47,6 +52,11 @@ fn run() -> Unit raise {
       ),
     ],
     options=[
+      @argparse.OptionArg(
+        "path",
+        long="path",
+        about="Vertical depths and independent ray angle: top_m,bottom_m,angle_deg (implies --science)",
+      ),
       @argparse.OptionArg(
         "depths",
         long="depths",
@@ -69,6 +79,16 @@ fn run() -> Unit raise {
   guard args.values.get("files") is Some(files) else {
     raise @pipeline.Invalid("Expected input files.")
   }
+  let science = match args.values.get("path") {
+    Some([text]) => Some(@pipeline.settings(text))
+    None | Some([]) =>
+      if args.flags.get("science") == Some(true) {
+        Some(@pipeline.settings("10,1000,2"))
+      } else {
+        None
+      }
+    _ => raise @pipeline.Invalid("Expected a single path.")
+  }
   let atlas = match args.values.get("atlas") {
     None | Some([]) => None
     Some([dir]) => Some(read_atlas(dir))
@@ -81,6 +101,7 @@ fn run() -> Unit raise {
     levels=args.flags.get("levels") == Some(true),
     compare=args.flags.get("compare") == Some(true),
     requested=args.values.get("depths"),
+    science~,
     emit=line => println(line),
   )
 }

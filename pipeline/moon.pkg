@@ -1,6 +1,8 @@
 import {
   "castiel-io/tethys/argo" @reader,
   "castiel-io/tethys/changes",
+  "castiel-io/tethys/analysis",
+  "castiel-io/tethys/acoustics",
   "castiel-io/tethys/salinity",
   "castiel-io/tethys/seawater",
   "castiel-io/tethys/observations",

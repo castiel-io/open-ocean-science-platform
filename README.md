@@ -65,6 +65,19 @@ moon run cmd/argo --target js -- --atlas GSW-C --levels D5900400_001.nc
 
 [逐层换算](observations/convert.mbt)给出深度、绝对盐度、保守温度、密度、声速和 σ₀。剖面摘要给出混合层深度 `mld_m` 和 10–700 m 热含量 `heat_j_m2`。未指定 `--atlas` 时这些量为 `null`，仍可查看质控结果。指定了数表但校验失败或有合格观测层无法换算，整批报错。水柱覆盖不足时，对应诊断量为 `null`。
 
+### 从同一条剖面看声速和层结
+
+```sh
+moon run cmd/argo --target js -- --atlas GSW-C --science D5900400_001.nc
+moon run cmd/argo --target js -- --atlas GSW-C --path=10,700,3 D5900400_001.nc
+```
+
+`--science` 为每条有合格观测层的主、副剖面分别输出一条 [science 记录](pipeline/science.mbt)。默认算 10–1,000 m 的垂直声程，并从该剖面的最低声速采样点向上和向下各发射一条与水平面成 2° 的声线。`--path` 按顺序指定垂直声程起点、终点（米）及独立的声线角度（0.1–10°）。浏览器可传 `science: true` 或 `science: { topM: 10, bottomM: 700, angleDeg: 3 }`。
+
+- `minimum` 保留原始层号和最低声速。`vertical` 给出单程、往返时间和固定声速换算误差。缺层、层间距超过 100 m 或覆盖不足时，该段声程为 `null`。
+- `rays` 区分折返、触及临界速度、缺层和观测边界。两支都折返才给出完整周期，周期距离指水平方向的传播距离。
+- [层结分析](analysis/summary.mbt)分别统计整条剖面（`all`）和混合层以下完整层段（`below_mld`）。记录温盐梯度绝对值峰、最大正位密度梯度和最大正 N²，保留各自层号与符号。N² 及温度和盐度贡献的单位为 s⁻²。海压误差区间重叠和负 N² 单独计数，不据此判定翻转。
+
 ### 同一浮标在不同周期变了多少？
 
 ```sh

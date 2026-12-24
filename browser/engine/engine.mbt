@@ -21,8 +21,18 @@ pub fn run_batch(
   levels : Bool,
   compare : Bool,
   depths : String,
+  path : String,
   emit : (String) -> Unit,
 ) -> String {
+  let science = if path.is_empty() {
+    None
+  } else {
+    let option = @pipeline.settings(path) catch {
+      @pipeline.Invalid(message) => return message
+      _ => return "Invalid path."
+    }
+    Some(option)
+  }
   let atlas = if grid.is_empty() && boundaries.is_empty() {
     None
   } else {
@@ -37,6 +47,7 @@ pub fn run_batch(
     atlas,
     levels~,
     compare~,
+    science~,
     requested=if depths.is_empty() { None } else { Some([depths]) },
     emit~,
   ) catch {

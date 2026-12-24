@@ -79,6 +79,7 @@ pub fn run(
   levels~ : Bool,
   compare~ : Bool,
   requested~ : Array[String]? = None,
+  science~ : Settings? = None,
   emit~ : (String) -> Unit,
 ) -> Unit raise {
   let compare = compare || requested is Some([_, ..])
@@ -86,14 +87,30 @@ pub fn run(
   if compare && atlas is None {
     raise Invalid("Comparisons require a salinity atlas.")
   }
+  if science is Some(s) && (!valid(s) || atlas is None) {
+    raise Invalid(
+      "Science output requires valid path settings and a salinity atlas.",
+    )
+  }
   let rows = load(count, read)
   let casts : Array[@changes.Cast?] = match atlas {
     None => Array::make(rows.length(), None)
     Some(table) => analyze(rows, table)
   }
   let pairs = if compare { comparisons(casts, grid) } else { [] }
+  let summaries : Array[Json?] = []
+  for i, p in rows {
+    if science is Some(s) && casts[i] is Some(c) {
+      summaries.push(Some(science_row(p, c, s)))
+    } else {
+      summaries.push(None)
+    }
+  }
   for i, p in rows {
     report(p, levels, casts[i], emit)
+    if summaries[i] is Some(row) {
+      emit(row.stringify())
+    }
   }
   for pair in pairs {
     emit(pair_row(pair).stringify())
