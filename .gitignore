@@ -33,6 +33,8 @@
 !/profiles/moon.pkg
 !/profiles/window.mbt
 !/profiles/window_wbtest.mbt
+!/profiles/near.mbt
+!/profiles/near_wbtest.mbt
 !/climate/
 /climate/*
 !/climate/moon.pkg

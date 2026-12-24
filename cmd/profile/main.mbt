@@ -122,22 +122,44 @@ fn report(cast : Cast, wmo : String) -> Unit raise {
 ///|
 fn run() -> Unit raise {
   let args = @argparse.Command("profile", options=[
+    @argparse.OptionArg("near", long="near", allow_hyphen_values=true),
     @argparse.OptionArg("box", long="box", allow_hyphen_values=true, default_values=[
       "-180,-90,180,90",
     ]),
   ]).parse()
   let bounds = @profiles.box(args.values["box"][0])
-  let mut matched = false
+  let casts : Array[(String, Cast)] = []
+  let points : Array[@profiles.Position] = []
   for (csv, wmo) in [(pacific, "5900400"), (atlantic, "6902746")] {
     let cast = read_profile(csv, wmo)
     if bounds.contains(cast.lon, cast.lat) {
-      report(cast, wmo)
-      matched = true
+      casts.push((wmo, cast))
+      points.push({ lon: cast.lon, lat: cast.lat, position_qc: 1, })
     }
   }
-  if !matched {
-    println("Neither of the two sample profiles is in this box.")
+  match args.values.get("near") {
+    Some([text]) => {
+      let hits = @profiles.near(text).search(points)
+      for hit in hits {
+        let (wmo, cast) = casts[hit.index]
+        println("Distance to centre: \{hit.distance_km} km")
+        report(cast, wmo)
+      }
+      if !hits.is_empty() {
+        return
+      }
+    }
+    None | Some([]) => {
+      for (wmo, cast) in casts {
+        report(cast, wmo)
+      }
+      if !casts.is_empty() {
+        return
+      }
+    }
+    _ => fail("expected a single radius search")
   }
+  println("No sample profiles match the geographic filters.")
 }
 
 ///|
