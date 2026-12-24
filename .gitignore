@@ -40,6 +40,16 @@
 /cmd/coastal/*
 !/cmd/coastal/moon.pkg
 !/cmd/coastal/main.mbt
+!/docs/sealevel.md
+!/sealevel/
+/sealevel/*
+!/sealevel/levels.mbt
+!/sealevel/levels_wbtest.mbt
+!/sealevel/moon.pkg
+!/cmd/sealevel/
+/cmd/sealevel/*
+!/cmd/sealevel/main.mbt
+!/cmd/sealevel/moon.pkg
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
