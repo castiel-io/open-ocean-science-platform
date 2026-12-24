@@ -80,8 +80,13 @@ fn level(
 }
 
 ///|
-fn report(p : @reader.Profile, detail : Bool, cast : @changes.Cast?) -> Unit {
-  println(summary(p, cast).stringify())
+fn report(
+  p : @reader.Profile,
+  detail : Bool,
+  cast : @changes.Cast?,
+  emit : (String) -> Unit,
+) -> Unit {
+  emit(summary(p, cast).stringify())
   if detail {
     let readings = cast.map(c => c.section.readings())
     for r in p.levels {
@@ -89,7 +94,7 @@ fn report(p : @reader.Profile, detail : Bool, cast : @changes.Cast?) -> Unit {
         None => None
         Some(it) => it.next()
       }
-      println(level(p, r, row).stringify())
+      emit(level(p, r, row).stringify())
     }
     for r in p.rejected {
       let obj : Json = {
@@ -101,7 +106,7 @@ fn report(p : @reader.Profile, detail : Bool, cast : @changes.Cast?) -> Unit {
         "level": Json(r.index),
         "reason": Json(r.reason),
       }
-      println(obj.stringify())
+      emit(obj.stringify())
     }
   }
 }

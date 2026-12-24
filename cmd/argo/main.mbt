@@ -26,51 +26,8 @@ extern "js" fn read_file(path : String) -> Bytes =
   #| }
 
 ///|
-priv suberror InputError {
-  Invalid(String)
-}
-
-///|
 extern "js" fn diagnostic(message : String) -> Unit =
   #| message => { process.stderr.write(message + "\n"); process.exitCode = 2; }
-
-///|
-/// Validate the whole batch before writing any output.
-fn load(files : Array[String]) -> Array[@reader.Profile] raise {
-  guard files.length() >= 1 && files.length() <= 32 else {
-    raise Invalid("Expected 1 to 32 input files.")
-  }
-  let profiles = []
-  let seen : Map[String, Bool] = Map([])
-  let mut slots = 0
-  for i, file in files {
-    let bytes = read_file(file)
-    guard bytes.length() > 0 else {
-      raise Invalid(
-        "Cannot read input \{i+1}. Expected a nonempty local file of at most 16 MiB.",
-      )
-    }
-    let rows = @reader.read(bytes) catch {
-      _ =>
-        raise Invalid(
-          "Input \{i+1} failed validation. Expected an unpacked Argo 3.1 CDF-1 core profile.",
-        )
-    }
-    for p in rows {
-      let key = "\{p.wmo}/\{p.direction}/\{p.cycle}/\{p.index}"
-      guard !seen.contains(key) else {
-        raise Invalid("Duplicate profile \{key}.")
-      }
-      seen[key] = true
-      slots += p.slots
-      guard slots <= 200000 else {
-        raise Invalid("Batch exceeds 200000 original levels.")
-      }
-      profiles.push(p)
-    }
-  }
-  profiles
-}
 
 ///|
 fn run() -> Unit raise {
@@ -110,37 +67,28 @@ fn run() -> Unit raise {
     ],
   ).parse()
   guard args.values.get("files") is Some(files) else {
-    raise Invalid("Expected input files.")
+    raise @pipeline.Invalid("Expected input files.")
   }
-  let requested = args.values.get("depths")
-  let compare = args.flags.get("compare") == Some(true) ||
-    requested is Some([_, ..])
-  let grid = depths(requested)
-  if compare && !(args.values.get("atlas") is Some([_])) {
-    raise Invalid("Comparisons require --atlas.")
+  let atlas = match args.values.get("atlas") {
+    None | Some([]) => None
+    Some([dir]) => Some(read_atlas(dir))
+    _ => raise @pipeline.Invalid("Expected one atlas directory.")
   }
-  let rows = load(files)
-  let casts : Array[@changes.Cast?] = match args.values.get("atlas") {
-    None | Some([]) => Array::make(rows.length(), None)
-    Some([dir]) => analyze(rows, read_atlas(dir))
-    _ => raise Invalid("Expected one atlas directory.")
-  }
-  let pairs = if compare { comparisons(casts, grid) } else { [] }
-  for i, p in rows {
-    report(p, args.flags.get("levels") == Some(true), casts[i])
-  }
-  for pair in pairs {
-    println(pair_row(pair).stringify())
-    for change in pair.depths {
-      println(difference(pair, change).stringify())
-    }
-  }
+  @pipeline.run(
+    files.length(),
+    i => read_file(files[i]),
+    atlas,
+    levels=args.flags.get("levels") == Some(true),
+    compare=args.flags.get("compare") == Some(true),
+    requested=args.values.get("depths"),
+    emit=line => println(line),
+  )
 }
 
 ///|
 fn main {
   run() catch {
-    Invalid(message) => diagnostic(message)
+    @pipeline.Invalid(message) => diagnostic(message)
     _ => diagnostic("Invalid arguments. See --help.")
   }
 }
