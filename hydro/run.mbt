@@ -71,6 +71,7 @@ pub fn run(
   between~ : String = "",
   sigma~ : String = "",
   transport~ : String = "",
+  modes~ : String = "",
 ) -> Array[Json] raise {
   let w = parse_window(window)
   let grid = if section.is_empty() {
@@ -96,6 +97,7 @@ pub fn run(
     }
     Some(blend_settings(between, sigma, files.length()))
   }
+  let waves = if modes.is_empty() { None } else { Some(wave_settings(modes)) }
   let integration = if transport.is_empty() {
     None
   } else {
@@ -129,6 +131,13 @@ pub fn run(
     }
     for row in flow_rows(a, b, reference, pressures) {
       result.push(row)
+    }
+  }
+  if waves is Some(wave) {
+    for i, p in rows {
+      if p.index == 0 && p.scheme == "Primary sampling" {
+        result.push(wave_row(p, converted[i], wave))
+      }
     }
   }
   if integration is Some((reference, edges)) {

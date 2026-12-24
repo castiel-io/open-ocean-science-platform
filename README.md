@@ -343,6 +343,16 @@ moon run cmd/hydro --target js -- --atlas GSW-C --transport=700,10,50,100,300,70
 
 每个 `transport_leg` 沿用两站地转流的距离、时间、纬度和观测连续性限制。以两站实测海压、分层边界和参考面合并得到共同等压面，按两站对应深度的平均值计算层厚，以相邻等压面法向速度的均值乘层厚和站距，再逐层累加。缺口与参考面隔开的层留空，保留其余有效层。任一段不完整、重复浮标或整条断面采样跨度超过 24 小时，`transport_summary` 的总输运留空。请按实际断面方向排列文件，避免折返或自交。
 
+### 内波频率范围与垂向模态
+
+```sh
+moon run cmd/hydro --target js -- --atlas GSW-C --modes=200,400,3 D5900400_001.nc
+```
+
+输入上下边界深度（米）和模态数量（1–8）。每条主剖面的 `internal_waves` 采用相邻原始层的 [TEOS-10 浮力频率平方](https://www.teos-10.org/pubs/gsw/html/gsw_Nsquared.html)。在传统旋转、线性分层模型下，仅考虑 N > |f| 时的超惯性波，局地传播的[角频率范围](https://mseas.mit.edu/Research/Straits/PDF/oceanography_18.4_robertson_ffield.pdf#page=3)为 |f| < ω < N。全窗口共有范围的两端见 `common_lower_rad_s` 和 `common_upper_rad_s`，无交集则为空。该范围不代表实测波谱。
+
+[模态求解](modes/vertical.mbt)采用[静水、Boussinesq 刚盖近似](https://doi.org/10.1175/JPO-D-14-0002.1)，各层 N² 取常数，界面处位移和导数连续。窗口两端位移为零，逐阶给出长波特征速度（m/s）和 65 个等距的相对位移，最大采样绝对值归一为 1。窗口边界由用户指定，不能直接解释为全水深模态。采样不足可能影响高阶解。缺测、跨层超过 100 米或 N² 非正时不补值，模态为空。厚度小于 1 微米或正的 N² 超出 10⁻¹⁴–1 s⁻² 时，求解器返回 `unresolved`。
+
 ### 沿观测站提取垂直断面
 
 ```sh

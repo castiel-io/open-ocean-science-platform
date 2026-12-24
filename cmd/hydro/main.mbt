@@ -44,6 +44,11 @@ fn run() -> Unit raise {
         about="Screen adjacent stations at section depths, e.g. ct,0.005. Absolute threshold per km for ct, sa, rho or sigma0.",
       ),
       @argparse.OptionArg(
+        "modes",
+        long="modes",
+        about="Internal waves in a stably stratified slab. Supply top_m,bottom_m and 1..8 hydrostatic modes.",
+      ),
+      @argparse.OptionArg(
         "transport",
         long="transport",
         about="Reference pressure and 2..64 increasing bounds in dbar for relative transport in Sv. Positive left of file order.",
@@ -70,6 +75,7 @@ fn run() -> Unit raise {
   let between = option(args.values.get("between"))
   let sigma = option(args.values.get("sigma"))
   let front = option(args.values.get("front"))
+  let modes = option(args.values.get("modes"))
   let transport = option(args.values.get("transport"))
   let flow = option(args.values.get("flow"))
   let atlas = @localatlas.read_atlas(option(args.values.get("atlas")))
@@ -95,6 +101,7 @@ fn run() -> Unit raise {
     between~,
     sigma~,
     transport~,
+    modes~,
   )
   for row in result {
     println(row.stringify())
