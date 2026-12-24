@@ -126,6 +126,7 @@
 !/browser/engine/moon.pkg
 !/browser/engine/engine.mbt
 !/browser/argo.mjs
+!/browser/atlas.test.mjs
 !/browser/worker.mjs
 !/browser/engine/catalog.mbt
 !/browser/catalog.mjs

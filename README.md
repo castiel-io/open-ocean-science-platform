@@ -172,7 +172,7 @@ worker.postMessage({ id: 2, index, options });
 
 多次检索可从同一模块导入 `buildGrid`，用 `const catalog = await buildGrid(index)` 建立索引，再调用 `catalog.query(options)`。Worker 按请求顺序处理 `grid: "build"`（附 `index`，返回 `total`、`unlocated` 和 `counts`）、`grid: "query"`（附 `options`）和 `grid: "clear"`（释放索引）。每个 Worker 保存一份索引，新目录通过完整校验后才替换旧目录。
 
-构建完成后可运行 `node --test browser/modules.test.mjs`，用合成目录核对压缩、排序、查询隔离和错误处理。
+构建完成后可用 Node.js 24 运行 `node --test browser/*.test.mjs`，核对目录检索、缓存更新、图集会话、分块调度和时序分析。
 
 需要跨会话查询时可将目录建成分块文件。下例返回可保存的 Blob，再次使用时把已保存的文件传给 `openCache`。也可调用 `await buildCache(index, writableStream)` 顺序写入临时目标，成功后自动关闭，失败时应丢弃该目标。
 
@@ -197,6 +197,25 @@ const [location] = await checkTerrain({file, coast, etopo});
 worker.postMessage({id: 3, series: "tides", files: [observed, forecast]});
 worker.postMessage({id: 4, terrain: {file, coast, etopo}});
 ```
+
+### 多批剖面复用同一份图集
+
+```js
+import { openAtlas } from "./browser/argo.mjs";
+const session = await openAtlas({ grid, boundaries });
+try {
+  for (const files of batches) {
+    const rows = await session.analyze({ files, depths: [10, 100], compare: true });
+    console.log(rows.length);
+  }
+} finally {
+  session.close();
+}
+```
+
+`openAtlas` 在安全上下文中校验两份本地图集头文件并解析一次。会话持有解析结果，后续各批仍逐一校验剖面和参数。会话中的 `analyze` 沿用原有选项，无须再传 `atlas`。关闭后不能启动新批次，已开始的批次可完成。普通 `analyze` 和 `analyzeHydro` 不会自动使用会话中的图集。
+
+Worker 可以按顺序发送 `{id, atlasSession: "open", atlas: {grid, boundaries}}`、`{id, atlasSession: "analyze", files, compare: true}` 和 `{id, atlasSession: "clear"}`。每个 Worker 保留一个会话。新图集校验或解析失败时，原会话仍可用。
 
 ## 核对观测位置、海岸与水深
 

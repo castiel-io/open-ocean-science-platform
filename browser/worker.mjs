@@ -1,7 +1,26 @@
-import { analyze } from "./argo.mjs";
+import { analyze, openAtlas } from "./argo.mjs";
 
-let grid, cache;
+let grid, cache, profiles;
 async function dispatch(data) {
+  if (data && Object.hasOwn(data, "atlasSession")) {
+    switch (data.atlasSession) {
+      case "open": {
+        const next = await openAtlas(data.atlas);
+        profiles?.close();
+        profiles = next;
+        return [{kind: "atlas_session", open: true}];
+      }
+      case "analyze":
+        if (!profiles) throw new Error("Open an atlas session first.");
+        return profiles.analyze(data);
+      case "clear":
+        profiles?.close();
+        profiles = undefined;
+        return [];
+      default:
+        throw new Error("Unknown atlas session operation.");
+    }
+  }
   if (data && Object.hasOwn(data, "hydro")) {
     return (await import("./hydro.mjs")).analyzeHydro(data.hydro);
   }

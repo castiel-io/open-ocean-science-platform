@@ -25,6 +25,56 @@ pub fn run_batch(
   bearing : String,
   emit : (String) -> Unit,
 ) -> String {
+  fn load() -> @salinity.Atlas? raise {
+    if grid.is_empty() && boundaries.is_empty() {
+      None
+    } else {
+      Some(@salinity.Atlas::read(grid, boundaries))
+    }
+  }
+  analyze_profiles(files, load, levels, compare, depths, path, bearing, emit)
+}
+
+///|
+/// Bind one verified, parsed atlas to a caller-owned function. No global
+/// atlas or input file is kept by the engine between independent sessions.
+#export_name("openProfileAtlas")
+pub fn open_profile_atlas(
+  grid : String,
+  boundaries : String,
+  ready : (
+    (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
+  ) -> Unit,
+) -> Bool {
+  let atlas = @salinity.Atlas::read(grid, boundaries) catch {
+    _ => return false
+  }
+  ready((files, levels, compare, depths, path, bearing, emit) => {
+    analyze_profiles(
+      files,
+      () => Some(atlas),
+      levels,
+      compare,
+      depths,
+      path,
+      bearing,
+      emit,
+    )
+  })
+  true
+}
+
+///|
+fn analyze_profiles(
+  files : Array[Bytes],
+  load : () -> @salinity.Atlas? raise,
+  levels : Bool,
+  compare : Bool,
+  depths : String,
+  path : String,
+  bearing : String,
+  emit : (String) -> Unit,
+) -> String {
   let science = if path.is_empty() {
     None
   } else {
@@ -41,14 +91,7 @@ pub fn run_batch(
       _ => return "Invalid bearing."
     }
   }
-  let atlas = if grid.is_empty() && boundaries.is_empty() {
-    None
-  } else {
-    let parsed = @salinity.Atlas::read(grid, boundaries) catch {
-      _ => return "Could not read the salinity atlas."
-    }
-    Some(parsed)
-  }
+  let atlas = load() catch { _ => return "Could not read the salinity atlas." }
   @pipeline.run(
     files.length(),
     i => files[i],
