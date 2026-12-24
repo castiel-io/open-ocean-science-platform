@@ -209,6 +209,17 @@ worker.postMessage({id: 5, surface: {op: "sphere", ...ray}});
 
 `mesh` 接收 `level, x, y, n, heights_m`。输入 n×n 个高程（米，向外为正），从南到北逐行自西向东排列，缺测用 null。相邻瓦片低一级时可用 `stitch: ["west"]` 等指定拼接边。`etopo` 接收 `lon, lat, response`，其中 response 为原始采样 JSON 对象。两者返回顶点、三角面和样本索引，可同时传入射线求最近可见交点。平面三角形与球面间存在弦高差，粗网格上的交点高程不能当作实测值。
 
+### 按相机位置选择地形精度
+
+```js
+const camera = {op: "view", origin_m: [12000000, 0, 0], direction: [-1, 0, 0],
+  up: [0, 0, 1], fov_y_deg: 55, width: 1280, height: 720,
+  tile_px: 180, max_level: 12, max_tiles: 128, max_checks: 2048};
+const selection = surface(camera);
+```
+
+`view` 剔除视锥外和地平线下的瓦片，按预计屏幕跨度细分。`tile_px` 用于选级，不能作为误差上限。预算不足时保留较粗的父格，`limited` 标明原因。输出瓦片的 `level, x, y, stitch` 可交给 `mesh`，相邻瓦片的层级差不超过 1。默认高程范围为 −12,000 至 10,000 米，裁剪假定最低高程处的球体不透明。请用 `elevations_m` 覆盖实际地形的高程范围。
+
 ## 比较两处相同深度的海水
 
 ```sh

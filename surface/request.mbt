@@ -90,6 +90,7 @@ fn mesh_request(fields : Map[String, Json]) -> Mesh raise {
 }
 
 ///|
+/// op=view selects tiles from a perspective camera under explicit limits.
 /// Parse a bounded request. op=tile takes level and lon/lat. op=mesh takes
 /// level, x, y, n and heights_m. op=etopo takes lon, lat and response.
 /// op=sphere takes origin_m and direction, also optional as a pair for meshes.
@@ -104,6 +105,7 @@ pub fn execute(request : String) -> Json raise {
     fail("Expected a surface operation.")
   }
   let mesh = match op {
+    "view" => return view_request(fields).report()
     "tile" => {
       keys(fields, ["level", "lon", "lat"])
       guard doc is { "lon": Number(lon, ..), "lat": Number(lat, ..), .. } else {

@@ -132,6 +132,7 @@
 !/browser/cache.test.mjs
 !/browser/engine/cache.mbt
 !/browser/modules.test.mjs
+!/browser/view.test.mjs
 !/browser/environment.mjs
 !/browser/surface.mjs
 !/browser/hydro.mjs
@@ -214,6 +215,9 @@
 !/surface/mesh.mbt
 !/surface/pick.mbt
 !/surface/request.mbt
+!/surface/camera.mbt
+!/surface/select.mbt
+!/surface/select_wbtest.mbt
 !/surface/surface_wbtest.mbt
 !/hydro/
 /hydro/*
