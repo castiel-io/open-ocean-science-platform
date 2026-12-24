@@ -1,5 +1,5 @@
 // A synthetic two-profile file built in memory. Integer axis IDs refer to
-// the dimension order in fixture(), with a single history record at the end.
+// the dimension order in fixture(). Either N_HISTORY or N_PROF is unlimited.
 
 ///|
 priv struct Field {
@@ -61,16 +61,20 @@ fn fixed_string(s : String, n : Int32) -> Bytes {
 }
 
 ///|
-fn fixture(packed~ : Bool = false) -> Bytes {
+fn fixture(
+  packed~ : Bool = false,
+  wide~ : Bool = false,
+  profiles~ : Bool = false,
+) -> Bytes {
   let dims = [
-    ("N_PROF", 2),
+    ("N_PROF", if profiles { 0 } else { 2 }),
     ("N_LEVELS", 5),
     ("STRING4", 4),
     ("STRING8", 8),
     ("STRING16", 16),
     ("STRING256", 256),
     ("DATE_TIME", 14),
-    ("N_HISTORY", 0),
+    ("N_HISTORY", if profiles { 1 } else { 0 }),
   ]
   let fields : Array[Field] = []
   fn add(
@@ -119,10 +123,20 @@ fn fixture(packed~ : Bool = false) -> Bytes {
     add(name + "_ERROR", 5, [0, 1], floats(Array::make(10, 0.125)), unit)
   }
   add("HISTORY_STEP", 4, [7], int_bytes(1), "")
+  let records = if profiles { 2 } else { 1 }
+  fn record(col : Field) -> Bool {
+    col.axes[0] == (if profiles { 0 } else { 7 })
+  }
+  let mut fixed = 0
+  for col in fields {
+    if !record(col) {
+      fixed += padded(col.raw.length())
+    }
+  }
   fn header(start : Int32) -> Bytes {
     let b = @buffer.Buffer()
-    b.write_bytes(b"CDF\x01")
-    b.write_int_be(1)
+    b.write_bytes(if wide { b"CDF\x02" } else { b"CDF\x01" })
+    b.write_int_be(records)
     b.write_int_be(10)
     b.write_int_be(dims.length())
     for (key, n) in dims {
@@ -134,6 +148,7 @@ fn fixture(packed~ : Bool = false) -> Bytes {
     b.write_int_be(11)
     b.write_int_be(fields.length())
     let mut next = start
+    let mut slab = start + fixed
     for col in fields {
       named(b, col.name)
       b.write_int_be(col.axes.length())
@@ -176,17 +191,37 @@ fn fixture(packed~ : Bool = false) -> Bytes {
         b.write_float_be(0.01)
       }
       b.write_int_be(col.kind)
-      let size = (col.raw.length() + 3) / 4 * 4
+      let size = padded(
+        col.raw.length() / (if record(col) { records } else { 1 }),
+      )
       b.write_int_be(size)
-      b.write_int_be(next)
-      next += size
+      if wide {
+        b.write_int_be(0)
+      }
+      if record(col) {
+        b.write_int_be(slab)
+        slab += size
+      } else {
+        b.write_int_be(next)
+        next += size
+      }
     }
     b.to_bytes()
   }
   let bytes = @buffer.Buffer()
   bytes.write_bytes(header(header(0).length()))
   for field in fields {
-    put(bytes, field.raw)
+    if !record(field) {
+      put(bytes, field.raw)
+    }
+  }
+  for i in 0..<records {
+    for field in fields {
+      if record(field) {
+        let n = field.raw.length() / records
+        put(bytes, field.raw[i * n:(i + 1) * n].to_owned())
+      }
+    }
   }
   bytes.to_bytes()
 }
@@ -369,4 +404,85 @@ test "nonfinite input, uncertainty flags and loss of sampling continuity" {
   must_reject(
     replace_at(skip, columns["PRES_ADJUSTED"].offset + 12, floats([5])),
   )
+}
+
+///|
+test "classic and 64-bit offsets decode contiguous and interleaved profile arrays" {
+  for wide in [false, true] {
+    for profiles in [false, true] {
+      let data = fixture(wide~, profiles~)
+      let f = parse_file(data)
+      assert_eq(f.sizes["N_PROF"], 2)
+      assert_eq(f.profile_stride > 0, profiles)
+      let casts = read(data)
+      assert_eq(casts.length(), 2)
+      assert_eq(casts.map(c => c.time_qc), [8, 1])
+      assert_eq(casts.map(c => c.scheme), [
+        "Primary sampling", "Secondary sampling",
+      ])
+      assert_eq(casts.map(c => c.levels.length()), [5, 5])
+      assert_eq(casts[0].levels[4].sp, 35.0)
+      assert_eq(casts[1].levels[1].sp, 32.0)
+      assert_eq(casts[1].levels[2].p_dbar, 6.0)
+      assert_eq(casts[1].levels[4].t90_c, 11.0)
+      assert_eq(casts[1].levels[1].p_error, 0.125)
+      assert_eq(casts[1].lon, 179.0)
+      assert_eq(casts[1].juld, 18000.25)
+    }
+  }
+}
+
+///|
+test "profile records use the padded slab stride for QC, errors and metadata" {
+  let b = fixture(wide=true, profiles=true)
+  let f = parse_file(b)
+  let stride = f.profile_stride
+  let v = f.columns
+  let a = replace_at(b, v["PRES_ADJUSTED_QC"].offset + stride + 2, b"4")
+  let c = replace_at(
+    a,
+    v["TEMP_ADJUSTED_ERROR"].offset + stride + 4,
+    floats([-1.0]),
+  )
+  let d = replace_at(c, v["CYCLE_NUMBER"].offset + stride, int_bytes(10))
+  let e = replace_at(d, v["LATITUDE"].offset + stride, doubles([21.0]))
+  let ps = read(e)
+  assert_eq(ps[0].cycle, 0)
+  assert_eq(ps[0].lat, -10.0)
+  assert_eq(ps[0].levels.length(), 5)
+  assert_eq(ps[1].cycle, 10)
+  assert_eq(ps[1].lat, 21.0)
+  assert_eq(ps[1].levels.map(x => x.index), [0, 3, 4])
+  assert_eq(ps[1].rejected.map(x => x.reason), ["uncertainty", "qc"])
+  must_reject(replace_at(b, v["PRES_ADJUSTED"].offset + stride, floats([8, 8])))
+}
+
+///|
+test "reject high offset words, truncated offsets and damaged record slabs" {
+  for profiles in [true, false] {
+    let b = fixture(wide=true, profiles~)
+    let f = parse_file(b)
+    let end = f.columns["DATA_TYPE"].offset
+    for n in [-1, 1, 1073741824] {
+      must_reject(replace_at(b, end - 8, int_bytes(n)))
+    }
+    for n in [-1, 0, 1, LIMIT, LIMIT + 1] {
+      must_reject(replace_at(b, end - 4, int_bytes(n)))
+    }
+    for n in [end - 8, end - 4, end - 1, b.length() - 1] {
+      must_reject(b[:n].to_owned())
+    }
+    must_reject(replace_at(b, 3, b"\x05"))
+  }
+  for wide in [true, false] {
+    let b = fixture(wide~, profiles=true)
+    for count in [0, 1, 3, 17, -1, 16777216] {
+      must_reject(replace_at(b, 4, int_bytes(count)))
+    }
+    let f = parse_file(b)
+    let last = f.columns["PSAL_ADJUSTED_ERROR"]
+    guard b.find(b"HISTORY_STEP") is Some(tail) else { fail("fixture") }
+    must_reject(replace_at(b, tail - 8, int_bytes(last.offset + 4)))
+    must_reject(fixture(wide~, profiles=true, packed=true))
+  }
 }

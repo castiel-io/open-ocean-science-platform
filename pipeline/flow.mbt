@@ -32,7 +32,7 @@ pub fn load(
     let rows = @reader.read(bytes) catch {
       _ =>
         raise Invalid(
-          "Input \{i+1} failed validation. Expected an unpacked Argo 3.1 CDF-1 core profile.",
+          "Input \{i+1} failed validation. Expected an unpacked Argo 3.1 CDF-1 or CDF-2 core profile.",
         )
     }
     for p in rows {
@@ -74,7 +74,7 @@ pub fn analyze(
 }
 
 ///|
-/// Decode each CDF-1 input once. Finish validation, conversion and pairing
+/// Decode each CDF input once. Finish validation, conversion and pairing
 /// before emitting the first JSON line. The host owns file and atlas I/O.
 /// A surface bearing also requests science output. With no explicit path,
 /// use a vertical window of 10..1000 m and a 2° ray angle from horizontal.

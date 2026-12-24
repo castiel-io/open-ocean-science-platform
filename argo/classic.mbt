@@ -1,5 +1,5 @@
-// CDF-1, classic big-endian layout. See the Unidata NetCDF classic format
-// specification. Decode only after all declared extents have been checked.
+// Classic CDF-1 and CDF-2 (64-bit offsets), both big-endian.
+// https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html
 
 ///|
 const LIMIT : Int32 = 16777216
@@ -33,6 +33,7 @@ priv struct File {
   bytes : Bytes
   sizes : Map[String, Int32]
   columns : Map[String, Column]
+  profile_stride : Int32
 }
 
 ///|
@@ -141,8 +142,9 @@ fn Header::attributes(self : Header) -> Map[String, Attribute] raise {
 
 ///|
 fn parse_file(data : Bytes) -> File raise {
-  guard data.length() <= LIMIT && data.has_prefix(b"CDF\x01") else {
-    fail("expected CDF-1, at most 16 MiB")
+  let wide = data.has_prefix(b"CDF\x02")
+  guard data.length() <= LIMIT && (wide || data.has_prefix(b"CDF\x01")) else {
+    fail("expected CDF-1 or CDF-2, at most 16 MiB")
   }
   let h : Header = { data, cursor: 4, attributes_left: 4096, }
   let records = h.number(LIMIT)
@@ -165,7 +167,7 @@ fn parse_file(data : Bytes) -> File raise {
   ignore(h.attributes())
   let columns : Map[String, Column] = Map([])
   let fixed : Array[Column] = []
-  let history : Array[Column] = []
+  let record_fields : Array[Column] = []
   let count = h.list(11, 256)
   for _ in 0..<count {
     let key = h.name()
@@ -197,6 +199,11 @@ fn parse_file(data : Bytes) -> File raise {
     guard elements <= LIMIT / w else { fail("variable too large") }
     let payload = elements * w
     let size = h.number(LIMIT)
+    // A 64-bit begin field must still fit the same bounded input.
+    // Check its upper half explicitly before reading the lower half.
+    if wide {
+      ignore(h.number(0))
+    }
     let offset = h.number(LIMIT)
     guard size == padded(payload) && offset % 4 == 0 else {
       fail("invalid variable layout")
@@ -204,13 +211,13 @@ fn parse_file(data : Bytes) -> File raise {
     let c : Column = { axes, kind, offset, size, payload, attributes, }
     columns[key] = c
     if record {
-      history.push(c)
+      record_fields.push(c)
     } else {
       fixed.push(c)
     }
   }
   // CDF permits record declarations mixed with fixed ones, while the data
-  // region stores all fixed arrays first. Only fixed arrays are decoded.
+  // region stores all fixed arrays first, then interleaved record slabs.
   let mut end = h.cursor
   for c in fixed {
     guard c.offset >= end && c.size <= data.length() - c.offset else {
@@ -218,26 +225,36 @@ fn parse_file(data : Bytes) -> File raise {
     }
     end = c.offset + c.size
   }
-  if history.is_empty() {
+  let mut profile_stride = 0
+  if record_fields.is_empty() {
     guard records == 0 else { fail("record count without variables") }
   } else {
-    let first = history[0].offset
+    let first = record_fields[0].offset
     guard first >= end && first <= data.length() else {
       fail("invalid record start")
     }
     let mut stride = 0
-    for c in history {
+    for c in record_fields {
       guard c.offset == first + stride && c.size <= LIMIT - stride else {
         fail("invalid record layout")
       }
       stride += c.size
     }
-    if history.length() == 1 {
-      stride = history[0].payload
+    if record_fields.length() == 1 {
+      stride = record_fields[0].payload
     }
     guard records <= (data.length() - first) / stride else {
       fail("truncated record data")
     }
+    // Only N_PROF may be unlimited for decoded fields. History variables
+    // can still be records when all profile fields use fixed dimensions.
+    if sizes.get("N_PROF") == Some(0) {
+      guard records * stride == data.length() - first else {
+        fail("unexpected trailing profile data")
+      }
+      profile_stride = stride
+      sizes["N_PROF"] = records
+    }
   }
-  { bytes: data, sizes, columns, }
+  { bytes: data, sizes, columns, profile_stride, }
 }

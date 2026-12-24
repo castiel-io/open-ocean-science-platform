@@ -97,7 +97,7 @@ moon run cmd/argo --target js -- D5900400_001.nc D5900400_010.nc
 moon run cmd/argo --target js -- --levels D5900400_001.nc
 ```
 
-[读取器](argo/profile.mbt)支持 [Argo 3.1 核心剖面](https://argo.ucsd.edu/data/how-to-use-argo-files/)的 [CDF-1](https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html) 固定维字段。每批 1–32 个文件，每个至多 16 MiB，合计至多 20 万个观测层位。仅采纳延时模式 D 的调整值，要求位置及温盐压质量码均为 1，时间质量码为 1 或 8（估算）。不支持打包变量、CDF-2 或 NetCDF-4。
+[读取器](argo/profile.mbt)支持 [Argo 3.1 核心剖面](https://argo.ucsd.edu/data/how-to-use-argo-files/)的 [CDF-1 和 CDF-2（64 位偏移）](https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html)。`N_PROF` 可以是固定维，也可以是各剖面变量的首维记录轴。记录轴必须给出确定的剖面数并包含完整的交错记录。`N_LEVELS` 和字符串长度均须固定。每批 1–32 个文件，每个至多 16 MiB，合计至多 20 万个观测层位。仅采纳延时模式 D 的调整值，要求位置及温盐压质量码均为 1，时间质量码为 1 或 8（估算）。不支持打包变量、未知记录数的流式文件、CDF-5 或 NetCDF-4/HDF5。
 
 输出为 JSON Lines，每条 `profile` 保留采样方式、质量码、通过层数和各类剔除数。`--levels` 增加通过的 `level` 和逐层剔除的 `rejected`，剖面与层号从 0 开始。整条跳过的剖面只给出状态。重复输入或文件损坏时整批报错。
 

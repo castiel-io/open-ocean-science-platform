@@ -19,7 +19,7 @@ fn run() -> Unit raise {
       @argparse.PositionArg(
         "file",
         num_args=@argparse.ValueRange(lower=1, upper=1),
-        about="Local Argo 3.1 CDF-1 core file",
+        about="Local Argo 3.1 CDF-1 or CDF-2 core file",
       ),
     ],
   ).parse()

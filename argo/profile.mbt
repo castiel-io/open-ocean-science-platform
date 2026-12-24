@@ -117,6 +117,28 @@ fn File::parameter(
 }
 
 ///|
+/// Fields beginning with N_PROF share one record stride when it is
+/// unlimited. Fixed arrays advance by their own unpadded row width.
+fn File::advance(self : File, i : Int32, width : Int32) -> Int32 {
+  i * (if self.profile_stride == 0 { width } else { self.profile_stride })
+}
+
+///|
+fn Parameter::at_profile(
+  self : Parameter,
+  f : File,
+  i : Int32,
+  slots : Int32,
+) -> Parameter {
+  let offset = f.advance(i, slots * 4)
+  {
+    value: self.value + offset,
+    qc: self.qc + f.advance(i, slots),
+    uncertainty: self.uncertainty + offset,
+  }
+}
+
+///|
 fn rejected_reason(
   b : Bytes,
   i : Int32,
@@ -160,7 +182,8 @@ fn quality_code(c : Byte) -> Int32 {
 }
 
 ///|
-/// Read fixed-size fields of Argo 3.1 core profiles in a CDF-1 file.
+/// Read Argo 3.1 core profiles in CDF-1 or CDF-2. The profile axis may
+/// be fixed or the leading unlimited dimension; level counts stay fixed.
 /// A malformed layout or non-increasing accepted pressure fails the file.
 /// Profile exclusions and individual rejected slots remain inspectable.
 /// The file limit is 16 MiB, up to 16 profiles with at most 10,000 slots each.
@@ -206,15 +229,16 @@ pub fn read(data : Bytes) -> Array[Profile] raise {
   )
   let times = f.field("JULD_QC", 2, axis)
   let positions = f.field("POSITION_QC", 2, axis)
-  let p = f.parameter("PRES_ADJUSTED", "decibar")
-  let t = f.parameter("TEMP_ADJUSTED", "degree_Celsius")
-  let s = f.parameter("PSAL_ADJUSTED", "psu")
+  let pressure = f.parameter("PRES_ADJUSTED", "decibar")
+  let temperature = f.parameter("TEMP_ADJUSTED", "degree_Celsius")
+  let salinity = f.parameter("PSAL_ADJUSTED", "psu")
   let result : Array[Profile] = []
   for i in 0..<count {
-    let wmo = text(data, platform + i * 8, 8)
-    let cycle = be32(data, cycles + i * 4)
-    let mode = text(data, modes + i, 1)
-    let direction = text(data, directions + i, 1)
+    let wmo = text(data, platform + f.advance(i, 8), 8)
+    let cycle = be32(data, cycles + f.advance(i, 4))
+    let flag = f.advance(i, 1)
+    let mode = text(data, modes + flag, 1)
+    let direction = text(data, directions + flag, 1)
     guard wmo.length() >= 5 &&
       cycle >= 0 &&
       cycle < 99999 &&
@@ -230,18 +254,19 @@ pub fn read(data : Bytes) -> Array[Profile] raise {
       }
     }
     guard nonzero else { fail("invalid WMO number") }
-    let description = text(data, sampling + i * 256, 256)
+    let description = text(data, sampling + f.advance(i, 256), 256)
     guard !description.is_empty() else { fail("missing sampling scheme") }
     let scheme = description.split(":").to_array()[0].trim().to_owned()
     guard !scheme.is_empty() else { fail("missing sampling scheme") }
     for c in scheme {
       guard c >= ' ' && c <= '~' else { fail("invalid sampling scheme") }
     }
-    let lat = real64(data, lats + i * 8)
-    let lon = real64(data, lons + i * 8)
-    let juld = real64(data, dates + i * 8)
-    let time_qc = quality_code(data[times + i])
-    let position_qc = quality_code(data[positions + i])
+    let coord = f.advance(i, 8)
+    let lat = real64(data, lats + coord)
+    let lon = real64(data, lons + coord)
+    let juld = real64(data, dates + coord)
+    let time_qc = quality_code(data[times + flag])
+    let position_qc = quality_code(data[positions + flag])
     let levels : Array[Level] = []
     let rejected : Array[Rejected] = []
     let status = if mode != "D" {
@@ -253,19 +278,21 @@ pub fn read(data : Bytes) -> Array[Profile] raise {
       (time_qc == 1 || time_qc == 8)) {
       "excluded_location_time"
     } else {
+      let p = pressure.at_profile(f, i, slots)
+      let t = temperature.at_profile(f, i, slots)
+      let s = salinity.at_profile(f, i, slots)
       let mut prev = -1.0
       for j in 0..<slots {
-        let k = i * slots + j
         let l : Level = {
           index: j,
-          p_dbar: real32(data, p.value + k * 4),
-          t90_c: real32(data, t.value + k * 4),
-          sp: real32(data, s.value + k * 4),
-          p_error: real32(data, p.uncertainty + k * 4),
-          t_error: real32(data, t.uncertainty + k * 4),
-          sp_error: real32(data, s.uncertainty + k * 4),
+          p_dbar: real32(data, p.value + j * 4),
+          t90_c: real32(data, t.value + j * 4),
+          sp: real32(data, s.value + j * 4),
+          p_error: real32(data, p.uncertainty + j * 4),
+          t_error: real32(data, t.uncertainty + j * 4),
+          sp_error: real32(data, s.uncertainty + j * 4),
         }
-        if rejected_reason(data, k, p, t, s, l) is Some(reason) {
+        if rejected_reason(data, j, p, t, s, l) is Some(reason) {
           rejected.push({ index: j, reason, })
           continue
         }

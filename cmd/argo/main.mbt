@@ -2,7 +2,7 @@
 fn run() -> Unit raise {
   let args = @argparse.Command(
     "argo",
-    about="Read local Argo 3.1 CDF-1 profiles and emit JSON Lines.",
+    about="Read local Argo 3.1 CDF-1 or CDF-2 profiles and emit JSON Lines.",
     flags=[
       @argparse.FlagArg(
         "science",

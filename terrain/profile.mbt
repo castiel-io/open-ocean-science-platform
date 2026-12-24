@@ -140,7 +140,10 @@ pub fn profile(
   etopo~ : String? = None,
 ) -> Json raise {
   let rows = @argo.read(data) catch {
-    _ => raise Invalid("Expected an unpacked Argo 3.1 CDF-1 core profile.")
+    _ =>
+      raise Invalid(
+        "Expected an unpacked Argo 3.1 CDF-1 or CDF-2 core profile.",
+      )
   }
   associate(rows, coast, etopo)
 }
