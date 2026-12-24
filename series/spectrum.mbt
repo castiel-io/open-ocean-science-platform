@@ -96,7 +96,12 @@ fn wpm_header(fields : Array[StringView]) -> Unit raise {
 }
 
 ///|
-fn spectral_records(text : String, detail : Bool) -> Array[Json] raise {
+fn spectral_records(
+  text : String,
+  detail : Bool,
+  power~ : Bool = false,
+) -> Array[Json] raise {
+  let resource = Power::new()
   let rows = [Json::null()]
   let mut header = false
   let mut previous = -1
@@ -128,6 +133,10 @@ fn spectral_records(text : String, detail : Bool) -> Array[Json] raise {
       guard v >= 0 && v <= 999 else { fail("Invalid spectral density.") }
       density.push(if v == 999 { None } else { Some(v) })
     }
+    if power {
+      resource.record(utc, wave_power(density), detail)
+      continue
+    }
     let metrics = wave_moments(density)
     if metrics is Some(s) {
       valid += 1
@@ -157,6 +166,9 @@ fn spectral_records(text : String, detail : Bool) -> Array[Json] raise {
     }
   }
   guard count > 0 else { fail("No wave spectra.") }
+  if power {
+    return resource.finish("wave_power", "W/m", count)
+  }
   rows[0] = {
     "kind": "wave_spectra",
     "records": Json(count),

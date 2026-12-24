@@ -124,3 +124,17 @@ moon run cmd/series --target js -- --kind=tides --detail observed.json forecast.
 摘要的 `residual` 给出有效和缺测小时数，以及两组余水位各自的均值、总体标准差、最小值和最大值及其 UTC 时间。`hourly_pairs` 只计相隔一小时的连续有效点对。`max_hourly_change` 给出绝对变化最大的一对及其带符号差值（后减前），无相邻有效点时留空。极值和最大变化遇并列取最早时间，容差为 10⁻¹² 米。余水位也可能包含模型误差和测量误差，不能单独用于判定风暴增水。
 
 以 2024 年 3 月 1–7 日的 CO-OPS 站 1612340、8518750、8724580 和 9447130 为例，672 个站点小时中有 651 个有效、21 个缺测。连续有效点对共 636 对。用预报窗之前的数据独立拟合七分潮，逐时核对两种余水位及汇总值，命令行与浏览器模块输出一致。
+
+### 海上风能和波浪能
+
+```sh
+moon run cmd/series --target js -- --kind=wind-power --detail 44013h2024.txt
+moon run cmd/series --target js -- --kind=wave-power --detail 44013w2024.txt
+```
+
+解压 NDBC [标准气象表](https://www.ndbc.noaa.gov/data/historical/stdmet/44013h2024.txt.gz)和[非方向波谱](https://www.ndbc.noaa.gov/data/historical/swden/44013w2024.txt.gz)后分别运行。也可从[浏览器模块](browser.md#在浏览器本地计算)调用 `analyzeSeries`，使用同名的 `series` 选项和单个文件。首行给出单位、记录数、有效数、有效值等权平均、峰值及首次峰值 UTC 时刻。明细对缺测保留时间和空值。
+
+- [风功率密度](../series/energy.mbt)以气象表 WSPD 列的观测高度为准，逐条用 [ρU³/2](https://www.energy.gov/sites/prod/files/2015/05/f22/Enabling%20Wind%20Power%20Nationwide_18MAY2015_FINAL.pdf) 计算，单位 W/m²，缺测码 99。默认空气密度 1.225 kg/m³。没有做轮毂高度订正，也没有使用风机功率曲线。
+- 波谱逐频带累加 ρg S(f) Δf Cg，得[单位波峰长度的能流](https://repository.library.noaa.gov/view/noaa/9709/noaa_9709_DS1.pdf)，单位 W/m。海水密度 1,025 kg/m³。文件命令使用深水群速 g/(4πf)，与[波谱计算](#从浮标波谱复算波高和周期)共用带宽和缺测规则。MoonBit 函数 `wave_power(spectrum, depth_m=20)` 可用有限水深线性色散关系求各带群速。输入为 47 个可缺测的谱密度值，噪声带不参与。没有计入方向投影、破碎或装置转换损失。
+
+在 44013 站 2024 年样本中，52,665 条气象记录有 52,640 个有效风速，平均功率密度约 205.29 W/m²。17,424 条波谱的平均深水能流约 4.736 kW/m。逐条与独立风速计算、谱有效波高和能量周期法对照，最大绝对差分别小于 10⁻¹¹ W/m² 和 2 × 10⁻¹⁰ W/m。该比较验证公式，未检验站点是否满足深水条件。两个指标单位不同，均不表示可发电量。

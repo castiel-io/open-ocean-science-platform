@@ -297,6 +297,8 @@
 !/series/wave_events.mbt
 !/series/wave_events_wbtest.mbt
 !/series/spectrum.mbt
+!/series/energy.mbt
+!/series/energy_wbtest.mbt
 !/series/spectrum_wbtest.mbt
 !/series/enso.mbt
 !/series/heat.mbt

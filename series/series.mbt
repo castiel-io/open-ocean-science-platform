@@ -5,6 +5,8 @@
 /// - constituents: one station, seven vs twelve terms on common hours.
 /// - backtest: one hourly_height JSON per station, independent windows.
 /// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
+/// - wind-power: NDBC stdmet wind power density at sensor height.
+/// - wave-power: deep-water flux from NDBC WPM spectra.
 /// - wave-spectrum: NDBC historical WPM non-directional spectral density.
 /// - wave-events: NDBC stdmet, half-hourly or more frequent wave reports.
 /// - waves: NDBC historical stdmet text or period_s,depth_m,height_m CSV.
@@ -23,6 +25,8 @@ pub fn analyze(
     }
   }
   match (kind, texts) {
+    ("wind-power", [s]) => ndbc(s.trim(), detail, power=true)
+    ("wave-power", [s]) => spectral_records(s, detail, power=true)
     ("waves", [s]) => wave_records(s, detail)
     ("wave-spectrum", [s]) => spectral_records(s, detail)
     ("wave-events", [s]) => wave_events(s, detail)

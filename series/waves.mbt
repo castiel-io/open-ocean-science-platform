@@ -66,9 +66,11 @@ fn words(s : StringView) -> Array[StringView] {
 fn ndbc(
   s : StringView,
   detail : Bool,
+  power~ : Bool = false,
   capture~ : ((Int32, String, Double?) -> Unit)? = None,
 ) -> Array[Json] raise {
   let rows = [Json::null()]
+  let resource = Power::new()
   let hs = Metric::new()
   let dp = Metric::new()
   let ap = Metric::new()
@@ -113,6 +115,12 @@ fn ndbc(
     }
     last_utc = utc
     count += 1
+    if power {
+      let u = decimal(fields[6])
+      guard u >= 0 && u <= 99 else { fail("Invalid wind speed.") }
+      resource.record(utc, wind_density(u), detail)
+      continue
+    }
     let height = hs.add(fields[8], utc, true)
     let dominant = dp.add(fields[9], utc, false)
     let average = ap.add(fields[10], utc, false)
@@ -142,6 +150,9 @@ fn ndbc(
     }
   }
   guard count > 0 else { fail("Empty stdmet file.") }
+  if power {
+    return resource.finish("wind_power", "W/m2", count)
+  }
   rows[0] = {
     "kind": "waves",
     "source": "ndbc",
