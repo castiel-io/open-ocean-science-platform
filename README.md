@@ -58,6 +58,8 @@ moon run cmd/catalog --target js --release -- --near=-179,0,600 --limit=0 ar_ind
 
 `file` 是相对 GDAC 的 `dac/` 目录的路径，`mode` 取自文件名前缀。目录只定位文件，时间、位置和各层的质量需要用原始剖面核查。查询不会下载观测文件。
 
+重复查询同一目录时，可向 [GridBuilder](catalog/grid.mbt) 分块传入解压后的内容，调用 `finish()` 建立内存索引。`grid.query(options)` 先筛 5° 网格，再逐条核对；`scanned` 只统计候选记录。`grid.counts()` 由南向北排列 36 行，每行自西向东 72 格，±180° 同归首列。`grid.unlocated` 单列缺位置或坐标越界的记录。索引保留全部记录，单次查询或内存有限时宜用流式扫描。
+
 ## 直接读取 Argo 文件
 
 准备 Node.js 24，将 Argo 浮标 5900400 的[第 1 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc)和[第 10 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc)保存到当前目录。

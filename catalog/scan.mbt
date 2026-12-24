@@ -62,6 +62,7 @@ pub struct Scanner {
   priv queue : @priority_queue.PriorityQueue[Candidate]
   priv pending : @buffer.Buffer
   priv commas : FixedArray[Int32]
+  priv mut tiles : FixedArray[Tile]?
   priv mut has_header : Bool
   priv mut scanned : Int32
   priv mut matched : Int32
@@ -124,6 +125,7 @@ pub fn Scanner::new(
     queue: @priority_queue.PriorityQueue([]),
     pending: @buffer.Buffer(),
     commas: FixedArray::make(7, 0),
+    tiles: None,
     has_header: false,
     scanned: 0,
     matched: 0,
@@ -151,7 +153,11 @@ fn period(start : String?, end : String?) -> (Double?, Double?) raise {
 let header : Bytes = b"file,date,latitude,longitude,ocean,profiler_type,institution,date_update"
 
 ///|
-fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
+fn Scanner::row(
+  self : Scanner,
+  raw : BytesView,
+  ordinal~ : Int32 = 0,
+) -> Unit raise {
   let line = raw.strip_suffix(b"\r").unwrap_or(raw)
   if line.length() == 0 {
     return
@@ -202,6 +208,11 @@ fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
   }
   guard self.scanned < 2147483647 else { fail("too many index records") }
   self.scanned += 1
+  if self.tiles is Some(tiles) {
+    let index = if mapped { cell(lon, lat) } else { UNLOCATED }
+    tiles[index].append(self.scanned, line)
+    return
+  }
   if self.id is Some(id) && id[:] != key.wmo {
     return
   }
@@ -241,9 +252,11 @@ fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
   if self.limit == 0 {
     return
   }
-  // The heap root is the latest retained row. A later tie cannot replace it.
+  // Tile order can differ from file order, even for a tied timestamp.
+  let sequence = if ordinal == 0 { self.scanned } else { ordinal }
   if self.queue.length() == self.limit {
-    if self.queue.peek() is Some(last) && stamp >= last.stamp {
+    if self.queue.peek() is Some(last) &&
+      (stamp > last.stamp || (stamp == last.stamp && sequence >= last.sequence)) {
       return
     }
     ignore(self.queue.pop())
@@ -281,7 +294,7 @@ fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
     wrapped,
     distance_km,
   }
-  self.queue.push({ stamp, sequence: self.scanned, item, })
+  self.queue.push({ stamp, sequence, item, })
 }
 
 ///|
