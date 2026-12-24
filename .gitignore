@@ -134,3 +134,9 @@
 !/catalog/scan.mbt
 !/catalog/fields.mbt
 !/catalog/scan_wbtest.mbt
+!/catalog/query.mbt
+!/catalog/query_wbtest.mbt
+!/cmd/catalog/
+/cmd/catalog/*
+!/cmd/catalog/moon.pkg
+!/cmd/catalog/main.mbt

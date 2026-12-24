@@ -52,6 +52,10 @@ pub struct Scanner {
   priv bounds : @profiles.Box?
   priv area : @profiles.Near?
   priv id : Bytes?
+  priv cycle : Int32?
+  priv descending : Bool?
+  priv changed_from : Double?
+  priv changed_to : Double?
   priv lower : Double?
   priv upper : Double?
   priv limit : Int32
@@ -71,6 +75,10 @@ pub fn Scanner::new(
   box~ : @profiles.Box? = None,
   near~ : @profiles.Near? = None,
   wmo~ : String? = None,
+  cycle~ : Int32? = None,
+  direction~ : String? = None,
+  changed_from~ : String? = None,
+  changed_to~ : String? = None,
   start~ : String? = None,
   end~ : String? = None,
   limit~ : Int32 = 100,
@@ -91,21 +99,25 @@ pub fn Scanner::new(
       Some(bytes)
     }
   }
-  let lower = match start {
+  if cycle is Some(n) && (n < 0 || n > 99999) {
+    fail("invalid cycle")
+  }
+  let descending = match direction {
     None => None
-    Some(text) => Some(boundary(text, false))
+    Some("A") => Some(false)
+    Some("D") => Some(true)
+    _ => fail("expected A or D")
   }
-  let upper = match end {
-    None => None
-    Some(text) => Some(boundary(text, true))
-  }
-  if lower is Some(a) && upper is Some(b) && a > b {
-    fail("reversed time interval")
-  }
+  let (lower, upper) = period(start, end)
+  let (changed_from, changed_to) = period(changed_from, changed_to)
   {
     bounds: box,
     area: near,
     id,
+    cycle,
+    descending,
+    changed_from,
+    changed_to,
     lower,
     upper,
     limit,
@@ -117,6 +129,22 @@ pub fn Scanner::new(
     matched: 0,
     closed: false,
   }
+}
+
+///|
+fn period(start : String?, end : String?) -> (Double?, Double?) raise {
+  let lower = match start {
+    None => None
+    Some(text) => Some(boundary(text, false))
+  }
+  let upper = match end {
+    None => None
+    Some(text) => Some(boundary(text, true))
+  }
+  if lower is Some(a) && upper is Some(b) && a > b {
+    fail("reversed time interval")
+  }
+  (lower, upper)
 }
 
 ///|
@@ -156,7 +184,7 @@ fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
   let y = line[c[1] + 1:c[2]]
   let x = line[c[2] + 1:c[3]]
   let updated = line[c[6] + 1:]
-  ignore(timestamp(updated))
+  let revision = timestamp(updated)
   let dated = date.length() != 0
   let stamp = if dated { timestamp(date) } else { 100000000000000.0 }
   guard (y.length() == 0) == (x.length() == 0) else {
@@ -175,6 +203,18 @@ fn Scanner::row(self : Scanner, raw : BytesView) -> Unit raise {
   guard self.scanned < 2147483647 else { fail("too many index records") }
   self.scanned += 1
   if self.id is Some(id) && id[:] != key.wmo {
+    return
+  }
+  if self.cycle is Some(n) && n != key.cycle {
+    return
+  }
+  if self.descending is Some(d) && d != key.descending {
+    return
+  }
+  if self.changed_from is Some(a) && revision < a {
+    return
+  }
+  if self.changed_to is Some(b) && revision > b {
     return
   }
   if self.lower is Some(low) && (!dated || stamp < low) {

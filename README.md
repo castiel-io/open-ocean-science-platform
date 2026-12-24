@@ -42,6 +42,22 @@ moon run cmd/profile -- --near=-133,-32,100
 
 边界按西、南、东、北排列，西界大于东界时跨越 180° 经线。[半径查询](profiles/near.mbt)依次输入经度、纬度、半径（km），按半径 6,371 km 的球体算大圆距离，由近到远显示。默认查询仓库提供的两条剖面。[批量查询](profiles/near.mbt)可复用 5° 网格索引，默认只接收位置质量码 1，允许显式纳入估算位置（8）。[水层与地形核查](docs/浮标案例与验证.md#水层与地形核查)列出更多观测的独立对照。
 
+## 在全球目录里找观测文件
+
+把 [Argo GDAC 核心剖面索引](https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz) 保存到本地。以下命令用 Node.js 24 流式解压和查询，也可传入解压后的八列 `.txt` 文件。
+
+```sh
+moon run cmd/catalog --target js --release -- --wmo=5900400 --box=-135,-34,-132,-31 ar_index_global_prof.txt.gz
+moon run cmd/catalog --target js --release -- --start=2026-12-01 --end=2026-12-23 --box=170,-10,-170,10 --limit=200 ar_index_global_prof.txt.gz
+moon run cmd/catalog --target js --release -- --near=-179,0,600 --limit=0 ar_index_global_prof.txt.gz
+```
+
+[查询](catalog/scan.mbt)取各条件的交集。经纬框依次为西、南、东、北，西界大于东界时跨越 180° 经线。半径按经度、纬度、公里输入。还可用 `--cycle` 选周期、`--direction=A` 选上升或 `--direction=D` 选下沉。`--start`、`--end` 限定观测时间，`--changed-from`、`--changed-to` 限定文件更新时间，均按 UTC、含端点，接受 YYYY-MM-DD 或 YYYYMMDDhhmmss。
+
+首行 `catalog` 给出扫描、命中和实际返回条数。其余 `entry` 按观测时间从早到晚排列，同刻保持原顺序，缺时间的排最后。默认返回最早 100 条，`--limit` 可取 0–100000，0 仅统计。缺位置或坐标越界的条目不参与空间检索。经度超过 180° 且不超过 360° 时会换算并标记 `wrapped`。
+
+`file` 是相对 GDAC 的 `dac/` 目录的路径，`mode` 取自文件名前缀。目录只定位文件，时间、位置和各层的质量需要用原始剖面核查。查询不会下载观测文件。
+
 ## 直接读取 Argo 文件
 
 准备 Node.js 24，将 Argo 浮标 5900400 的[第 1 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc)和[第 10 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc)保存到当前目录。
