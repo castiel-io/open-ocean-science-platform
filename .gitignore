@@ -95,6 +95,16 @@
 /cmd/drift/*
 !/cmd/drift/moon.pkg
 !/cmd/drift/main.mbt
+!/docs/carbonate.md
+!/carbonate/
+/carbonate/*
+!/carbonate/moon.pkg
+!/carbonate/carbonate.mbt
+!/carbonate/carbonate_wbtest.mbt
+!/cmd/carbonate/
+/cmd/carbonate/*
+!/cmd/carbonate/moon.pkg
+!/cmd/carbonate/main.mbt
 !/cmd/cli/
 /cmd/cli/*
 !/cmd/cli/moon.pkg
