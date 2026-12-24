@@ -121,3 +121,8 @@
 !/browser/engine/engine.mbt
 !/browser/argo.mjs
 !/browser/worker.mjs
+!/analysis/
+/analysis/*
+!/analysis/moon.pkg
+!/analysis/summary.mbt
+!/analysis/summary_wbtest.mbt
