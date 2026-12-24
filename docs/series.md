@@ -110,3 +110,13 @@ moon run cmd/series --target js --release -- --kind=wave-spectrum --detail stati
 按各频带实际带宽 Δf 计算谱矩 mₙ = Σ fⁿ S(f) Δf。输出[谱有效波高](https://www.ndbc.noaa.gov/faq/wavecalc.shtml) Hm0 = 4√m₀、平均周期 Tm01 = m₀/m₁、过零周期估计 Tm02 = √(m₀/m₂)。波高单位为米，周期为秒。全零谱的波高为零，周期留空。摘要对完整记录等权平均。
 
 `peaks_hz` 保留所有并列最高谱密度的中心频率。仅在峰值唯一时输出 `peak_hz` 和峰值周期 `tp_s`。公开谱常已舍入，不能从并列峰中还原舍入前的主峰。[示例数据](https://www.ndbc.noaa.gov/data/historical/swden/44013w2024.txt.gz)解压后可直接运行。
+
+### 逐小时余水位和最大变化
+
+```sh
+moon run cmd/series --target js -- --kind=tides --detail observed.json forecast.json
+```
+
+[余水位](../series/tides.mbt)按实测水位减预报水位计算（米）。`official_residual_m` 使用 CO-OPS 预报，`model_residual_m` 使用预报窗前的实测数据拟合的七分潮模型。正值表示实测偏高，与原有 `bias_m` 的符号约定相反。两组结果均只使用预报时段内通过质量检查的整点实测，缺测时逐时结果留空。
+
+摘要的 `residual` 给出有效和缺测小时数，以及两组余水位各自的均值、总体标准差、最小值和最大值及其 UTC 时间。`hourly_pairs` 只计相隔一小时的连续有效点对。`max_hourly_change` 给出绝对变化最大的一对及其带符号差值（后减前），无相邻有效点时留空。极值和最大变化遇并列取最早时间，容差为 10⁻¹² 米。余水位也可能包含模型误差和测量误差，不能单独用于判定风暴增水。

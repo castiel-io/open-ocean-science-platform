@@ -223,6 +223,7 @@
 !/series/moon.pkg
 !/series/series.mbt
 !/series/tides.mbt
+!/series/residual_wbtest.mbt
 !/series/rolling.mbt
 !/series/paired.mbt
 !/series/paired_wbtest.mbt
