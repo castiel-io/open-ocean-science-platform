@@ -42,3 +42,8 @@
 /cmd/enso/*
 !/cmd/enso/moon.pkg
 !/cmd/enso/main.mbt
+!/seawater/
+/seawater/*
+!/seawater/moon.pkg
+!/seawater/depth.mbt
+!/seawater/depth_wbtest.mbt

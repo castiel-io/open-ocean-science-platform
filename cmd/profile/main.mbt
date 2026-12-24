@@ -36,7 +36,10 @@ fn read_profile(csv : String, wmo : String) -> Cast raise {
     lon = x
     lat = y
     let index = @string.parse_int(cells[3])
-    let depth_m = @string.parse_double(cells[13])
+    let pressure = @string.parse_double(cells[6])
+    guard @seawater.depth_m(pressure, lat) is Some(depth_m) else {
+      fail("invalid pressure")
+    }
     sound.push({
       level: index,
       depth_m,
