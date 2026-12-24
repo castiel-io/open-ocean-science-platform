@@ -1,0 +1,6 @@
+import {
+  "castiel-io/tethys/climate",
+  "moonbitlang/core/argparse",
+}
+
+pkgtype(kind: "executable")

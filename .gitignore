@@ -33,3 +33,12 @@
 !/profiles/moon.pkg
 !/profiles/window.mbt
 !/profiles/window_wbtest.mbt
+!/climate/
+/climate/*
+!/climate/moon.pkg
+!/climate/phases.mbt
+!/climate/phases_wbtest.mbt
+!/cmd/enso/
+/cmd/enso/*
+!/cmd/enso/moon.pkg
+!/cmd/enso/main.mbt

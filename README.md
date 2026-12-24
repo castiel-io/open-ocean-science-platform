@@ -13,6 +13,7 @@
 ```sh
 moon run cmd/profile
 moon run cmd/waves
+moon run cmd/enso
 moon test
 ```
 
@@ -40,6 +41,16 @@ moon run cmd/waves -- --period 10 --height 0.1
 从 200 米水深处出发，指定规则波周期（秒）与波峰至波谷的高度（米）。默认算例中，波高从 0.100 米降至水深 20 米处的 0.092 米，再升至水深 2 米处的 0.135 米。群速先升后降，每米波峰宽度的能量通量保持约 98.05 W。
 
 [计算函数](waves/dispersion.mbt)求解有限水深的[线性波色散关系](https://coastalwiki.org/wiki/Shallow-water_wave_theory)，假设波浪垂直于等深线传播，海底缓变，无流、无耗散、无反射。密度取 1,025 kg/m³，重力加速度取 9.80665 m/s²。局部波高超过水深的 10% 或波长的 5% 时输出 NA。[测试](waves/dispersion_wbtest.mbt)覆盖深浅水极限和能量通量守恒。此模型未模拟破碎或实际海况。
+
+## 连续几个季节才标记暖段？
+
+```sh
+moon run cmd/enso -- --values=0.4,0.5,0.7,0.8,0.6,0.5,NA,-0.7,-0.6
+```
+
+上面是合成示例。每项代表一个三个月滑动季的指数值（°C），中心月逐月递进，缺失项用 NA 占位。连续至少五季达到 +0.5 °C 或更高时，整段标暖。冷段门槛为 −0.5 °C 或更低。示例中的第 2–6 季标暖，缺测后的两季未达到持续期要求。
+
+[分类函数](climate/phases.mbt)接受已发布的一位小数指数值。[测试](climate/phases_wbtest.mbt)覆盖阈值等号、断档和冷暖切换。用 1950 年 1 月至 2026 年 10 月的中心月核对 [NOAA ONI](https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/oni/v6/) 和 [RONI](https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/) 历史表，两套指数共 1,844 个分类与 2026 年 12 月 24 日所取表格的标色一致。两种指数在 157 季的标记不同。近期数值可能修订。该示例复算历史表分类，未从海温网格重算指数。
 
 ## 从一枚浮标看深海声速
 
