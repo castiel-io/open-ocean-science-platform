@@ -4,11 +4,11 @@ import { bytes } from "./argo.mjs";
 // Input order matches the command line. No URLs, automatic downloads or
 // implicit unit conversions. Validate the whole batch before returning rows.
 export async function analyzeSeries({series, files, detail = false}) {
-  if (!["waves", "tides", "enso", "heat", "backtest"].includes(series) || typeof detail !== "boolean") {
-    throw new TypeError("Expected waves, tides, backtest, enso or heat and a boolean detail flag.");
+  if (!["waves", "wave-events", "tides", "enso", "heat", "backtest"].includes(series) || typeof detail !== "boolean") {
+    throw new TypeError("Expected waves, wave-events, tides, backtest, enso or heat and a boolean detail flag.");
   }
   if (!Array.isArray(files) || (series === "backtest" ? files.length < 1 || files.length > 8
-      : files.length !== (series === "waves" ? 1 : 2))) throw new Error("Wrong series file count.");
+      : files.length !== (series === "waves" || series === "wave-events" ? 1 : 2))) throw new Error("Wrong series file count.");
   const inputs = await Promise.all(Array.from(files, file => bytes(file, 8 * 1024 * 1024)));
   const rows = [];
   const error = runSeries(series, inputs, detail, line => rows.push(JSON.parse(line)));

@@ -3,6 +3,7 @@
 /// per prediction, sea state, wave case or paired season, in input order.
 /// - backtest: one hourly_height JSON per station, independent windows.
 /// - tides: CO-OPS hourly_height, then hourly predictions (JSON).
+/// - wave-events: NDBC stdmet, half-hourly or more frequent wave reports.
 /// - waves: NDBC historical stdmet text or period_s,depth_m,height_m CSV.
 /// - enso: CPC ONI v6 page, then RONI v6 page (HTML).
 /// - heat: annual 0–700 m and 0–2000 m basin heat tables, in that order.
@@ -19,6 +20,7 @@ pub fn analyze(
   }
   match (kind, texts) {
     ("waves", [s]) => wave_records(s, detail)
+    ("wave-events", [s]) => wave_events(s, detail)
     ("tides", [observed, predicted]) =>
       tide_records(observed, predicted, detail)
     ("enso", [oni, roni]) => season_records(oni, roni, detail)

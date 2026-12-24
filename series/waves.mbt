@@ -63,7 +63,11 @@ fn words(s : StringView) -> Array[StringView] {
 /// WVHT is significant height. No conversion to regular-wave power is made.
 /// Summaries use arithmetic means of available samples, independently per
 /// field. The direction is the origin of the dominant waves in degrees true.
-fn ndbc(s : StringView, detail : Bool) -> Array[Json] raise {
+fn ndbc(
+  s : StringView,
+  detail : Bool,
+  capture~ : ((Int32, String, Double?) -> Unit)? = None,
+) -> Array[Json] raise {
   let rows = [Json::null()]
   let hs = Metric::new()
   let dp = Metric::new()
@@ -115,6 +119,9 @@ fn ndbc(s : StringView, detail : Bool) -> Array[Json] raise {
     let direction = digits(fields[11])
     guard direction <= 360 || direction == 999 else {
       fail("Invalid NDBC wave direction.")
+    }
+    if capture is Some(record) {
+      record(tick, utc, height)
     }
     if direction != 999 {
       directions += 1

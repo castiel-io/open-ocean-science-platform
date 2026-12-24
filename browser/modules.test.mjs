@@ -115,3 +115,22 @@ test("surface operations agree on the seam and preserve holes", () => {
   mesh.heights_m[4] = NaN;
   assert.throws(() => surface(mesh), /finite/);
 });
+
+test("wave events use valid observation times and exclude regular-wave CSV", async () => {
+  const station = new Blob([[
+    "#YY MM DD hh mm WDIR WSPD GST WVHT DPD APD MWD PRES ATMP WTMP DEWP VIS TIDE",
+    "#yr mo dy hr mn degT m/s m/s m sec sec degT hPa degC degC degC mi ft",
+    ...[["00 00", 4], ["00 10", 99], ["00 30", 4], ["01 10", 4]].map(
+      ([time, height]) => "2024 03 01 " + time + " 1 1 1 " + height + " 99 99 999 1 1 1 1 1 1"
+    )
+  ].join("\n")]);
+  const request = {series: "wave-events", files: [station]};
+  const rows = await analyzeSeries({...request, detail: true});
+  assert.deepEqual(await analyzeSeries(request), [rows[0]]);
+  assert.equal(rows[0].valid_count, 3);
+  assert.equal(rows[0].threshold_m, 4);
+  assert.deepEqual(rows.slice(1).map(row => row.span_min), [30, 0]);
+  await assert.rejects(analyzeSeries({...request, files: [station, station]}));
+  const csv = new Blob(["period_s,depth_m,height_m\n10,20,0.1"]);
+  await assert.rejects(analyzeSeries({...request, files: [csv]}));
+});

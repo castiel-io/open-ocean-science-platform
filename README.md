@@ -259,6 +259,7 @@ moon run cmd/profile -- --near=-133,-32,100 --angle 5
 moon run cmd/series --target js -- --kind=tides observed.json forecast.json
 moon run cmd/series --target js -- --kind=backtest --detail station-a.json station-b.json
 moon run cmd/series --target js -- --kind=waves --detail station.txt
+moon run cmd/series --target js -- --kind=wave-events --detail station.txt
 moon run cmd/series --target js -- --kind=waves regular.csv
 moon run cmd/series --target js -- --kind=enso oni.html roni.html
 moon run cmd/series --target js -- --kind=heat --detail h700.txt h2000.txt
@@ -269,6 +270,7 @@ moon run cmd/series --target js -- --kind=heat --detail h700.txt h2000.txt
 - 水位依次传入 CO-OPS 的 `hourly_height` 实测 JSON 和连续整点预报 JSON。请在下载时核对同站、同基准面、GMT 和米制，预报文件本身缺少这些标识。只用预报窗口之前的合格水位拟合，按同一批有效整点分别评估模型和官方预报。
 - `backtest` 可同时读 1–8 个不同站的整点实测文件。各站从首个 UTC 时刻起，用前 32 天拟合并检验下一周，按周滑动。时段至少 39 天，缺测不挤压时间轴。`test_offset_hours` 从本站起点计，`tail_hours` 是末尾未满一周的小时数。站内误差按参与评估的小时汇总，无可用周时返回空值。
 - 海浪可读 NDBC 历史标准气象表（18 列）。有效波高、主导周期、平均周期和波向分别计数，缺测保留为空。规则波另用表头为 `period_s,depth_m,height_m` 的 CSV 计算波长、波速和能流，不将浮标有效波高当作规则波高。
+- `wave-events` 读取单站 NDBC 表，适用于正常波高采样间隔不超过 30 分钟的记录。阈值取本批有效波高的第 95 百分位（升序第 ⌈0.95 × N⌉ 项），等于阈值也计入。相邻有效观测间隔超过 30 分钟或波高低于阈值时分段，缺测不作零值。`span_min` 是首末达标点的时间差，单点为 0。该统计不代表风暴持续时间或预警等级。
 - 年度热含量依次传入 [NOAA 全球海盆表](https://www.ncei.noaa.gov/access/global-ocean-heat-content/basin_heat_data.html)的 0–700 m 和 0–2,000 m 文件。表头不含深度，请核对顺序。结果分别给出全球、南北半球在完整时段与共同年份的首末差和等权线性趋势。年度值和标准误换算为 ZJ，趋势单位为 ZJ/年。两个深度范围重叠，不能相加。
 - 气候依次传入 CPC 的 ONI v6、RONI v6 两份 HTML 表。按中心月配对，分别标记连续冷暖季，统计分类不同的季节数。网页结构或覆盖期不符时请核对输入。
 
