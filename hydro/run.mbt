@@ -68,6 +68,8 @@ pub fn run(
   flow : String,
   section~ : String = "",
   front~ : String = "",
+  between~ : String = "",
+  sigma~ : String = "",
 ) -> Array[Json] raise {
   let w = parse_window(window)
   let grid = if section.is_empty() {
@@ -82,6 +84,16 @@ pub fn run(
       raise @pipeline.Invalid("A front threshold requires section depths.")
     }
     Some(criterion(front))
+  }
+  let blend = if between.is_empty() && sigma.is_empty() {
+    None
+  } else {
+    guard grid is Some(_) && !between.is_empty() && !sigma.is_empty() else {
+      raise @pipeline.Invalid(
+        "Horizontal interpolation requires section, between and sigma.",
+      )
+    }
+    Some(blend_settings(between, sigma, files.length()))
   }
   let request = if flow.is_empty() {
     None
@@ -117,6 +129,11 @@ pub fn run(
     let sites = transect(rows, converted, depths, files.length())
     for i, site in sites {
       result.push(section_row(site, i, depths))
+    }
+    if blend is Some(cfg) {
+      for row in between_rows(sites, depths, cfg) {
+        result.push(row)
+      }
     }
     if rule is Some(limit) {
       for row in front_rows(sites, depths, limit) {

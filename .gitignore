@@ -243,6 +243,8 @@
 !/hydro/flow.mbt
 !/hydro/flow_wbtest.mbt
 !/hydro/run.mbt
+!/hydro/between.mbt
+!/hydro/between_wbtest.mbt
 !/hydro/section.mbt
 !/hydro/section_wbtest.mbt
 !/hydro/front.mbt

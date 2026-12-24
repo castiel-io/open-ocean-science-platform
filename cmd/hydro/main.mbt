@@ -29,6 +29,16 @@ fn run() -> Unit raise {
         about="Section along 2..32 ordered files. Supply 1..64 increasing depths in metres.",
       ),
       @argparse.OptionArg(
+        "between",
+        long="between",
+        about="Interpolate a section. Specify field,max_km,fractions, e.g. ct,200,0.25,0.5,0.75. Requires --sigma.",
+      ),
+      @argparse.OptionArg(
+        "sigma",
+        long="sigma",
+        about="One nonnegative standard uncertainty per file at section depths, in the units of --between. Assumes uncorrelated stations.",
+      ),
+      @argparse.OptionArg(
         "front",
         long="front",
         about="Screen adjacent stations at section depths, e.g. ct,0.005. Absolute threshold per km for ct, sa, rho or sigma0.",
@@ -52,6 +62,8 @@ fn run() -> Unit raise {
   }
   let window = option(args.values.get("window"))
   let section = option(args.values.get("section"))
+  let between = option(args.values.get("between"))
+  let sigma = option(args.values.get("sigma"))
   let front = option(args.values.get("front"))
   let flow = option(args.values.get("flow"))
   let atlas = @localatlas.read_atlas(option(args.values.get("atlas")))
@@ -67,7 +79,16 @@ fn run() -> Unit raise {
     remaining -= data.length()
     files.push(data)
   }
-  let result = @water.run(files, atlas, window, flow, section~, front~)
+  let result = @water.run(
+    files,
+    atlas,
+    window,
+    flow,
+    section~,
+    front~,
+    between~,
+    sigma~,
+  )
   for row in result {
     println(row.stringify())
   }
