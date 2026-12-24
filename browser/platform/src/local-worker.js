@@ -1,7 +1,7 @@
 // All study data stays in the page's dedicated local worker.
 const decode=b=>Uint8Array.fromBase64?Uint8Array.fromBase64(b):Uint8Array.from(atob(b),c=>c.charCodeAt(0))
 const unpack=b=>new Response(new Blob([decode(b)]).stream().pipeThrough(new DecompressionStream('gzip'))).blob()
-let localSession,atlas,wasm,batch,ready,atlasTask
+let localSession,atlas,wasm,batch,ready,atlasTask,originalFiles
 async function loadAtlas(){
   if(localSession)return
   const source=headers.remote?await remoteAtlas(headers.remote):
@@ -83,7 +83,7 @@ async function verify(rows){
   }finally{if(pool)await pool.close()}
   return {checked,worst,wasm:!!wasm,fields:7,parallel:workers>1,workers,chunks}
 }
-async function analyzeData(files,prepared){
+async function analyzeData(files,prepared,originalsIn=files){
   const result=prepared?JSON.parse(await (await unpack(prepared)).text()):await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
   const check=await verify(result)
   const profiles=[],lookup=new Map(),quality=[],deltas=[]
@@ -98,7 +98,7 @@ async function analyzeData(files,prepared){
       lookup.get(key)?.rows.push({z:r.depth_m,t:r.ct_c,s:r.sa_g_kg,rho:r.rho_kg_m3,c:r.speed_m_s,p:r.p_dbar,level:r.level,sigma:r.sigma0_kg_m3,alpha:r.alpha,beta:r.beta,t90:r.t90_c,sp:r.sp})
     }else if(r.kind==='delta')deltas.push(r)
   }
-  batch=files
+  batch=files;originalFiles=originalsIn
   lastStudy=null
   const originals=new Map(trackText.split('\n').map(line=>[line.split(',')[0].split('/').pop(),line]))
   const lines=['file,date,latitude,longitude,ocean,profiler_type,institution,date_update']
@@ -117,8 +117,23 @@ async function dispatch(d){
   const backend=await ready
   switch(d.action){
     case 'init':return {backend,builtin:true,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])),demo.prepared)}
-    case 'fileAt':return batch[d.index||0]
-    case 'files':return analyzeData(d.files)
+    case 'fileAt':return originalFiles[d.index||0]
+    case 'hdf':{
+      const bytes=new Uint8Array(await d.file.arrayBuffer())
+      if(!TethysHDF.detect(bytes))throw Error('文件不含可识别的 HDF5 数据。')
+      return gridVariable(bytes,d.name,d.unit)
+    }
+    case 'files':{
+      const files=[]
+      let total=0
+      for(const file of d.files){
+        const converted=await TethysHDF.argo(file)
+        total+=converted.size
+        if(total>64*1024*1024)throw Error('核心数据解压后合计超过 64 MiB，请分批导入。')
+        files.push(converted)
+      }
+      return analyzeData(files,null,d.files)
+    }
     case 'index':return openDirectory(d.file,d.kind)
     case 'search':return queryCatalog(d)
     case 'cache':{

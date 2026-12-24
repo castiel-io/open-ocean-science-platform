@@ -50,11 +50,15 @@ export async function inputs(download = false) {
     const {url} = remote[key]
     headers[key] = gzipSync(await readInput(atlas, name, url, hash, download), {level: 7}).toString('base64')
   }
-  for (const { path, sha256 } of profiles) {
-    const name = basename(path)
-    const data = await readInput(input, name, 'https://data-argo.ifremer.fr/dac/' + path, sha256, download)
-    demo.names.push(name)
-    demo.files.push(data.toString('base64'))
+  // Bound simultaneous requests and preserve the manifest's station order.
+  for (let offset = 0; offset < profiles.length; offset += 4) {
+    const group = profiles.slice(offset, offset + 4)
+    const files = await Promise.all(group.map(({path, sha256}) =>
+      readInput(input, basename(path), 'https://data-argo.ifremer.fr/dac/' + path, sha256, download)))
+    group.forEach(({path}, i) => {
+      demo.names.push(basename(path))
+      demo.files.push(files[i].toString('base64'))
+    })
   }
   return { headers, demo }
 }

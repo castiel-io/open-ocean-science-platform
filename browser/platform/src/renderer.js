@@ -29,7 +29,7 @@ function ready(p){
   gl.useProgram(p)
   const loc=n=>gl.getUniformLocation(p,n)
   samplers.forEach((n,i)=>gl.uniform1i(loc(n),i))
-  return {p,modeBand:loc('modeBand'),seabed:loc('seabed'),profileView:loc('profileView'),receiver:loc('receiver'),tip:loc('tip'),playhead:loc('playhead'),site:loc('site'),waveSettings:loc('waveSettings'),traceAnim:loc('traceAnim'),flags:loc('flags'),seaTime:loc('seaTime'),radius:loc('R'),dig:loc('dig'),rot:loc('rot'),offset:loc('offset'),extent:loc('extent'),shift:loc('shift'),screen:loc('screen')}
+  return {p,bedCursor:loc('bedCursor'),modeBand:loc('modeBand'),seabed:loc('seabed'),profileView:loc('profileView'),receiver:loc('receiver'),tip:loc('tip'),playhead:loc('playhead'),site:loc('site'),waveSettings:loc('waveSettings'),traceAnim:loc('traceAnim'),flags:loc('flags'),seaTime:loc('seaTime'),radius:loc('R'),dig:loc('dig'),rot:loc('rot'),offset:loc('offset'),extent:loc('extent'),shift:loc('shift'),screen:loc('screen')}
 }
 function texture(unit,w,h,bytes,wrap=false){
   const tex=gl.createTexture()
@@ -168,18 +168,6 @@ function traces(){
 let flight=1,radius=localRadius,dig=1,yaw=-.30,pitch=.415,zoom=1,scale=1,renderPending=0,restTimer=0
 const matrix=new Float32Array(9),offset=new Float32Array(3),extent=new Float32Array(2),shift=new Float32Array(2)
 let receiverPoint,routeP,trackLine,tipPoint,sitePoints,trackPath
-function placeSites(entries){
-  const pts=[],a=Math.cos(siteLat),b=Math.sin(siteLat)
-  for(const p of entries){
-    if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue
-    const lon=(p.lon-siteLon)*Math.PI/180,lat=p.lat*Math.PI/180
-    const x=Math.sin(lon)*Math.cos(lat),y=Math.sin(lat),z=Math.cos(lon)*Math.cos(lat)
-    if(b*y+a*z>.99994)continue
-    pts.push(x,b*y+a*z,-a*y+b*z,21,3)
-  }
-  sitePoints?.dispose()
-  sitePoints=pts.length?geometry(pts,[3,2],gl.POINTS):null
-}
 function setTrajectory(path){
   trackLine?.dispose();trackLine=trackPath=null
   if(!path||path.length<2)return
@@ -217,7 +205,7 @@ function view(){
     offset.fill(0)
   }
   const aspect=stageW/stageH
-  const extra=clamp((bedUniform[2]-4600)*.00025,0,1.6)*dig
+  const extra=clamp((bedUniform[2]*(bedUniform[0]===1?soundDepthScale:1)-4600)*.00025,0,1.6)*dig
   const h=Math.max(1.22+extra*.52+.50*Math.max(0,pitch-.53)*dig,(1.22+.72*tilt)/aspect)/zoom
   extent.set([h*aspect,h])
   shift.set([.04*Math.sin(yaw)*tilt,(.30+extra*.46-.27*Math.max(0,pitch-.47)*dig)*tilt])
@@ -238,7 +226,8 @@ function use(u){
   }
   gl.uniform2f(u.site,siteLat,siteLon)
   gl.uniform2f(u.waveSettings,scene.waveHeight,scene.waveLength)
-  gl.uniform3f(u.traceAnim,scene.pulse,scene.source*soundDepthScale,scene.focus*soundDepthScale/4800)
+  gl.uniform3f(u.traceAnim,scene.cursorTime??scene.pulse,scene.source*soundDepthScale,scene.focus*soundDepthScale/4800)
+  if(u.bedCursor)gl.uniform3fv(u.bedCursor,bedCursor)
   if(u.modeBand)gl.uniform3fv(u.modeBand,modeBand)
   if(u.seabed)gl.uniform4fv(u.seabed,bedUniform)
   if(u.profileView)gl.uniform3f(u.profileView,profileMode,highlightBed,soundDepthScale)
@@ -272,9 +261,11 @@ function render(now=performance.now(),updateUI=true){
   const distant=radius<=35
   if(distant){
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-    use(fullP);gl.drawArrays(gl.TRIANGLES,0,3)
+    use(fullP)
+    GeoGrid.bind(gl,fullP.p,topic==='variable'?cfData:null,cfSettings.row,radius)
+    gl.drawArrays(gl.TRIANGLES,0,3)
     gl.disable(gl.BLEND)
-  }
+  }else GeoGrid.hide()
   gl.enable(gl.DEPTH_TEST)
   if(!dig&&!distant){use(globeP);sphere()}
   if(dig>0){use(waterP);wall()}
@@ -299,6 +290,7 @@ function render(now=performance.now(),updateUI=true){
   gl.depthMask(true);gl.disable(gl.BLEND)
   drawMotion()
   if(!updateUI)return
+  projectSites()
   const q=1-offset[2]/6.8
   const px=((offset[0]/q+shift[0])/extent[0]+1)*stageW*.5
   const py=(1-(offset[1]/q+shift[1])/extent[1])*stageH*.5
@@ -371,7 +363,8 @@ function schedule(){
 function drawFrame(now){
   renderPending=0
   if(document.hidden||gl.isContextLost())return
-  if(level!==targetLevel){
+  if(focusFlight)centerPicked(now)
+  else if(level!==targetLevel){
     const dt=lastFrame===null||now-lastFrame>60?16.67:clamp(now-lastFrame,1,34)
     const delta=targetLevel-level
     const turn=Math.hypot(globeYaw,globeLat-siteLat)
@@ -417,7 +410,7 @@ function suspendSurface(){
   nextWave=0
 }
 function interact(){
-  let pinch=0
+  let pinch=0,tap=null
   const active=new Map()
   function reset(){
     targetLevel=1;setLevel(1);yaw=-.30;pitch=.415
@@ -445,12 +438,17 @@ function interact(){
     redraw()
   }
   canvas.onpointerdown=e=>{
-    finishReveal()
+    finishReveal();interruptFocus()
+    tap=!active.size&&e.button===0&&targets.length?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
     active.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId)
     if(active.size===2)pinch=distance()
   }
   canvas.onpointermove=e=>{
-    if(!active.has(e.pointerId))return
+    if(!active.has(e.pointerId)){if(!active.size)hoverSite(e);return}
+    if(tap){
+      if(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<(e.pointerType==='touch'?8:4))return
+      tap=null
+    }
     const [x,y]=active.get(e.pointerId)
     active.set(e.pointerId,[e.clientX,e.clientY])
     if(active.size===2){let d=distance();magnify(d/pinch);pinch=d}
@@ -461,14 +459,25 @@ function interact(){
       orbit((e.clientX-x)*gain/Math.max(.42,Math.cos(globeLat)),(e.clientY-y)*gain)
     }else orbit((e.clientX-x)/stageW*1.9,(e.clientY-y)/stageH*1.24)
   }
-  canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>active.delete(e.pointerId)
-  canvas.addEventListener('wheel',e=>{e.preventDefault();finishReveal();magnify(Math.exp(-e.deltaY*(e.deltaMode ? .04 : .001)))},{passive:false})
-  canvas.ondblclick=reset
+  canvas.onpointerleave=clearPin
+  canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+    active.delete(e.pointerId)
+    if(tap?.id===e.pointerId)tap=null
+  }
+  canvas.onpointerup=e=>{
+    active.delete(e.pointerId)
+    if(tap?.id!==e.pointerId)return
+    tap=null
+    const hits=hitSites(e)
+    if(hits.length)pickSite(hits,e)
+  }
+  canvas.addEventListener('wheel',e=>{e.preventDefault();finishReveal();interruptFocus();magnify(Math.exp(-e.deltaY*(e.deltaMode ? .04 : .001)))},{passive:false})
+  canvas.ondblclick=()=>{interruptFocus();reset()}
   window.onkeydown=e=>{
     if(e.target.closest('input,select,textarea,button,dialog')||e.ctrlKey||e.metaKey||e.altKey)return
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','0','+','=','-'].includes(e.key))return
     e.preventDefault()
-    finishReveal()
+    finishReveal();interruptFocus()
     switch(e.key){
       case 'ArrowLeft':orbit(-.04,0);break
       case 'ArrowRight':orbit(.04,0);break
@@ -515,6 +524,7 @@ async function start(){
     return data
   })().catch(()=>null)
   encoded.remove()
+  const pendingData=prepareData()
   const programs=[[quad,bakeWaves],[quad,bakeBed],[quad,bakeLighting],[quad,sky],[quad,'\n#define FULL_SPHERE\n'+globeFS],[globeVS,globeFS],[lidVS,globeFS],[waterVS,waterFS],[bedVS,bedFS],[rayVS,rayFS],[dotVS,dotFS],[routeVS,routeFS]].map(x=>program(...x))
   texture(0,256,256,Uint8Array.from({length:65536},()=>random()*256),true)
   texture(3,1024,1,temperature())
@@ -536,7 +546,7 @@ async function start(){
   if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL draw failed')
   message.hidden=true;document.body.dataset.ready='1'
   interact()
-  window.initDesk?.()
+  window.initDesk?.(pendingData)
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspendSurface();message.hidden=false;message.textContent='正在恢复图形设备…'})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())

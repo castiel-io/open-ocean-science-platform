@@ -19,7 +19,7 @@
   <aside id="controls" aria-label="场景与参数"></aside>
   <div id="center">
     <div id="stage"><div id="viewport">
-      <canvas tabindex="0" aria-label="可交互三维海洋。拖动旋转，滚轮缩放，双击复位"></canvas><canvas id="motion" aria-hidden="true" hidden></canvas>
+      <canvas tabindex="0" aria-label="可交互三维海洋。点光点查看剖面，拖动旋转，滚轮缩放，双击复位"></canvas><canvas id="motion" aria-hidden="true" hidden></canvas>
       <div class="toolbar">
         <button class="square" data-act="left" title="收起参数面板"><i data-icon="left"></i></button>
         <div class="segmented" id="camera">
@@ -32,12 +32,16 @@
         <button class="square" data-act="right" title="收起结果面板"><i data-icon="right"></i></button>
       </div>
       <div id="label" class="tag">Argo 5900400</div>
+      <div id="stationHint" hidden></div>
+      <div id="stationChoices" role="group" aria-label="附近的观测剖面" hidden></div>
+      <div id="gridLegend" hidden></div>
       <div id="loc"></div>
       <div id="pairLabel" hidden></div>
       <div class="legend"><div id="legendName"></div><div class="scale"></div><div id="scaleLabels"></div></div>
       <div id="scaleNote">52 × 44.8 km<br>纵向放大 5 倍</div>
       <div id="status" role="status">正在载入海洋剖面…</div>
       </div><div id="feature"></div>
+      <button type="button" id="showFeature" data-act="expand-chart" aria-controls="feature" hidden></button>
     </div>
     <div class="transport">
       <button data-act="play" id="play" aria-label="暂停"></button>

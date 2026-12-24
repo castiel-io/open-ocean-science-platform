@@ -6,9 +6,9 @@
 
 观测数据由国际 Argo 计划和参与该计划的各国项目免费采集和提供。Argo 是全球海洋观测系统的一部分。[Argo GDAC 数据集 DOI 10.17882/42182](https://doi.org/10.17882/42182) · [数据致谢说明](https://argo.ucsd.edu/data/acknowledging-argo/)
 
-[剖面清单](profiles.json)按构建顺序记录相对于 [GDAC 数据目录](https://data-argo.ifremer.fr/dac/) 的路径及原始字节 SHA-256。示例保留未通过质控的文件，便于检查剔除原因。同一文件可能包含多个剖面。
+[剖面清单](profiles.json)按构建顺序记录相对于 [GDAC 数据目录](https://data-argo.ifremer.fr/dac/) 的路径及原始字节 SHA-256。示例保留未通过质控的文件，便于检查剔除原因。同一文件可能包含多个剖面。30 份文件共复核 3,067 个有效层。其中 31 条剖面各有至少两层可用观测，共 3,066 层，分布在 26 支浮标的 29 个站位。另有一条副剖面仅含一个有效层，参与物性复核，无法绘制连续剖面。黄海、东海和西澳陆架提供较浅的观测。马里亚纳海沟附近的模型中心水深超过 9,000 m，该浮标仅测至约 970 m。各站地形和坐标见[站位表](../modules/relief/SOURCES.md#覆盖范围)。
 
-[轨迹索引](tracks.txt)从 [GDAC 全球核心剖面目录](https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz) 中按上述 7 个浮标编号筛选，保留表头和 928 行目录记录。访问日期为 2026-12-24。只把时间递增且周期相邻的有效定位连成轨迹。轨迹位移速率不能直接当作海流速度。
+[轨迹索引](tracks.txt)从 [GDAC 全球核心剖面目录](https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz) 中按上述 27 个浮标编号筛选，保留表头和 2,458 行目录记录，其中包括样例中没有通过质控的浮标。目录提供位置和观测时间，只有清单中列出的周期附带原始剖面。目录快照日期为 2026-12-24。只把时间递增且周期相邻的有效定位连成轨迹。轨迹位移速率不能直接当作海流速度。
 
 盐度换算使用外部提供的 [GSW-C 数表](../../../docs/argo.md#从温盐压观测计算海水性质)。相关方法见 McDougall 与 Barker（2011），[Getting started with TEOS-10 and the Gibbs Seawater (GSW) Oceanographic Toolbox](https://www.teos-10.org/software.htm)。
 

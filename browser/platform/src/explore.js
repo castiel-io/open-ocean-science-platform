@@ -5,7 +5,7 @@ let queryValues={},catalogTrack=null,studyKind='batch',studyFormat='results',stu
 let terrainRefs={coast:null,etopo:null},variableFile=null,cfData=null,cfSettings={name:'TEMP_ADJUSTED',unit:'',row:0},seriesGroup=''
 const dataMenu=(id,label,options,value)=>'<label class="param">'+esc(label)+selectList(id,options,value,label)+'</label>'
 function catalogControls(){
-  const dirs=[['current','已加载剖面'],['demo','GDAC · 7 支浮标']].concat(directoryInfo?[['loaded','导入的目录']]:[])
+  const dirs=[['current','已加载剖面'],['demo','GDAC · 27 支浮标']].concat(directoryInfo?[['loaded','导入的目录']]:[])
   const formats=[['results','筛选结果 · JSON'],['cache','分块缓存 · BIN']]
   if(directoryInfo?.stats&&catalogSource==='loaded')formats.push(['patch','本次更新 · JSON'])
   return dataMenu('catSrc','目录来源',dirs,catalogSource)+dataMenu('catView','查询方式',[['list','站位筛选'],['track','重建浮标轨迹']],catalogView)+
@@ -68,7 +68,7 @@ async function searchDirectory(){
 function catalogResults(out,base){
   const [stats,...entries]=indexData||[{matched:base.profiles.length,scanned:base.profiles.length},...base.profiles]
   const info=catalogSource==='loaded'?directoryInfo:null
-  sourceText=catalogSource==='current'?'按当前批次筛选。完整轨迹可选 GDAC 目录。':catalogSource==='demo'?'Argo GDAC · 928 条目录记录，含 7 支浮标。':'目录只含定位信息，剖面分析需要对应的原始文件。'
+  sourceText=catalogSource==='current'?'按当前批次筛选。完整轨迹可选 GDAC 目录。':catalogSource==='demo'?'Argo GDAC · 2,458 条目录记录，含 27 支浮标。':'目录只含定位信息，剖面分析需要对应的原始文件。'
   out.metrics=[['扫描记录',stats.scanned??stats.total,'条'],['符合条件',stats.matched,'条'],['当前返回',entries.length,'条']]
   if(info?.blocks)out.metrics.push(['缓存块',info.blocks,'块'])
   if(info?.stats)for(const [k,n] of [['inserted','新增'],['replaced','替换'],['removed','移除'],['unchanged','未变']])out.metrics.push([n,info.stats[k],'条'])
@@ -145,14 +145,14 @@ function sectionResults(out){
       name:s.wmo+(s.cycle?' / '+s.cycle:''),points:s.levels.map((l,i)=>[comparison?l.delta?.[key]:l[key],l.depth_m,i>0&&(comparison?!s.levels[i-1].delta:s.levels[i-1][key]==null)]).filter(p=>Number.isFinite(p[0]))
     })).filter(s=>s.points.length)})).filter(c=>c.series.length)
   }
-  return out
+  return combinedStudy(out,jobOutput)
 }
 function dataBindings(){
   const on=(key,handler)=>{const n=el(key);if(n)n.onchange=()=>handler(n.value)}
-  on('cfFile',v=>{cfSettings.file=v;cfSettings.row=0;readVariable()})
-  on('cfName',v=>{cfSettings.name=v.trim();cfSettings.row=0;readVariable()})
+  on('cfFile',v=>{cfSettings={file:v,row:0,name:v==='custom'?'':'TEMP_ADJUSTED',unit:''};cfData=null;readVariable()})
+  on('cfName',v=>{cfSettings.name=v.trim();cfSettings.row=0;cfSettings.unit='';readVariable()})
   on('cfUnit',v=>{cfSettings.unit=v;readVariable()})
-  on('cfRow',v=>{cfSettings.row=clamp(Math.floor(+v||1)-1,0,cfData.shape[0]-1);el('cfRow').value=cfSettings.row+1;calculate()})
+  on('cfRow',v=>{if(!cfData?.shape)return;cfSettings.row=clamp(Math.floor(+v||1)-1,0,cfData.shape[0]-1);el('cfRow').value=cfSettings.row+1;calculate()})
   on('catSrc',v=>{readQuery();catalogSource=v;catalogMode='results';catalogTrack=indexData=null;panel();doDataAction('search')})
   on('catView',v=>{readQuery();catalogView=v;if(v==='track'){
     if(catalogSource==='current')catalogSource='demo'
@@ -183,34 +183,57 @@ function cfControls(){
   if(variableFile)files.unshift(['custom',variableFile.name])
   const units=[['','保持原单位'],['K','K'],['degree_Celsius','°C'],['Pa','Pa'],['dbar','dbar'],['m','m'],['km','km']]
   return dataMenu('cfFile','本地文件',files,cfSettings.file??'0')+
-    inp('cfName','变量名 · 留空查看文件签名',cfSettings.name)+
+    (cfData?.variables?.length?dataMenu('cfName','变量',cfData.variables.map(k=>[k,k]),cfSettings.name):
+      inp('cfName','变量名 · 留空自动识别',cfSettings.name))+
     dataMenu('cfUnit','输出单位',units,cfSettings.unit)+
     (cfData?.shape?.length===2?inp('cfRow','第几行 · 1–'+cfData.shape[0],cfSettings.row+1):'')
 }
 let cfVersion=0
 async function readVariable(){
-  const id=++cfVersion
+  const id=++cfVersion,previous=cfData
+  cfData=null
+  if(el('cfFile')){panel();calculate()}
   if(currentData?.localCast&&cfSettings.file!=='custom'){cfData={fileName:'请从顶部导入 NetCDF 文件',format:'—'};calculate();return}
   const file=cfSettings.file==='custom'?variableFile:await ask('fileAt',{index:Number(cfSettings.file||0)})
   if(!file||id!==cfVersion||topic!=='variable')return
-  const bytes=new Uint8Array(await file.arrayBuffer())
-  if(id!==cfVersion||topic!=='variable')return
   const {name,unit}=cfSettings
-  const r=JSON.parse(Extra.variable(bytes,name,name?unit:''))
-  cfData=r||{...JSON.parse(Extra.variable(bytes,'','')),error:true}
-  cfData.fileName=file.name
+  let next
+  try{
+    const sig=new Uint8Array(await file.slice(0,4).arrayBuffer())
+    if(sig[0]===67&&sig[1]===68&&sig[2]===70){
+      if(file.size>16777216)throw Error('经典 NetCDF 文件上限为 16 MiB。')
+      const bytes=new Uint8Array(await file.arrayBuffer())
+      next=JSON.parse(Extra.variable(bytes,name,name?unit:''))||{...JSON.parse(Extra.variable(bytes,'','')),error:true}
+    }else{
+      next=await ask('hdf',{file,name,unit})
+    }
+  }catch(e){
+    next={error:true,message:e.message,variables:previous?.variables,format:previous?.format||'—',size_bytes:file.size}
+  }
+  if(id!==cfVersion||topic!=='variable')return
+  cfData=next;cfData.fileName=file.name
+  if(next.name)cfSettings.name=next.name
   cfSettings.row=clamp(Math.floor(cfSettings.row)||0,0,(cfData?.shape?.[0]||1)-1)
   chartAt=0;panel();calculate()
+  if(next.grid)cameraTo(0)
 }
 function cfResults(out){
   sourceText='读取 CDF-1 / CDF-2 数值变量，保留原始缺测位置。此处不执行 Argo 质控。'
   if(!cfData){sourceText='正在读取变量…';return out}
   const c=cfData
-  if(c.error)sourceText='无法读取该变量，请核对名称和单位。仅支持 CDF-1 / 2 的一维或二维数值变量。'
+  if(c.format==='HDF5')sourceText='HDF5 数值变量 · '+(c.originalShape?.length>2?'前几维按原顺序展开为行。':'')+'缺测值保留为空。'
+  if(c.error)sourceText=c.message||'无法读取该变量，请核对名称和单位。经典 NetCDF 支持一维或二维数值变量。'
   out.metrics=[['容器',c.format,''],['文件',c.fileName,'']]
   out.download={variable:c}
-  if(!c.values){out.metrics.push(['文件大小',fmt(c.size_bytes/1024,1),'KiB']);return out}
-  out.metrics.push(['数组形状',c.shape.join(' × '),''],['缺测元素',c.missing,'个'],['原单位',c.source_units||'—',''],['缩放系数',c.scale_factor,''],['偏移量',c.add_offset,''])
+  if(c.error)out.extra='<section class="hint">'+esc(sourceText)+'</section>'
+  if(!c.values){if(c.size_bytes)out.metrics.push(['文件大小',fmt(c.size_bytes/1024,1),'KiB']);return out}
+  out.metrics.push(['数组形状',(c.originalShape||c.shape).join(' × '),''],['缺测元素',c.missing,'个'],['原单位',c.source_units||'—',''],['缩放系数',c.scale_factor,''],['偏移量',c.add_offset,''])
+  if(c.grid){
+    const g=c.grid
+    const lat=g.lat+g.dy*(cfSettings.row%g.ny)
+    out.metrics.push(['图层',Math.floor(cfSettings.row/g.ny)+1,'/ '+g.layers],['当前纬线',fmt(Math.abs(lat),4)+'°',lat<0?'S':lat>0?'N':''])
+    sourceText+=' 地球颜色表示当前层的有效值，白线标出所选纬度。'
+  }
   const cols=c.shape.at(-1),start=c.shape.length===2?cfSettings.row*cols:0
   const points=[],a=c.values
   let gap=true
@@ -226,10 +249,23 @@ function cfResults(out){
     for(const k of [...new Set([lo,hi])].sort((x,y)=>x-y)){points.push([k,a[start+k],gap||broken]);gap=false}
     gap=broken
   }
-  if(points.length)out.charts=[{title:c.name,xUnit:'下标',yUnit:c.units||'',series:[{name:c.name,points}]}]
-  else sourceText+=' 当前行无有效观测。'
+  if(points.length){
+    const chart={title:c.name,xUnit:'下标',yUnit:/^(degC|degrees?_Celsius)$/i.test(c.units)?'°C':c.units||'',series:[{name:c.name,points}]}
+    if(c.grid){
+      const g=c.grid,lat=g.lat+g.dy*(cfSettings.row%g.ny)
+      chart.title+=' · '+fmt(Math.abs(lat),4)+'°'+(lat<0?'S':lat>0?'N':'')
+      chart.xUnit='经度 (°E)'
+      for(const p of points)p[0]=g.lon+p[0]*g.dx
+      if(g.dx<0)chart.xy=true
+      chart.xFmt=x=>{
+        const lon=((x+540)%360)-180
+        return fmt(Math.abs(lon),4)+'°'+(Math.abs(lon)===180?'':lon<0?'W':lon>0?'E':'')
+      }
+    }
+    out.charts=[chart]
+  }else sourceText+=' 当前行无有效观测。'
   if(step>1)sourceText+=' 长曲线按区间保留极值，导出含所有元素。'
-  out.extra=table(['维度','长度'],c.axes.map((v,i)=>[v,c.shape[i]]))
+  out.extra=table(['维度','长度'],(c.originalAxes||c.axes).map((v,i)=>[v,(c.originalShape||c.shape)[i]]))
   return out
 }
 function showDataError(e){

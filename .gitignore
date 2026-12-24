@@ -513,6 +513,11 @@
 /browser/platform/src/*
 !/browser/platform/src/catalog-worker.js
 !/browser/platform/src/charts.js
+!/browser/platform/src/combined.js
+!/browser/platform/src/hdf.js
+!/browser/platform/src/grid-worker.js
+!/browser/platform/src/geo-grid.js
+!/browser/platform/src/picking.js
 !/browser/platform/src/data-ui.js
 !/browser/platform/src/desk.js
 !/browser/platform/src/explore.js
@@ -531,3 +536,7 @@
 !/browser/platform/test/interactive.py
 !/browser/platform/test/views.py
 !/browser/platform/test/web.mjs
+!/browser/platform/test/combined.mjs
+!/browser/platform/test/hdf.mjs
+!/browser/platform/test/grid.mjs
+!/browser/platform/test/globe.py

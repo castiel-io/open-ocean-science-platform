@@ -1,4 +1,4 @@
-"""Prepare 52 x 44.8 km patches for nine public Argo profiles. Only NOAA byte ranges go online."""
+"""Prepare 52 x 44.8 km patches for public Argo stations. Only NOAA byte ranges go online."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -12,15 +12,35 @@ CACHE.mkdir(parents=True, exist_ok=True)
 SERVER = 'https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/'
 # Public GDAC profile coordinates only. No runtime user inputs, local data files or URLs.
 SITES = {
-    '5900400/1': (-32.436,-133.408),
-    '5900400/10': (-32.215,-133.103),
-    '5900400/20': (-32.805,-134.371),
-    '5904468/1': (-66.007,0.058),
-    '5904676/1': (-48.277,79.77),
-    '6902746/1': (20.130,-60.140),
-    '6902746/10': (19.242,-59.534),
-    '6902757/1': (21.966,-59.597),
-    '6904086/1': (78.26371666666667,9.006555),
+    '5900400/1': (-32.436, -133.408, '南太平洋', 1),
+    '5900400/10': (-32.215, -133.103, '南太平洋', 1),
+    '5900400/20': (-32.805, -134.371, '南太平洋', 1),
+    '5904468/1': (-66.007, 0.058, '南大洋', 1),
+    '5904676/1': (-48.277, 79.77, '南印度洋', 1),
+    '6902746/1': (20.13, -60.14, '北大西洋', 1),
+    '6902746/10': (19.242, -59.534, '北大西洋', 1),
+    '6902757/1': (21.966, -59.597, '北大西洋', 1),
+    '6904086/1': (78.26371666666667, 9.006555, '北冰洋', 1),
+    '2901787/1': (35.539, 124.31, '黄海', 2),
+    '1902713/10': (31.165, 125.157, '东海', 2),
+    '2900823/17': (17.207, 116.946, '南海', 2),
+    '5900331/1': (31.955, 144.163, '西北太平洋', 2),
+    '5900131/9': (11.304, 142.518, '马里亚纳海沟', 2),
+    '4901071/6': (55.402000427246094, -175.96499633789062, '白令海', 2),
+    '5902235/1': (-0.03099999949336052, 165.27200317382812, '赤道太平洋', 2),
+    '5900608/20': (-19.276, 157.258, '珊瑚海', 2),
+    '3900594/1': (-18.020000457763672, -85.18800354003906, '东南太平洋', 2),
+    '5901189/96': (-18.788, 117.646, '西澳陆架', 2),
+    '2900269/79': (12.958, 88.072, '孟加拉湾', 2),
+    '2900162/57': (17.541, 63.031, '阿拉伯海', 2),
+    '1900325/1': (-24.387, 59.236000000000004, '西南印度洋', 2),
+    '6900295/28': (37.538000000000004, 5.027, '地中海', 2),
+    '6900194/10': (68.071, 1.383, '挪威海', 2),
+    '4900526/1': (57.801998138427734, -52.17100143432617, '拉布拉多海', 2),
+    '1900663/1': (0.162, -10.359, '赤道大西洋', 2),
+    '1900489/161': (-30.376, -25.065, '南大西洋', 2),
+    '6901971/1': (-58.156, -62.19400000000002, '德雷克海峡', 2),
+    '7900091/43': (-63.738, -39.249, '威德尔海', 2),
 }
 R = 6371.0
 RES = 240
@@ -51,9 +71,9 @@ def fetch(args):
     return raw
 
 
-def coords(lat,lon):
+def coords(lat,lon,region,spacing):
     # Local unit sphere with east, north and zenith axes, compatible with the globe mesh.
-    step=math.pi*R/(180*RES)
+    step=math.pi*R*spacing/(180*RES)
     w=2*round(26/(step*math.cos(math.radians(lat))))+1
     h=2*round(22.4/step)+1
     east=np.linspace(-26,26,w)[None,:]/R
@@ -146,13 +166,13 @@ def prepare():
         z=(-(1-fy)*top-fy*bottom).astype('<f4')
         h,w=z.shape
         assert z.min()>=-area.max()-0.001 and z.max()<=-area.min()+0.001
-        lat,lon=SITES[site]
+        lat,lon,region,_=SITES[site]
         print(site,w,h,'min, center, max:',z.min(),z[h//2,w//2],z.max())
-        payload[site]=dict(lat=lat,lon=lon,w=w,h=h)
+        payload[site]=dict(lat=lat,lon=lon,w=w,h=h,region=region)
         depths.extend(z.tobytes())
     metadata=dict(sha256=hashlib.sha256(depths).hexdigest(),sites=payload)
     (ROOT/'depth.f32').write_bytes(depths)
-    (ROOT/'sites.json').write_bytes((json.dumps(metadata,indent=2)+'\n').encode('utf8'))
+    (ROOT/'sites.json').write_bytes((json.dumps(metadata,indent=2,ensure_ascii=False)+'\n').encode('utf8'))
 
 
 if __name__=='__main__':

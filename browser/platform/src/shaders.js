@@ -5,6 +5,7 @@ precision highp sampler2D;
 uniform mat3 rot;
 uniform vec3 offset;
 uniform vec2 site,waveSettings,flags;
+uniform vec3 bedCursor;
 uniform vec3 traceAnim,modeBand;
 uniform vec4 seabed; // mode (0 demo, 1 regional relief, 2 flat), min, max, model depth
 uniform vec3 profileView; // 0 illustrative, 1 observed, 2 side by side, and illuminated depth
@@ -38,7 +39,7 @@ vec3 floorPoint(vec2 uv){
  float theta=(uv.x*2.-1.)*W;
  float a=mix(rimAngle(theta),FRONT,uv.y);
  float dz=seabed.x==3.?surveyZ(vec2(clamp((uv.x-.05009615)/.89980769,0.,1.),.5))*.00025:
-          seabed.x==1.?surveyZ(uv)*.00025:
+          seabed.x==1.?surveyZ(uv)*profileView.z*.00025:
           seabed.x==2.?seabed.w*.00025:1.0715-.36*(relief(uv)-.25);
  return shell(theta,a,R-dig*dz);
 }
@@ -151,6 +152,7 @@ void main(){
 }`
 const globeFS=`
 #ifdef FULL_SPHERE
+${GeoGrid.glsl}
 const vec2 waveSlope=vec2(0.);
 #else
 in vec3 n;in float facing;in vec2 waveSlope;
@@ -249,6 +251,9 @@ void main(){
  ocean+=vec3(.05,.118,.07)*smoothstep(146.,161.,h);
  ocean*=.89+.23*shade;
  ocean+=vec3(.082,.149,.182)*gloss;
+#ifdef FULL_SPHERE
+ ocean=gridOcean(uv,ocean);
+#endif
  vec3 land=mix(vec3(.201,.313,.257),vec3(.564,.501,.357),smoothstep(161.,209.,h));
  land=mix(land,vec3(.817,.871,.905),smoothstep(216.,249.,h));
  land*=.77+.63*shade;
@@ -296,7 +301,7 @@ void main(){
  float wing=clamp(-min(x,1.-x)*4.,0.,1.);
  float warp=(noise(vec2(x*9.,d*1.35)+9.)-.5)*.16+.054*sin(x*18.-d*3.)+.035*sin(x*31.+d*5.)+.017*sin(x*48.-d*7.)+.036*(fb(vec2(11.*x,2.*d))-.5);
  float z=max(0.,d+warp*smoothstep(0.,.28,d)*(1.-smoothstep(.35,.89,d)));
- float t=texture(layers,vec2(z,.5)).r;
+ float t=texture(layers,vec2(z/profileView.z,.5)).r;
  bool measured=profileView.x>.5;
  bool compare=profileView.x>1.5;
  vec2 obs=texture(observed,vec2((d*4800./profileView.z+.5)/8192.,compare&&x>=.5?.75:.25)).rg;
@@ -393,13 +398,17 @@ void main(){
  float s=noise(vec2(uv.x*31.-uv.y*1.4,4.))+.48*noise(uv*vec2(72.,1.));
  if(seabed.x==1.){
    float depth=surveyZ(uv);
-   float interval=seabed.z-seabed.y>850.?200.:100.;
+   float interval=seabed.z<150.?5.:seabed.z<600.?20.:seabed.z-seabed.y>850.?200.:100.;
    float phase=depth/interval;
    float d=abs(fract(phase+.5)-.5);
    float weight=1.-smoothstep(.0,max(.004,1.15*fwidth(phase)),d);
    float fade=smoothstep(0.,.18,1.-uv.y)*smoothstep(0.,.1,min(uv.x,1.-uv.x));
    col+=vec3(.047,.17,.18)*weight*flags.y*fade;
-   if(profileView.y>=0.)col+=vec3(.91,.65,.14)*gauss((depth-profileView.y)/max(6.,1.5*fwidth(depth)))*fade;
+   if(profileView.y>=0.){
+     vec2 dp=(uv-bedCursor.xy)/max(fwidth(uv),vec2(.00001));
+     float axis=bedCursor.z==0.?dp.y:dp.x;
+     col+=vec3(.25,.7,.8)*gauss(axis*.7)+vec3(1.,.74,.19)*gauss(length(dp)*.17);
+   }
  }
  if(seabed.x>=2.){
    vec2 axis=uv*vec2(10.4,8.96);
@@ -501,17 +510,17 @@ void main(){
  vec3 p=pos;
  if(kind==1.)p=shell(-1.16975/R,-.63/R,R-traceAnim.y*.00025);
  if(kind==5.)p=shell((receiver.x-.5)*2.3395/R,-.63/R,R-receiver.y*.00025);
- if(kind==3.)p=pos*R+vec3(0.,CY,0.);
+ if(kind==3.||kind==6.)p=pos*R+vec3(0.,CY,0.);
  if(kind==4.)p=vec3(tip.x,-.095,-tip.y);
  gl_Position=project(p);
- if(kind==3.){
+ if(kind==3.||kind==6.){
    gl_Position.z-=.09;
    if(dig>.0||dot(rot*pos,vec3(0.,0.,CAMERA)-camera(p))<=0.)gl_Position=vec4(3.,0.,0.,1.);
  }else if(kind==2.){
    gl_Position.z-=.09;
    if(dig>.01||dot(rot[1],vec3(0.,0.,CAMERA)-camera(pos))<=0.)gl_Position=vec4(3.,0.,0.,1.);
  }else if(dig<.66||(kind==1.&&flags.x<.5))gl_Position=vec4(3.,0.,0.,1.);
- gl_PointSize=(attr.y==2.||attr.y==3.?1.:smoothstep(.66,.99,dig))*attr.x*clamp(screen.y/900.,.65,2.);
+ gl_PointSize=(attr.y==2.||attr.y==3.||attr.y==6.?1.:smoothstep(.66,.99,dig))*attr.x*clamp(screen.y/900.,.65,2.);
 }`
 const dotFS=`
 flat in float kind;out vec4 color;
@@ -521,6 +530,7 @@ void main(){
  vec3 c;
  if(kind==1.)c=vec3(.42,1.,1.)*(gauss(r*2.)*.24+gauss(r*6.)*.99+gauss(r*12.)*2.);
  else if(kind==2.)c=vec3(1.,.76,.20)*(gauss(r*2.)*.28+gauss(r*7.)*2.+gauss((r-.57)*31.)*.85);
+ else if(kind==6.)c=vec3(.31,.37,.43)*gauss(r*2.);
  else if(kind==3.)c=vec3(.18,.92,.98)*(.7*gauss(r*2.)+gauss(r*6.)+gauss((r-.47)*16.)*.55);
  else if(kind==5.)c=vec3(.29,1.,.63)*(.44*gauss(r*1.8)+gauss(r*4.)*1.3+gauss((r-.44)*22.));
  else if(kind==4.)c=vec3(1.,.78,.19)*(.38*gauss(r*1.8)+gauss(r*4.)*1.3+gauss((r-.5)*22.));

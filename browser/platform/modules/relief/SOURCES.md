@@ -6,25 +6,45 @@
 
 ## 覆盖范围
 
-每块中心为对应 Argo GDAC 公开剖面位置。十份示例文件中，2900782 第 10 周期没有通过质量条件的观测层，不配地形。相同浮标同一周期的主副采样共用地形。
+每块中心对应一个 Argo GDAC 公开观测位置。30 份文件中，2900782 第 10 周期没有通过质量条件的观测层，不配地形。31 条可用剖面对应 29 个站位，同一浮标同一周期的主、副剖面共用网格。海域名称用于定位。表内经纬度为十进制度，北纬、东经为正。模型中心水深和浮标实际观测到的最深一层是两个不同的量。
 
-| WMO / 周期 | 纬度 ° | 经度 ° | 网格 | 中心水深 m |
-|---|---:|---:|---:|---:|
-| [5900400 / 1](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc) | −32.436 | −133.408 | 133 × 97 | 4365.62 |
-| [5900400 / 10](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc) | −32.215 | −133.103 | 133 × 97 | 3955.07 |
-| [5900400 / 20](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_020.nc) | −32.805 | −134.371 | 135 × 97 | 4437.49 |
-| [5904468 / 1](https://data-argo.ifremer.fr/dac/aoml/5904468/profiles/D5904468_001.nc) | −66.007 | 0.058 | 277 × 97 | 3633.77 |
-| [5904676 / 1](https://data-argo.ifremer.fr/dac/aoml/5904676/profiles/D5904676_001.nc) | −48.277 | 79.77 | 169 × 97 | 3413.18 |
-| [6902746 / 1](https://data-argo.ifremer.fr/dac/coriolis/6902746/profiles/D6902746_001.nc) | 20.130 | −60.140 | 121 × 97 | 5295.50 |
-| [6902746 / 10](https://data-argo.ifremer.fr/dac/coriolis/6902746/profiles/D6902746_010.nc) | 19.242 | −59.534 | 119 × 97 | 5245.87 |
-| [6902757 / 1](https://data-argo.ifremer.fr/dac/coriolis/6902757/profiles/D6902757_001.nc) | 21.966 | −59.597 | 123 × 97 | 5784.44 |
-| [6904086 / 1](https://data-argo.ifremer.fr/dac/coriolis/6904086/profiles/D6904086_001.nc) | 78.263717 | 9.006555 | 553 × 97 | 1107.39 |
+| 海域 | WMO / 周期 | 纬度 ° | 经度 ° | 网格 | 中心水深 m |
+|---|---|---:|---:|---:|---:|
+| 南太平洋 | [5900400 / 1](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc) | -32.436000 | -133.408000 | 133 × 97 | 4365.62 |
+| 南太平洋 | [5900400 / 10](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc) | -32.215000 | -133.103000 | 133 × 97 | 3955.07 |
+| 南太平洋 | [5900400 / 20](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_020.nc) | -32.805000 | -134.371000 | 135 × 97 | 4437.49 |
+| 南大洋 | [5904468 / 1](https://data-argo.ifremer.fr/dac/aoml/5904468/profiles/D5904468_001.nc) | -66.007000 | 0.058000 | 277 × 97 | 3633.77 |
+| 南印度洋 | [5904676 / 1](https://data-argo.ifremer.fr/dac/aoml/5904676/profiles/D5904676_001.nc) | -48.277000 | 79.770000 | 169 × 97 | 3413.18 |
+| 北大西洋 | [6902746 / 1](https://data-argo.ifremer.fr/dac/coriolis/6902746/profiles/D6902746_001.nc) | 20.130000 | -60.140000 | 121 × 97 | 5295.50 |
+| 北大西洋 | [6902746 / 10](https://data-argo.ifremer.fr/dac/coriolis/6902746/profiles/D6902746_010.nc) | 19.242000 | -59.534000 | 119 × 97 | 5245.87 |
+| 北大西洋 | [6902757 / 1](https://data-argo.ifremer.fr/dac/coriolis/6902757/profiles/D6902757_001.nc) | 21.966000 | -59.597000 | 123 × 97 | 5784.44 |
+| 北冰洋 | [6904086 / 1](https://data-argo.ifremer.fr/dac/coriolis/6904086/profiles/D6904086_001.nc) | 78.263717 | 9.006555 | 553 × 97 | 1107.39 |
+| 黄海 | [2901787 / 1](https://data-argo.ifremer.fr/dac/kma/2901787/profiles/D2901787_001.nc) | 35.539000 | 124.310000 | 69 × 49 | 80.00 |
+| 东海 | [1902713 / 10](https://data-argo.ifremer.fr/dac/kma/1902713/profiles/D1902713_010.nc) | 31.165000 | 125.157000 | 67 × 49 | 62.98 |
+| 南海 | [2900823 / 17](https://data-argo.ifremer.fr/dac/aoml/2900823/profiles/D2900823_017.nc) | 17.207000 | 116.946000 | 59 × 49 | 4043.18 |
+| 西北太平洋 | [5900331 / 1](https://data-argo.ifremer.fr/dac/jma/5900331/profiles/D5900331_001.nc) | 31.955000 | 144.163000 | 67 × 49 | 5779.00 |
+| 马里亚纳海沟 | [5900131 / 9](https://data-argo.ifremer.fr/dac/aoml/5900131/profiles/D5900131_009.nc) | 11.304000 | 142.518000 | 59 × 49 | 9316.35 |
+| 白令海 | [4901071 / 6](https://data-argo.ifremer.fr/dac/meds/4901071/profiles/D4901071_006.nc) | 55.402000 | -175.964996 | 99 × 49 | 3725.90 |
+| 赤道太平洋 | [5902235 / 1](https://data-argo.ifremer.fr/dac/aoml/5902235/profiles/D5902235_001.nc) | -0.031000 | 165.272003 | 57 × 49 | 4383.29 |
+| 珊瑚海 | [5900608 / 20](https://data-argo.ifremer.fr/dac/aoml/5900608/profiles/D5900608_020.nc) | -19.276000 | 157.258000 | 61 × 49 | 2470.08 |
+| 东南太平洋 | [3900594 / 1](https://data-argo.ifremer.fr/dac/aoml/3900594/profiles/D3900594_001.nc) | -18.020000 | -85.188004 | 61 × 49 | 4535.95 |
+| 西澳陆架 | [5901189 / 96](https://data-argo.ifremer.fr/dac/csiro/5901189/profiles/D5901189_096.nc) | -18.788000 | 117.646000 | 61 × 49 | 213.85 |
+| 孟加拉湾 | [2900269 / 79](https://data-argo.ifremer.fr/dac/incois/2900269/profiles/D2900269_079.nc) | 12.958000 | 88.072000 | 59 × 49 | 3118.58 |
+| 阿拉伯海 | [2900162 / 57](https://data-argo.ifremer.fr/dac/bodc/2900162/profiles/D2900162_057.nc) | 17.541000 | 63.031000 | 59 × 49 | 3726.00 |
+| 西南印度洋 | [1900325 / 1](https://data-argo.ifremer.fr/dac/coriolis/1900325/profiles/D1900325_001.nc) | -24.387000 | 59.236000 | 63 × 49 | 4925.70 |
+| 地中海 | [6900295 / 28](https://data-argo.ifremer.fr/dac/coriolis/6900295/profiles/D6900295_028.nc) | 37.538000 | 5.027000 | 71 × 49 | 2801.98 |
+| 挪威海 | [6900194 / 10](https://data-argo.ifremer.fr/dac/bodc/6900194/profiles/D6900194_010.nc) | 68.071000 | 1.383000 | 151 × 49 | 2748.04 |
+| 拉布拉多海 | [4900526 / 1](https://data-argo.ifremer.fr/dac/meds/4900526/profiles/D4900526_001.nc) | 57.801998 | -52.171001 | 107 × 49 | 3556.49 |
+| 赤道大西洋 | [1900663 / 1](https://data-argo.ifremer.fr/dac/coriolis/1900663/profiles/D1900663_001.nc) | 0.162000 | -10.359000 | 57 × 49 | 4214.76 |
+| 南大西洋 | [1900489 / 161](https://data-argo.ifremer.fr/dac/aoml/1900489/profiles/D1900489_161.nc) | -30.376000 | -25.065000 | 67 × 49 | 4515.18 |
+| 德雷克海峡 | [6901971 / 1](https://data-argo.ifremer.fr/dac/coriolis/6901971/profiles/D6901971_001.nc) | -58.156000 | -62.194000 | 107 × 49 | 3907.98 |
+| 威德尔海 | [7900091 / 43](https://data-argo.ifremer.fr/dac/coriolis/7900091/profiles/D7900091_043.nc) | -63.738000 | -39.249000 | 127 × 49 | 4648.92 |
 
-每个网格覆盖东西 52 km、南北 44.8 km，含边界点。半径 6371 km 的球面与局部剖切模型保持一致。东西方向按纬度调整样本数，南北方向间距约 467 m。对每个节点求球面经纬度，再从 ETOPO 像元中心双线性插值。每点以 Float32 存储。运行时 `globalThis.StationRelief['5900400/1']` 等返回 `{lat,lon,w,h,z,source,resolution}`，`z[y*w+x]` 从西北角开始向东、向南递增，水深向下为正，单位为米。
+每个网格覆盖东西 52 km、南北 44.8 km，含边界点。半径 6371 km 的球面与局部剖切模型保持一致。使用相同的 15″ 源数据，东西方向按纬度调整样本数。97 行网格南北间距约 467 m，49 行网格约 933 m。对每个节点求球面经纬度，再从 ETOPO 像元中心双线性插值。每点以 Float32 存储。运行时 `globalThis.StationRelief['5900400/1']` 等返回 `{lat,lon,region,w,h,z,source,resolution}`，`z[y*w+x]` 从西北角开始向东、向南递增，水深向下为正，单位为米。首次读取某站的 `z` 时，浏览器将对应网格解码为 `Float32Array`，后续访问复用该数组。
 
 ## 重建和核对
 
 - `node build.mjs` 离线读取 `sites.json` 和 `depth.f32`，核对 SHA-256 后生成 `bundle.js`。二进制文件按 `sites.json` 的站点顺序连续存放小端 Float32 水深网格。
-- 如需从原始数据重新生成这两个输入文件，可在本目录运行 `python -B prepare.py`，再执行 `node build.mjs`。前一步使用 Python、NumPy、Pillow 和 curl，仅向 NOAA 请求公开 GeoTIFF 文件的指定字节段。7 个头部和 21 个压缩块共约 1.11 MB。预设位置固定写在脚本里，工具不会读取用户导入的文件，不上传坐标或观测。已备好仓库 `_build/platform/relief/tiles/` 缓存后可离线重建。每块来源和 SHA-256 见 `files.json`。文件名中两个整数是字节偏移与长度。
-- 备好原始缓存并生成 `bundle.js` 后，`python -B verify.py` 检验缓存散列，用 libtiff 独立解码各数据块，通过 Node 执行 `bundle.js`，再以三维正交基变换重新定位并对 171,011 个深度逐点比较。最大差小于 0.00025 m，衡量的是 Float32 表示及计算差异，不能推断海底数据本身的测量精度。
+- 如需从原始数据重新生成这两个输入文件，可在本目录运行 `python -B prepare.py`，再执行 `node build.mjs`。前一步使用 Python、NumPy、Pillow 和 curl，仅向 NOAA 请求公开 GeoTIFF 文件的指定字节段。28 个头部和 70 个压缩块共约 4.30 MB。预设位置固定写在脚本里，工具不会读取用户导入的文件，不上传坐标或观测。已备好仓库 `_build/platform/relief/tiles/` 缓存后可离线重建。每块来源和 SHA-256 见 `files.json`。文件名中两个整数是字节偏移与长度。
+- 备好原始缓存并生成 `bundle.js` 后，`python -B verify.py` 检验缓存散列，用 libtiff 独立解码各数据块，通过 Node 执行 `bundle.js`，再以三维正交基变换重新定位并对 245,883 个深度逐点比较。逐点允许半个本地 Float32 步长和 0.1 µm 的投影计算误差。全网格最大差小于 0.00049 m，衡量的是 Float32 表示及计算差异，不能推断海底数据本身的测量精度。
 - 页面嵌入时仅需 `bundle.js`，不再访问在线服务。

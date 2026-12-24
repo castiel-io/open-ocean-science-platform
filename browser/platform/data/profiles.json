@@ -38,5 +38,85 @@
   {
     "path": "coriolis/6902757/profiles/D6902757_001.nc",
     "sha256": "badfd5a2dd98d907f1e4aea528369b63069eefab1015509c3cb7e6e585525866"
+  },
+  {
+    "path": "kma/2901787/profiles/D2901787_001.nc",
+    "sha256": "f03c69eafc60bca6d7678d1627338adc71a0c7131958e84dbd6dceb59c8ead44"
+  },
+  {
+    "path": "kma/1902713/profiles/D1902713_010.nc",
+    "sha256": "8069c2c7c2a6baa0dff8fb13702f679fdbec3a87ffbea75e78cb9ca1d2657469"
+  },
+  {
+    "path": "aoml/2900823/profiles/D2900823_017.nc",
+    "sha256": "3280d00b569a064edbd81f7e15d11e785936d54f11302ef1d5154a06d3124142"
+  },
+  {
+    "path": "jma/5900331/profiles/D5900331_001.nc",
+    "sha256": "78978ed6f6da5b524d501f95b71d803a567f5131083a2f66418fc57afcf8f560"
+  },
+  {
+    "path": "aoml/5900131/profiles/D5900131_009.nc",
+    "sha256": "6e90f013bcdf3ba6af39210ae66419f1a53f2a1355255522328f22c9d0fe7c78"
+  },
+  {
+    "path": "meds/4901071/profiles/D4901071_006.nc",
+    "sha256": "15042372d807aed7e835cfa78a018f5a8fb234e1576f58a7d7b90fb021f5eaff"
+  },
+  {
+    "path": "aoml/5902235/profiles/D5902235_001.nc",
+    "sha256": "da8666ddf032152f2f33b47018b724d81ac5a551d8ffa85af397181cd181b29c"
+  },
+  {
+    "path": "aoml/5900608/profiles/D5900608_020.nc",
+    "sha256": "fbc01ec8ac846e5e0cefb5e9301c8adf550e3dc4d7903bdd8cc426f737735e41"
+  },
+  {
+    "path": "aoml/3900594/profiles/D3900594_001.nc",
+    "sha256": "ba159f47d4ea70951576918d2608ff7e4db5925790084eb9f0e7a5cfa5b5c24b"
+  },
+  {
+    "path": "csiro/5901189/profiles/D5901189_096.nc",
+    "sha256": "3f487a57ce70982a37bb83e42ac720b2bc22d96e157b95b4c4a34ff9235da9d6"
+  },
+  {
+    "path": "incois/2900269/profiles/D2900269_079.nc",
+    "sha256": "ee5515425f0e90254eb14b22dba5e0f8547d0eb5deeff7794515873325816059"
+  },
+  {
+    "path": "bodc/2900162/profiles/D2900162_057.nc",
+    "sha256": "611ec4b4e8e4fc93ec0f58394dec887e150bf9b8d7a1caad943742deec7a73fa"
+  },
+  {
+    "path": "coriolis/1900325/profiles/D1900325_001.nc",
+    "sha256": "16132556fe1e8372482020a4bde280f1456c79aa92bf0457e849a11aacaccab6"
+  },
+  {
+    "path": "coriolis/6900295/profiles/D6900295_028.nc",
+    "sha256": "59f1bb964d5cc0ee606dedd78256c8885a85b07985a0d59d572dd2ccccf9dc75"
+  },
+  {
+    "path": "bodc/6900194/profiles/D6900194_010.nc",
+    "sha256": "d74af1831e45c77b3a351e89881755cc88a0e5c7e5095efa6d6e2578cda26b0b"
+  },
+  {
+    "path": "meds/4900526/profiles/D4900526_001.nc",
+    "sha256": "e164e8e386b24b56e7216c31388da2076ebb08d5e108e1490fb648752f4badf7"
+  },
+  {
+    "path": "coriolis/1900663/profiles/D1900663_001.nc",
+    "sha256": "f54ccd376c86eeaa633e96f88d229e764431c3d17bfeae1f8df27fa81a39b8c9"
+  },
+  {
+    "path": "aoml/1900489/profiles/D1900489_161.nc",
+    "sha256": "1fdeaaebc0eca7bc89b364241b11fda769c705d6580e7c699f3a85ad54164d8a"
+  },
+  {
+    "path": "coriolis/6901971/profiles/D6901971_001.nc",
+    "sha256": "46a0de612ce2e0bd912ac5a5de6efcfaa1667bccd466bea9478104c51e46ef0f"
+  },
+  {
+    "path": "coriolis/7900091/profiles/D7900091_043.nc",
+    "sha256": "90820a10be62afc1c0c8fef6d5417e2c42d4f440a83e2bae24b32a2c163330a2"
   }
 ]

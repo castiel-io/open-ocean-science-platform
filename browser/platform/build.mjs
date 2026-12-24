@@ -29,7 +29,7 @@ const online = web ? await import('./web.mjs') : null
 const workerCode = packWorker(web ? await online.webInputs(sources) : sources)
 const engines = modules.map(n => read('modules/' + n + '/bundle.js'))
 const views = ['terrain-tools/terrain-tools', 'series-view/series-view', 'extra/external', 'extra/cast-engine', 'extra/cast', 'extra/acoustic']
-const scripts = ['shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'data-ui']
+const scripts = ['geo-grid', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'combined', 'data-ui']
 const code = [
   ...engines, ...views.map(f => read('modules/' + f + '.js')),
   'const sample={rays:[],profile:ProfileEngine.profiles[0].rows.map(r=>[r.z,r.t])}',

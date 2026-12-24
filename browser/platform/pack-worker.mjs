@@ -13,5 +13,5 @@ const text = name => read(here + name, 'utf8').replaceAll('\r\n','\n')
 const trackText = text('data/tracks.txt')
 export function packWorker({headers,demo}) {
   return lib('engine','browser/engine/engine.js')+lib('bulk','bulk/bulk.js')+code+
-  '\nconst trackText='+JSON.stringify(trackText)+';\n'+text('src/catalog-worker.js')+  '\nconst headers='+JSON.stringify(headers)+',demo='+JSON.stringify(demo)+',wasmBytes="'+wasm+'";\n'+bulkCode+(headers.remote?text('src/remote-atlas.js'):'')+text('src/local-worker.js')
+  '\nconst trackText='+JSON.stringify(trackText)+';\n'+text('src/catalog-worker.js')+  '\nconst headers='+JSON.stringify(headers)+',demo='+JSON.stringify(demo)+',wasmBytes="'+wasm+'";\n'+bulkCode+(headers.remote?text('src/remote-atlas.js'):'')+'\n;'+text('src/hdf.js')+'\n;'+text('src/grid-worker.js')+'\n;'+text('src/local-worker.js')
 }

@@ -4,6 +4,24 @@
 
 示例以仓库根目录为相对路径起点。输入均由调用方提供。图集与观测文件的准备方法见 [Argo 文件指南](argo.md#从温盐压观测计算海水性质)。
 
+## 工作台文件与全球网格
+
+[三维工作台](../browser/platform/README.md#在线使用)在浏览器内预处理部分 NetCDF-4/HDF5 文件。以下兼容范围仅适用于工作台。直接调用 `browser/argo.mjs`、模块 Worker 或 `cmd/argo` 读取 Argo 核心剖面时，仍需 CDF-1 或 CDF-2。
+
+| 「导入数据」中的选项 | 输入要求与结果 |
+|---|---|
+| Argo 核心剖面 | 每批 1–32 份，原文件合计不超过 64 MiB。兼容的 NetCDF-4 文件须在根组提供 Argo 3.1 核心字段、维度标尺、填充值、温盐压调整值及其误差和质量码。工作台将所需字段转为 CDF-1，按原始层号质控。送入内核的文件每份不超过 16 MiB，合计不超过 64 MiB。 |
+| NetCDF 变量与单位 | 每次一份。CDF-1/2 支持 16 MiB 以内的一维或二维数值变量，最多 262,144 个元素。NetCDF-4/HDF5 文件上限 64 MiB，单个数值变量最多 1,048,576 个元素。高维数组保留末维作列，前几维按文件顺序展开为行。这里不执行 Argo 质控。 |
+
+[HDF5 读取器](../browser/platform/src/hdf.js)只读，支持部分紧凑、连续和分块布局，可处理 Deflate、Shuffle 和 Fletcher32。要求地址与长度字段均为 64 位。外部链接、虚拟数据集和依赖其他过滤器的分块不在支持范围内。普通变量可按缺测标记、有效范围、`scale_factor` 与 `add_offset` 解码。Argo 核心字段不接受这些打包系数，也不接受 `_Unsigned` 或 `missing_value`。
+
+在「NetCDF 变量与单位」选中符合以下条件的 NetCDF-4/HDF5 变量后，工作台自动回到地球视角。更改「第几行」会移动高亮纬线，越过当前层的末行时切到下一层。
+
+- 变量有单位和有效数值，最后两维依次为 `lat` 或 `latitude`、`lon` 或 `longitude`，各有同名的一维坐标变量。坐标单位可用 `degrees_north`、`degrees_east`。
+- 纬度 2–2,048 点，经度 4–2,048 点。两轴等间距且无缺测，可正序或倒序。纬度从极点到极点，或两端各距极点半个网格。经度覆盖一周且不重复首尾点。
+
+例如，形状为 `12 × 180 × 360` 的月平均海温数组，每 180 行对应一个月，第 181 行是第二个月的第一条纬线。[热图](../browser/platform/src/geo-grid.js)各层共用色标，缺测格保留背景。未通过[网格检查](../browser/platform/src/grid-worker.js)的可读变量仍可逐行查看和导出。
+
 ## 在浏览器本地计算
 
 在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](../browser/argo.mjs)、[目录模块](../browser/catalog.mjs)、[分块缓存](../browser/cache.mjs)、[时序与地形模块](../browser/environment.mjs)、[地球几何模块](../browser/surface.mjs)、[水文模块](../browser/hydro.mjs)、[联合分析模块](../browser/study.mjs)、[重放模块](../browser/workflow.mjs)、[Worker](../browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
@@ -91,6 +109,10 @@ const [manifest, ...results] = await study({
 也可用 `cacheFile` 代替 `index`，或向模块 Worker 发送 `{id, study: request}`。查询不能带 `track` 或 `limit`，超过 4096 条命中请缩小范围。按断面方向提供 2–32 个不同路径，每个路径必须唯一命中。逐一核对主剖面的浮标号、周期、方向、延时模式、观测时间（容差 1 秒）和位置（经纬度各 0.0005°，处理跨日界线的经度）。任何一站不符即拒绝整批。
 
 `stations` 按输入顺序记录目录条目和文件字节的 SHA-256，图集记录换行规范化后的摘要。重算时可据此核对实际输入。目录只提供元数据，无法证明本地文件来自哪次修订。默认保留逐层输出，可设 `levels: false` 省略明细。声线参数默认取 10–1000 米、2°，方位角和断面深度须显式给出。
+
+工作台的[联合分析](../browser/platform/README.md#联合分析)还会按浮标号、周期、采样方向和剖面序号关联同批结果，在完整导出中增加 `combined.stations`。从 10 m 向下，σ₀ 首次比 10 m 处高出 0.03 kg/m³ 的深度为混合层底。以此为界，分别拆分 10–700 m 热含量和指定垂直声程的测距偏差。两项独立检查覆盖范围，跨过缺层或层距超过 100 m 时不积分。若无法确定混合层底，保留能算出的总量，分项为空。
+
+这份汇总由工作台生成，`study()` 返回值和断面快照格式不变。通过工作台导入 NetCDF-4 剖面时，快照校验的是转换后交给内核的 CDF-1 字节。回放应使用同一批文件和相同的转换方式。
 
 ## 多批剖面复用同一份图集
 

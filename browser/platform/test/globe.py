@@ -1,0 +1,209 @@
+"""Exercise the built platform through real pointer, keyboard and touch input."""
+from argparse import ArgumentParser
+
+from playwright.sync_api import expect, sync_playwright
+
+from fixtures import args, channel, root
+
+
+def open_platform(browser, url, errors, phone=False):
+    page = browser.new_page(
+        viewport=dict(width=390, height=844) if phone else dict(width=1440, height=900),
+        has_touch=phone, is_mobile=phone, reduced_motion='reduce' if phone else 'no-preference')
+    page.set_default_timeout(15000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    response = page.goto(url, wait_until='networkidle', timeout=60000)
+    assert response is None or response.ok, response.status
+    page.wait_for_function('document.body.dataset.ready && currentData?.check?.checked > 0', timeout=60000)
+    gpu = page.evaluate("gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)")
+    print('Phone' if phone else 'Desktop', gpu, flush=True)
+    assert gpu and 'swiftshader' not in gpu.lower() and 'llvmpipe' not in gpu.lower()
+    return page
+
+
+def marker(page, index):
+    # Observe the projected position. The browser must still hit the canvas,
+    # show a matching hover label and route the subsequent pointer events.
+    page.wait_for_function('i => level === 0 && !viewDirty && targets.some(p => p.i === i)', arg=index)
+    x, y, wmo = page.evaluate("""i => {
+        const p = targets.find(p => p.i === i), r = canvas.getBoundingClientRect()
+        return [r.left + p.x, r.top + p.y, stations[i].id]
+    }""", index)
+    page.mouse.move(x, y)
+    expect(page.locator('#stationHint')).to_be_visible()
+    expect(page.locator('#stationHint')).to_contain_text(wmo)
+    return x, y
+
+
+def verify_cut(page, index, wmo, rows):
+    page.wait_for_function('level === 1 && dig === 1 && !focusFlight && !viewDirty')
+    expect(page.locator('[data-act=cut]')).to_have_class('active')
+    expect(page.locator('#station')).to_have_value(str(index))
+    expect(page.locator('#loc')).to_contain_text(wmo)
+    expect(page.locator('#plot0 svg path').first).to_be_visible()
+    assert page.evaluate("""([i, id, count]) => {
+        const p = exportData.profile, points = plots[0].c.series[0].points
+        return station === stations[i] && station.id === id && station.rows.length === count &&
+            p.id === id && p.index === station.profile && p.cycle === station.cycle &&
+            p.lat === station.lat && p.lon === station.lon && points.length === count &&
+            points.every(([c,z], j) => c === station.rows[j].c && z === station.rows[j].z) &&
+            reliefMap && bedUniform[0] === 1 && bedUniform[3] === reliefMap.z[reliefMap.z.length >> 1] &&
+            exportData.terrainModel.centerDepthM === bedUniform[3] && !gl.isContextLost() && !gl.getError()
+    }""", [index, wmo, rows]), (index, wmo, rows)
+
+
+def globe(page):
+    click, select, mouse = page.click, page.select_option, page.mouse
+    select('#station', '1')
+    click('[data-act=globe]')
+    x, y = marker(page, 9)
+    mouse.down()
+    mouse.move(x + 47, y + 26, steps=10)
+    mouse.up()
+    # Both negative checks must outlast the 200 ms single-click delay.
+    page.wait_for_timeout(320)
+    assert page.evaluate('level === 0 && !focusFlight && Math.abs(globeYaw) > .01 && station === stations[1]')
+    expect(page.locator('#stationChoices')).to_be_hidden()
+    mouse.dblclick(*marker(page, 9))
+    page.wait_for_timeout(320)
+    verify_cut(page, 1, '6902746', 109)
+    assert page.evaluate('globeYaw === 0 && globeLat === defaultLat')
+
+    before = page.locator('#plot0 svg path').first.get_attribute('d')
+    click('[data-act=globe]')
+    point = marker(page, 9)
+    # Keep observations in an isolated handle, without setting camera state.
+    frames = page.evaluate_handle("""() => {
+        const trace = [], start = performance.now()
+        function sample() {
+            trace.push([level, Math.hypot(globeYaw, globeLat - siteLat), dig, !!focusFlight])
+            if (level < 1 && performance.now() - start < 15000) requestAnimationFrame(sample)
+        }
+        sample()
+        return trace
+    }""")
+    mouse.click(*point)
+    verify_cut(page, 9, '6904086', 228)
+    trace = frames.json_value()
+    frames.dispose()
+    turn = [angle for level, angle, dig, focusing in trace if focusing and level == 0]
+    assert turn and turn[0] - turn[-1] > .1, 'No camera turn towards the selected station'
+    assert any(0 < level < .57 and angle < .001 for level, angle, _, _ in trace), 'No centred approach'
+    assert any(0 < dig < 1 for _, _, dig, _ in trace), 'No animated cutaway'
+    assert page.locator('#plot0 svg path').first.get_attribute('d') != before
+    print('Drag, double click and Arctic approach passed:', len(trace), 'frames', flush=True)
+
+    select('#station', '4')
+    click('[data-act=globe]')
+    point = marker(page, 4)
+    for close in (True, False):
+        mouse.click(*point)
+        expect(page.locator('#stationChoices [data-pick="4"]')).to_contain_text('495')
+        choice = page.locator('#stationChoices [data-pick="5"]')
+        expect(choice).to_contain_text('66')
+        expect(page.locator('#station')).to_have_value('4')
+        if close:
+            page.keyboard.press('Escape')
+        else:
+            choice.click()
+        expect(page.locator('#stationChoices')).to_be_hidden()
+    verify_cut(page, 5, '5904468', 66)
+    assert page.evaluate('exportData.profile.index === 1')
+    print('Co-located profiles passed', flush=True)
+
+    for i, wmo, rows, depth in [(11, '2901787', 24, 80), (12, '1902713', 38, 62.982),
+                                (15, '5900131', 55, 9316.352)]:
+        select('#station', str(i))
+        click('[data-act=globe]')
+        marker(page, i)
+        expect(page.locator('[data-act=globe]')).to_have_class('active')
+        assert page.evaluate('dig === 0 && Math.abs(offset[0] - matrix[3]*radius) < 1e-5 && '
+                             'Math.abs(offset[1] - matrix[4]*radius) < 1e-5')
+        click('[data-act=cut]')
+        verify_cut(page, i, wmo, rows)
+        expect(page.locator('#scaleNote')).to_be_visible()
+        metres, scale = page.evaluate('[bedUniform[3], soundDepthScale]')
+        assert abs(metres - depth) < .01 and (scale > 1 if i != 15 else 0 < scale < 1)
+        print('Station', i, 'depth (m)', round(metres, 3), 'scale', round(scale, 3), flush=True)
+
+
+def panels(page):
+    page.click('[data-tab=ocean]')
+    feature = page.locator('#feature')
+    show = page.locator('#showFeature')
+    expect(feature.locator('svg').first).to_be_visible()
+    title = feature.locator('h2').inner_text()
+    height = page.locator('#viewport').bounding_box()['height']
+    for escape in (False, True):
+        if escape:
+            page.keyboard.press('Escape')
+        else:
+            feature.locator('[data-act=fold-chart]').click()
+        expect(feature).to_be_hidden()
+        expect(show).to_be_visible()
+        assert page.locator('#viewport').bounding_box()['height'] > height
+        show.click()
+        expect(show).to_be_hidden()
+        expect(feature.locator('h2')).to_have_text(title)
+        expect(feature.locator('svg').first).to_be_visible()
+
+    page.click('[data-tab=data]')
+    page.select_option('#topic', 'quality')
+    original = page.locator('#readings table')
+    expect(original).to_have_count(1)
+    summary = original.text_content()
+    assert summary
+    levels = page.locator('#controls [data-act=levels]')
+    for escape in (False, True):
+        levels.click()
+        expect(page.locator('#observationRows tbody tr')).to_have_count(55)
+        if escape:
+            page.keyboard.press('Escape')
+        else:
+            page.click('#observationRows [data-act=levels]')
+        expect(page.locator('#observationRows')).to_have_count(0)
+        expect(levels).to_have_attribute('aria-expanded', 'false')
+        expect(original).to_have_count(1)
+        assert original.text_content() == summary
+    print('Chart and observation table controls passed', flush=True)
+
+
+def phone_panels(page):
+    for side, panel in [('left', '#controls'), ('right', '#readings')]:
+        toggle = page.locator('[data-act=' + side + ']')
+        for escape in (False, True):
+            toggle.tap()
+            expect(toggle).to_have_attribute('aria-expanded', 'true')
+            expect(page.locator(panel)).to_be_visible()
+            if escape:
+                page.keyboard.press('Escape')
+            else:
+                rect = page.locator('#viewport').bounding_box()
+                x = rect['width'] - 26 if side == 'left' else 26
+                page.touchscreen.tap(rect['x'] + x, rect['y'] + rect['height'] / 2)
+            expect(toggle).to_have_attribute('aria-expanded', 'false')
+            expect(page.locator(panel)).to_be_hidden()
+    assert page.evaluate('station === stations[0] && level === 1 && !gl.getError()')
+    print('Phone sidebar outside taps and Escape passed', flush=True)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('url', nargs='?', default=(root / 'Tethys.html').as_uri())
+    errors = []
+    url = parser.parse_args().url
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel=channel, headless=True, args=args)
+        try:
+            desktop = open_platform(browser, url, errors)
+            globe(desktop)
+            panels(desktop)
+            desktop.close()
+            phone_panels(open_platform(browser, url, errors, phone=True))
+            assert not errors, errors
+        finally:
+            browser.close()
+
+
+if __name__ == '__main__':
+    main()

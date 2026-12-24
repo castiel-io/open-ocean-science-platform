@@ -13,7 +13,7 @@ const fields={t:['保守温度','°C'],s:['绝对盐度','g/kg'],rho:['原位密
 const labValues=Object.fromEntries(labs.map(k=>[k.id,Object.fromEntries(k.params.map(p=>[p.key,p.value]))]))
 const numbers=(key,label,unit,min,max,step,value)=>({key,label,unit,min,max,step,value})
 const $=s=>document.querySelector(s)
-let mode=modes[0],topic='overview',stations=ProfileEngine.profiles,station=stations[0],ac=ProfileEngine.defaults(station)
+let mode=modes[0],topic='overview',stations=ProfileEngine.profiles,station=stations[0],ac=stationDefaults(station)
 let result,analysis,field='t',depthCursor=100,other=1,showRays=true,chartAt=0,sourceText='',currentData,indexData,exportData,jobOutput,seriesOutput
 let activeTheme={},pendingCalc=0,notifyTimer,lastDraw=0,changed=false
 const isLab=()=>{const lab=labs.find(x=>x.id===topic);return lab&&(externalLab(topic,lab,labValues[topic])||lab)}
@@ -21,7 +21,7 @@ const advancedSound=()=>['bottom','channel','coverage'].includes(topic)
 const isArrival=()=>topic==='multipath'||topic==='coverage'
 const hasRay=()=>topic==='overview'||mode[0]==='audio'
 const mobile=matchMedia('(max-width:930px)')
-const locName=p=>p.name||({'5900400':'南太平洋','6902746':'北大西洋','6902757':'北大西洋','5904468':'南大洋','5904676':'南印度洋','6904086':'北冰洋'})[p.id]||('Argo '+p.id)
+const locName=p=>p.name||localMap(p)?.region||({'5900400':'南太平洋','6902746':'北大西洋','6902757':'北大西洋','5904468':'南大洋','5904676':'南印度洋','6904086':'北冰洋'})[p.id]||('Argo '+p.id)
 const coords=p=>Math.abs(p.lat).toFixed(3)+'° '+(p.lat<0?'S':'N')+'　'+Math.abs(p.lon).toFixed(3)+'° '+(p.lon<0?'W':'E')
 const stationName=p=>p.localCast?p.name:locName(p)+' · '+p.id+' / '+p.cycle+(p.profile?' #'+p.profile:'')
 const heading=(i,t)=>'<h2>'+ico(i)+esc(t)+'</h2>'
@@ -34,7 +34,8 @@ function notify(t){
   notifyTimer=setTimeout(()=>el('toast').classList.remove('visible'),3600)
 }
 function setSlider(input){
-  input.style.setProperty('--v',100*(input.value-input.min)/(input.max-input.min)+'%')
+  const fill=100*(input.value-input.min)/(input.max-input.min||1)+'%'
+  if(input.style.getPropertyValue('--v')!==fill)input.style.setProperty('--v',fill)
 }
 function selectList(id,opts,v,title){
   return '<select id="'+id+'" aria-label="'+esc(title)+'">'+opts.map(([k,n])=>option(k,n,k===v)).join('')+'</select>'
@@ -142,7 +143,10 @@ function panel(){
     }
   }
   for(const t of el('controls').querySelectorAll('[data-check]'))t.onchange=()=>{
-    if(t.dataset.check==='rays')showRays=t.checked
+    if(t.dataset.check==='rays'){
+      showRays=t.checked;scene.rays=showRays
+      calculate();return
+    }
     scene[t.dataset.check]=t.checked
     syncTimeline();redraw()
   }
@@ -155,7 +159,7 @@ function applyField(second){
   el('legendName').textContent=fields[field][0]+' ('+fields[field][1]+')'
   el('scaleLabels').innerHTML=Array.from({length:5},(_,i)=>'<span>'+fmt(b[0]+i*(b[1]-b[0])/4,b[1]-b[0]<4?2:1)+'</span>').join('')
   el('loc').innerHTML='<strong>'+esc(locName(station))+' · '+esc(station.id)+'</strong><br>'+coords(station)
-  el('label').textContent='Argo '+station.id
+  el('label').textContent=station.localCast?station.name:'Argo '+station.id+' / '+station.cycle
 }
 function selectNeighbour(){
   // Preselect a valid partner without replacing a user's own observation group.
@@ -169,23 +173,38 @@ function selectNeighbour(){
   })
   if(match>=0)other=match
 }
-function chooseStation(i){
+function stationDefaults(p){
+  const a=ProfileEngine.defaults(p),lo=Math.ceil(p.rows[0].z),hi=Math.floor(p.rows.at(-1).z)
+  if(hi>lo){
+    a.top=clamp(a.top,lo,hi-1)
+    a.bottom=clamp(a.bottom,a.top+1,hi)
+  }
+  return a
+}
+function chooseStation(i,overview=false){
+  interruptFocus()
+  scene.pulse=0
   station=stations[i]||stations[0];other=i?0:Math.min(1,stations.length-1)
-  selectNeighbour()
-  ac=ProfileEngine.defaults(station)
+  if(!overview)selectNeighbour()
+  ac=stationDefaults(station)
   siteLat=station.lat*Math.PI/180;siteLon=station.lon
   defaultLat=clamp(siteLat+.22,-1.52,1.52)
   globeYaw=0;globeLat=defaultLat
-  depthCursor=Math.min(100,station.rows.at(-1).z)
+  depthCursor=clamp(100,station.rows[0].z,station.rows.at(-1).z)
   scene.focus=-1;surfaceData=terrainJob=null
-  panel();calculate()
+  if(overview)changeTopic('overview')
+  else{panel();calculate()}
 }
 function changeTopic(id){
   const group=modes.find(g=>g[3].includes(id))
   if(!group)return
+  if(topic!==id){++lastJob;++cfVersion;chartFolded=false}
+  dismissChoices()
   topic=id;mode=group;activeTheme[group[0]]=id
   chartAt=0;scene.pulse=0;scene.focus=-1
   if(id==='hydro')selectNeighbour()
+  clearPin()
+  el('readings').querySelector('details')?.removeAttribute('open')
   for(const t of document.querySelectorAll('nav button')){
     t.classList.toggle('active',t.dataset.tab===group[0]);t.setAttribute('aria-pressed',t.dataset.tab===group[0])
   }
@@ -197,7 +216,7 @@ function changeTopic(id){
   panel();calculate()
 }
 function chartDepth(k,p=station){
-  return {title:fields[k][0]+'剖面',depth:true,observed:true,xUnit:fields[k][1],yUnit:'m',series:[{name:fields[k][0],points:p.rows.map(r=>[r[k],r.z])}]}
+  return {title:fields[k][0]+'剖面',depth:true,observed:true,xUnit:fields[k][1],yUnit:'m',series:[{name:fields[k][0],points:p.rows.map((r,i)=>[r[k],r.z,i>0&&r.level!==p.rows[i-1].level+1])}]}
 }
 function atDepth(p,z){
   const rows=p.rows,i=rows.findIndex(r=>r.z>=z)
@@ -257,7 +276,8 @@ function profileResults(){
   if(topic==='multipath'&&r.arrivals.length){
     extra='<section>'+heading('sound','到达时刻')+'<div class="arrivals">'+r.arrivals.map((a,i)=>'<div class="row" id="arrival'+i+'"><span class="pathKey" style="--accent:'+rayPalette[pathTint(a)]+'">'+esc(pathName(a))+'</span><span>'+a.time.toFixed(4)+' s</span></div>').join('')+'</div></section>'
   }
-  return {metrics,charts:charts[topic],extra}
+  const visible=charts[topic].filter(c=>!c.trace||showRays)
+  return {metrics,charts:visible,extra}
 }
 function metricsHTML(rows){
   const entry=([k,v,u])=>'<div class="row"><span>'+esc(k)+'</span><span><strong>'+esc(v)+'</strong> <small>'+esc(u)+'</small></span></div>'
@@ -266,20 +286,28 @@ function metricsHTML(rows){
 function chartTitle(c){
   return '<div class="row"><h3>'+esc(c.title)+'</h3><span class="unit">'+esc([c.xUnit,c.yUnit].filter(Boolean).join(' · '))+'</span></div>'
 }
+let chartFolded=false
+function foldChart(folded){
+  chartFolded=folded
+  el('stage').classList.toggle('folded',folded)
+  el('showFeature').hidden=!folded||!el('feature').hasChildNodes()
+}
 function calculate(){
+  scene.cursorTime=null
   const lab=isLab(),old=el('readings').scrollTop,wasOpen=$('#readings details')?.open
-  soundDepthScale=1;soundRange=46790
+  highlightBed=-1;bedCursor.set([-1,-1])
+  soundDepthScale=advancedSound()?1:stationScale(station);soundRange=46790
   modeBand.fill(0);modePeriod=0
   scene.waveHeight=scene.waveSpeed=scene.waveLength=1
   scene.rays=hasRay()&&showRays
   scene.animateChart=!!lab
   scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
   setTrajectory(null)
-  placeSites(topic==='catalog'&&catalogTrack?[]:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
+  placeSites(topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
   el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
   plots.length=0;result=null;exportData=null
   el('feature').innerHTML=''
-  document.body.classList.toggle('analytic',!!lab)
+  if(el('observationRows'))toggleLayers(false)
   try{
     configureProfiles()
     if(!advancedSound()&&topic!=='multipath')configureFloor()
@@ -312,7 +340,7 @@ function calculate(){
       if(station.localCast&&!analysis?.soundRows)sourceText='本地文本剖面 · 未执行 Argo 质控。'+sourceText.replace('Argo 实测 · TEOS-10。','')
     }
     if(advancedSound())configureSoundFloor()
-    else {soundDepthScale=1;soundRange=46790;if(topic==='multipath')configureFloor()}
+    else if(topic==='multipath')configureFloor()
     const {metrics,charts}=result
     const large=!!lab||['series','variable','study'].includes(topic)||topic==='catalog'&&!!catalogTrack
     if(!charts[chartAt])chartAt=0
@@ -325,7 +353,8 @@ function calculate(){
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
     if(large&&charts.length){
       const c=charts[chartAt]||charts[0]
-      el('feature').innerHTML='<div class="row"><h2>'+esc(c.title)+'</h2><span class="readout" id="readout"></span></div><div class="unit">'+esc('横轴 '+(c.xUnit||'序号')+'　纵轴 '+(c.yUnit||'数值'))+'</div>'+chart(c,true)
+      el('showFeature').textContent='展开主图 · '+c.title
+      el('feature').innerHTML='<div class="row"><h2>'+esc(c.title)+'</h2><span class="readout" id="readout"></span><button type="button" class="square" data-act="fold-chart" aria-label="收起主图" title="收起主图">'+ico('close')+'</button></div><div class="unit">'+esc('横轴 '+(c.xUnit||'序号')+'　纵轴 '+(c.yUnit||'数值'))+'</div>'+chart(c,true)
     }
     if(large&&charts.length){
       const main=charts[chartAt]||charts[0]
@@ -354,7 +383,10 @@ function calculate(){
     el('source').textContent=sourceText;el('readings').innerHTML='<section><p class="hint">'+esc(e.message)+'</p></section>'
     document.body.classList.remove('analytic')
   }
-  syncTimeline();redraw()
+  localCaption=el('caption').textContent
+  foldChart(chartFolded)
+  controlsOn=undefined
+  syncView();redraw()
 }
 function alignDepth(z){
   for(const q of plots){
@@ -365,7 +397,7 @@ function alignDepth(z){
   }
 }
 function syncTimeline(){
-  const x=scene.pulse,main=plots.find(p=>p.big)
+  const x=scene.cursorTime??scene.pulse,main=plots.find(p=>p.big)
   el('scrub').value=Math.round(x*1000);setSlider(el('scrub'))
   const v=el('playValue'),t=el('playLabel')
   if(main){
@@ -427,7 +459,7 @@ function syncTimeline(){
       if(c.depth)y=a.find(p=>p[1]===point[1])?.[0]
       else if(c.xy)y=main.point&&a.includes(main.point)?main.point[1]:a[Math.round(x*(a.length-1))][1]
       else{
-        const j=a.findIndex(p=>p[0]>=point[0])
+        const j=firstAtOrAfter(a,point[0])
         if(j>=0&&a[j][0]===point[0])y=a[j][1]
         else if(j>0){
           const [v,b]=a[j-1],[w,d]=a[j]
@@ -438,14 +470,17 @@ function syncTimeline(){
       if(el('live'+i).textContent!==text)el('live'+i).textContent=text
     })
   }else if(level<.57){
-    t.textContent='全球视角';v.textContent='地球'
+    t.textContent='全球视角';v.textContent=targets.length?'点击亮点':'拖动旋转'
   }else if((topic==='profile'||topic==='quality')&&plots.some(q=>q.atDepth)){
     const hit=plots.find(q=>q.hover&&q.point)
     const row=station.rows[Math.round(x*(station.rows.length-1))]
-    const z=hit?hit.point[1]:row.z
+    const z=hit?hit.depth:row.z
     scene.focus=z
     alignDepth(z)
     t.textContent='逐层观测';v.textContent=fmt(z,1)+' m'
+  }else if(plots.some(q=>q.hover&&q.atDepth)){
+    const z=plots.find(q=>q.hover&&q.atDepth).depth
+    t.textContent='观测深度';v.textContent=fmt(z,1)+' m'
   }else if(hasRay()&&scene.rays){
     const q=plots.find(p=>p.c.trace)||(topic==='bottom'?plots[0]:null),time=x*scene.duration
     const ray=isArrival()?sample.rays[0]:sample.rays.find(a=>a.angle===scene.angle)||sample.rays[0]
@@ -474,17 +509,24 @@ window.syncPlayer=()=>{
   el('play').setAttribute('aria-label',scene.playing?'暂停':'播放')
   el('play').title=scene.playing?'暂停':'播放'
 }
-let controlsOn
+let controlsOn,localCaption=''
 window.syncView=()=>{
-  const enabled=level>=.57||scene.animateChart
+  const globe=level<.57
+  const help=globe&&targets.length?'点击亮点看剖面　拖动旋转':navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
+  const caption=globe?topic==='catalog'?(motion?.fixes?'浮标逐周期定位':'灰点仅定位 · 亮点可选'):
+    topic==='variable'&&cfData?.grid?'白线为当前纬度 · 颜色表示变量值':'全球地形 · ETOPO1　金色为当前站':localCaption
+  if(el('caption').textContent!==caption)el('caption').textContent=caption
+  if(el('help').textContent!==help)el('help').textContent=help
+  const enabled=!globe||scene.animateChart
   if(controlsOn===enabled)return
   controlsOn=enabled
   for(const t of document.querySelectorAll('.transport button,.transport input'))t.disabled=!enabled
   syncTimeline()
 }
 function cameraTo(dst){
-  finishReveal()
+  finishReveal();interruptFocus()
   targetLevel=dst
+  if(reduced.matches)setLevel(dst)
   redraw()
 }
 function visibility(l,r){
@@ -502,6 +544,9 @@ function saveJSON(data,prefix){
 function act(k){
   const l=!el('work').classList.contains('hideL'),r=!el('work').classList.contains('hideR')
   switch(k){
+    case 'fold-chart':foldChart(true);el('showFeature').focus();break
+    case 'expand-chart':foldChart(false);$('[data-act=fold-chart]')?.focus();break
+    case 'dismiss-sites':dismissChoices();canvas.focus();break
     case 'left':visibility(!l,mobile.matches?false:r);break
     case 'right':visibility(mobile.matches?false:l,!r);break
     case 'wide':visibility(!(l||r),!(l||r));break
@@ -513,7 +558,7 @@ function act(k){
     case 'defaults':{
       const lab=isLab()
       if(lab){labValues[topic]=Object.fromEntries(lab.params.map(d=>[d.key,d.value]));chartAt=0}
-      else {ac=ProfileEngine.defaults(station);showRays=true}
+      else {ac=stationDefaults(station);showRays=true}
       panel();calculate();break
     }
     case 'play':
@@ -525,19 +570,31 @@ function act(k){
     default:doDataAction(k)
   }
 }
-window.initDesk=()=>{
+window.initDesk=pendingData=>{
   for(const item of document.querySelectorAll('[data-icon]'))item.outerHTML=ico(item.dataset.icon)
   $('nav').innerHTML=modes.map(([id,n,i])=>'<button data-tab="'+id+'">'+ico(i)+n+'</button>').join('')
+  document.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#stationChoices'))dismissChoices()
+  },true)
+  function outsidePanel(e){
+    if(!mobile.matches||e.target.closest('.toolbar')||el('work').matches('.hideL.hideR'))return
+    e.stopPropagation()
+    if(e.type==='click'){e.preventDefault();visibility(false,false)}
+  }
+  el('center').addEventListener('pointerdown',outsidePanel,true)
+  el('center').addEventListener('click',outsidePanel,true)
   document.addEventListener('click',e=>{
     const button=e.target.closest('button')
     if(!button)return
     const {tab,act:k,focus,station:s}=button.dataset
-    if(tab){
+    if(button.dataset.pick!==undefined){
+      flyToStation(+button.dataset.pick);canvas.focus()
+    }else if(tab){
       const next=modes.find(g=>g[0]===tab)
       changeTopic(activeTheme[tab]||next[3][0])
       if(mobile.matches)visibility(true,false)
     }else if(k)act(k)
-    else if(focus!==undefined){chartAt=+focus;calculate()}
+    else if(focus!==undefined){chartFolded=false;chartAt=+focus;calculate();if(mobile.matches)visibility(false,false)}
     else if(s!==undefined){chooseStation(+s);changeTopic('profile')}
   })
   el('scrub').oninput=e=>{
@@ -552,7 +609,20 @@ window.initDesk=()=>{
   }
   syncCamera()
   new MutationObserver(syncCamera).observe(document.body,{attributes:true,attributeFilter:['class']})
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||el('files').open)return
+    el('toast').classList.remove('visible')
+    if(!el('stationChoices').hidden){dismissChoices();canvas.focus();return}
+    dismissChoices()
+    if(el('observationRows')&&!el('work').classList.contains('hideR')){toggleLayers(false);return}
+    if(mobile.matches&&(!el('work').classList.contains('hideL')||!el('work').classList.contains('hideR'))){
+      visibility(false,false);return
+    }
+    if(!chartFolded&&el('feature').hasChildNodes()){foldChart(true);return}
+    if(el('work').classList.contains('hideL')&&el('work').classList.contains('hideR')&&!mobile.matches)visibility(true,true)
+    else for(const details of document.querySelectorAll('details[open]'))details.open=false
+  })
   const resized=()=>visibility(!mobile.matches,!mobile.matches)
   mobile.addEventListener('change',resized);resized()
-  syncPlayer();changeTopic('overview');initData()
+  syncPlayer();changeTopic('overview');initData(pendingData)
 }

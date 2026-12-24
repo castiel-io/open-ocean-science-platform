@@ -43,11 +43,27 @@ def raw(row,col):
     return float(blocks[tag,block][y%256,x%256])
 
 
-js="require('./bundle.js');console.log(JSON.stringify(StationRelief))"
+js="""
+const assert=require('node:assert/strict')
+require('./bundle.js')
+const entries=Object.entries(StationRelief)
+for (const [,tile] of entries) assert.equal(typeof Object.getOwnPropertyDescriptor(tile,'z').get,'function')
+for (const [,tile] of entries) {
+  const depths=tile.z
+  assert(depths instanceof Float32Array)
+  assert.equal(tile.z,depths)
+  assert.equal(Object.getOwnPropertyDescriptor(tile,'z').get,undefined)
+}
+console.log(JSON.stringify(StationRelief, (k,v)=> k==='z'?Array.from(v):v))
+"""
 tiles=json.loads(subprocess.check_output(['node','-e',js],cwd=HERE))
-assert set(tiles)=={'5900400/1','5900400/10','5900400/20','5904468/1','5904676/1','6902746/1','6902746/10','6902757/1','6904086/1'}
+manifest=json.loads((HERE/'sites.json').read_text(encoding='utf8'))
+assert list(tiles)==list(manifest['sites'])
+assert hashlib.sha256((HERE/'depth.f32').read_bytes()).hexdigest()==manifest['sha256']
 total=0
 for name,t in tiles.items():
+    assert all(t[k]==v for k,v in manifest['sites'][name].items())
+    assert t['region'] and t['source']=='NOAA ETOPO 2022'
     lat,lon=map(math.radians,(t['lat'],t['lon']))
     z,w,h=t['z'],t['w'],t['h']
     assert w%2==h%2==1 and len(z)==w*h
@@ -69,6 +85,9 @@ for name,t in tiles.items():
         right=raw(iy,ix+1)*(1-fy)+raw(iy+1,ix+1)*fy
         results.append(abs(left*(1-fx)+right*fx+value))
     print(name,len(results),'max abs depth error (m)',max(results))
-    assert max(results)<.00025
+    # At depths over 8192 m one Float32 step is 1/1024 m. Check every
+    # sample against half its own step plus 0.1 µm for reprojection.
+    tolerance = np.spacing(np.abs(np.asarray(z, dtype=np.float32))) * .5 + 1e-7
+    assert np.all(results <= tolerance)
     total+=len(results)
 print('PASS',len(tiles),'sites,',total,'depths,',len(blocks),'source blocks')

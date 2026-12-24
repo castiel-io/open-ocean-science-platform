@@ -14,7 +14,7 @@ function configureWave(data,p){
   const j=v.reduce((best,h,i)=>Math.abs(h)>Math.abs(v[best])?i:best,0)
   const center=p.top+j*data.step_m
   const amp=.45*Math.min(center-p.top,p.bottom-center)*v[j]
-  modeBand.set([center/4800,amp/4800,52/p.wavelength])
+  modeBand.set([center*soundDepthScale/4800,amp*soundDepthScale/4800,52/p.wavelength])
   el('caption').textContent='一阶内波 · 振幅示意 · 12 秒回放一周期（1×）'
 }
 function localMap(p){
@@ -37,14 +37,27 @@ function bakeSurvey(){
   gl.viewport(0,0,1536,768);use(lightProgram);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fbo)
 }
+const bedCursor=new Float32Array([-1,-1,0])
+const scaleByTile=new WeakMap()
+function stationScale(p){
+  const tile=localMap(p)
+  if(!tile)return 1
+  if(!scaleByTile.has(tile)){
+    let max=0
+    for(const z of tile.z)max=Math.max(max,z)
+    // Keep the actual grid in metres. Only the projection changes.
+    scaleByTile.set(tile,max>0&&max<2100?Math.min(120,3400/max):max>6200?5300/max:1)
+  }
+  return scaleByTile.get(tile)
+}
 function configureFloor(){
   const flat=topic==='multipath'
   const g=flat?null:localMap(station)
   const labelText=flat?'匀速平底 · '+fmt(analysis.water,0)+' m':g?'ETOPO 2022 · 15″':'示意海床'
-  el('scaleNote').innerHTML=labelText+'<br>52 × 44.8 km　纵向 ×5'
+  el('scaleNote').innerHTML=labelText+'<br>52 × 44.8 km　纵向 ×'+fmt(5*soundDepthScale,1)
   if(!isLab())el('caption').textContent=flat?'平底镜面反射 · 最多 6 次':
     (profileMode===2?'左右两站分别着色':profileMode===1?'观测范围外暗显':'水层横向变化为示意')+' · '+labelText
-  const key=flat?'flat'+analysis.water:g?station.id+'/'+station.cycle:'demo'
+  const key=flat?'flat'+analysis.water+'/'+soundDepthScale:g?station.id+'/'+station.cycle:'demo'
   if(key===lastBedKey)return
   lastBedKey=key;reliefMap=g;highlightBed=-1
   if(g){
@@ -60,7 +73,10 @@ function configureFloor(){
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,g.w,g.h,0,gl.RG,gl.UNSIGNED_BYTE,bytes)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
-  }else if(flat)bedUniform.set([2,analysis.water,analysis.water,analysis.water])
+  }else if(flat){
+    const z=analysis.water*soundDepthScale
+    bedUniform.set([2,z,z,z])
+  }
   else bedUniform.set([0,3100,4300,4000])
   if(!flat)bakeSurvey()
 }
@@ -99,7 +115,7 @@ function depthOnWall(side){
 }
 function diagramSeries(g,p,dir){
   const along=dir==='EW',size=along?g.w:g.h,span=along?52:44.8
-  return {title:along?'东西向地形断面':'南北向地形断面',depth:true,bathymetry:true,xUnit:'km',yUnit:'m',
+  return {title:along?'东西向地形断面':'南北向地形断面',depth:true,bathymetry:true,axis:dir,xUnit:'km',yUnit:'m',
     series:[{name:along?'向东':'向北',points:Array.from({length:size},(_,i)=>[
       (i/(size-1)-.5)*span,along?g.z[(g.h>>1)*g.w+i]:g.z[(g.h-1-i)*g.w+(g.w>>1)]
     ])}]}
@@ -130,7 +146,7 @@ function rayChart(){
 }
 let soundDepthScale=1,soundRange=46790
 function depthTick(){
-  if(!advancedSound())return 1000
+  if(!advancedSound()&&soundDepthScale===1)return 1000
   const delta=850/soundDepthScale,power=10**Math.floor(Math.log10(delta))
   return [1,2,2.5,5,10].find(n=>n*power>=delta)*power
 }

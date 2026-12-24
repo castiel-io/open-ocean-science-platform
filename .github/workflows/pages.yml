@@ -51,6 +51,9 @@ jobs:
           node browser/platform/modules/earthlab/verify.cjs
           node browser/platform/modules/oceanlab/verify.mjs
           node browser/platform/test/web.mjs
+          node browser/platform/test/combined.mjs
+          node browser/platform/test/hdf.mjs --argo _build/platform/inputs/D5900400_001.nc
+          node browser/platform/test/grid.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _build/platform/site

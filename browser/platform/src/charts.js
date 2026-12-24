@@ -27,6 +27,16 @@ const fmt=(n,d=2)=>Number.isFinite(n)?String(+n.toFixed(d)):'—'
 const colors=['#59e1da','#ffb86b','#77aeff','#d79bff','#ffe17c','#92d9fe','#f085aa']
 const unit=u=>u?' '+u:''
 const plots=[]
+// Pre-index long sorted series once. Keep the original order on loops and tracks.
+const orderedSeries=new WeakMap()
+function firstAtOrAfter(a,x){
+  if(a.length<64)return a.findIndex(p=>p[0]>=x)
+  if(!orderedSeries.has(a))orderedSeries.set(a,a.every((p,i)=>Number.isFinite(p[0])&&(!i||p[0]>=a[i-1][0])))
+  if(!orderedSeries.get(a))return a.findIndex(p=>p[0]>=x)
+  let l=0,r=a.length
+  while(l<r){const m=(l+r)>>>1;if(a[m][0]<x)l=m+1;else r=m}
+  return l===a.length?-1:l
+}
 function chart(c,big=false){
   const id=plots.length, W=big?(mobile.matches?Math.max(408,stage.clientWidth-10):700):264,H=big?276:148,L=big?62:39,T=12,R=big?24:13,B=26
   const series=c.series.map((s,i)=>({...s,color:s.color||colors[i%colors.length],points:s.points.filter(p=>p&&Number.isFinite(p[0])&&Number.isFinite(p[1]))})).filter(s=>s.points.length)
@@ -85,8 +95,12 @@ function attachPlots(){
       q.atDepth=new Map()
       for(const s of series)for(const p of s.points)if(!q.atDepth.has(p[1]))q.atDepth.set(p[1],p)
     }
+    if(c.stationDepths)q.atDepth=new Map(series[0].points.map((p,i)=>[c.stationDepths[i],p]))
     q.phase=svg.querySelector('.phase')
+    let lastX,lastY
     q.move=([x,y])=>{
+      if(x===lastX&&y===lastY&&g.getAttribute('visibility')==='visible')return
+      lastX=x;lastY=y
       const px=X(x),py=Y(y)
       g.setAttribute('visibility','visible')
       const a=c.depth?[L,py,W-R,py]:[px,T,px,H-B]
@@ -94,8 +108,9 @@ function attachPlots(){
       dot.setAttribute('cx',px);dot.setAttribute('cy',py)
     }
     svg.onpointermove=e=>{
-      if(!svg.getScreenCTM())return
-      const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+      const transform=svg.getScreenCTM()
+      if(!transform)return
+      const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse())
       const h=host.getBoundingClientRect(),dx=e.clientX-h.left
       let best=Infinity,hit
       for(const s of series)for(const p of s.points){
@@ -107,12 +122,23 @@ function attachPlots(){
       tip.innerHTML='<strong style="color:'+s.color+'">'+esc(s.name)+'</strong><br>'+esc(xLabel(p[0],c))+' · '+esc(fmt(p[1],4)+unit(c.yUnit))
       tip.style.display='block';tip.style.top=Math.max(0,e.clientY-h.top-tip.offsetHeight-8)+'px'
       tip.style.left=clamp(dx+10,0,h.width-tip.offsetWidth)+'px'
-      if(q.big||q.atDepth||c.geoTrack||c.geoSpeed){
+      if(c.trace){
+        const ray=sample.rays[series.indexOf(s)],time=ray?.times[s.points.indexOf(p)]
+        if(Number.isFinite(time))scene.cursorTime=clamp(time/scene.duration,0,1)
+      }
+      if(q.atDepth){
+        q.depth=c.stationDepths?c.stationDepths[s.points.indexOf(p)]:p[1]
+        if(c.stationDepths)tip.append(' · '+fmt(q.depth,1)+' m')
+        alignDepth(q.depth)
+      }
+      if(q.big||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
         q.point=p
         syncTimeline()
         if(motion)redraw()
       }
-      if(c.bathymetry){highlightBed=p[1];redraw()}
+      if(c.bathymetry){
+        highlightBed=p[1];bedCursor.set(c.axis==='EW'?[.5+p[0]/52,.5,0]:[.5,.5-p[0]/44.8,1]);redraw()
+      }
       else if(c.depth||c.stationDepths){
         scene.focus=c.depth?p[1]:c.stationDepths[s.points.indexOf(p)]
         redraw()
@@ -120,7 +146,9 @@ function attachPlots(){
     }
     svg.onpointerleave=()=>{
       q.point=null;q.hover=false;tip.style.display='none';g.setAttribute('visibility','hidden')
-      if(c.bathymetry){highlightBed=-1;redraw()}
+      if(c.trace)scene.cursorTime=null
+      if(q.atDepth){q.depth=null;alignDepth(null)}
+      if(c.bathymetry){highlightBed=-1;bedCursor.set([-1,-1]);redraw()}
       else if(c.depth||c.stationDepths){scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1;redraw()}
       syncTimeline()
       if(motion)redraw()

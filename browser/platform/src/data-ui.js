@@ -24,10 +24,10 @@ async function ask(action,payload={}){
   })
 }
 const getFileHint=k=>({
-  files:'1–32 份 Argo 核心剖面 .nc，每份不超过 16 MB，合计不超过 64 MB。',
+  files:'Argo 核心剖面 · 含部分 NetCDF-4。最多 32 份，单份核心数据不超过 16 MiB，合计不超过 64 MiB。',
   cast:'每份包含一条剖面。支持 Tethys 14 列 CSV 或 lon,lat|level,p_dbar,SA_g_kg,CT_C|…，最多 32 份。',
   'sound-csv':'一份 CSV，表头为 level,depth_m,speed_m_s。只读取声速、深度和原始层号。',
-  variable:'一份 NetCDF 文件，最大 16 MB。支持 CDF-1、CDF-2 数值变量，其余容器仅检查签名。',
+  variable:'CDF-1、CDF-2 最大 16 MiB。NetCDF-4 / HDF5 最大 64 MiB，可选数值变量。',
   index:'Argo 核心剖面目录，支持纯文本和 gzip。',cache:'从浮标目录导出的分块缓存。',patch:'导入对应原目录后，选择更新清单或此前导出的补丁。原文件保留。',
   snapshot:'选择一份断面快照，先载入原始观测和对应目录。',bed:'表头为 range_m,depth_m 的 CSV，距离递增，水深缺测写 NA。',
   'estuary-line':'CSV 表头为 distance_km,salinity，盐度缺测用 NA。',
@@ -37,10 +37,10 @@ const getFileHint=k=>({
 function loadBatch(data,initial=false){
   currentData=data
   if(catalogSource==='current')indexData=catalogTrack=null
-  if(!initial){++lastJob;++cfVersion;cfData=null;studyInputs={};cfSettings.file='0';surfaceData=null;studyFormat='results'}
+  if(!initial){++lastJob;++cfVersion;cfData=null;studyInputs={};cfSettings={file:'0',name:'TEMP_ADJUSTED',unit:'',row:0};surfaceData=null;studyFormat='results'}
   const active=station
   stations=data.profiles.length?data.profiles:ProfileEngine.profiles
-  el('quality').textContent=data.profiles.length+' 条剖面　'+data.check.checked.toLocaleString('en-US')+' 层复核'
+  el('quality').textContent=data.profiles.length+' 条剖面　整批复核 '+data.check.checked.toLocaleString('en-US')+' 层'
   el('backend').textContent='MoonBit · '+workerBackend
   if(initial){
     station=stations.find(x=>x.id===active.id&&x.cycle===active.cycle&&(x.profile||0)===(active.profile||0))||stations[0]
@@ -55,9 +55,12 @@ function loadBatch(data,initial=false){
 async function openData(files,type){
   if(busy||!files.length)return
   busy=true;el('pick').disabled=true
+  const dialog=el('files')
   el('importMsg').textContent='正在本机读取并校验文件…'
   try{
     if(type==='files'){
+      if(files.length>32||files.some(f=>!f.size||f.size>67108864)||files.reduce((n,f)=>n+f.size,0)>67108864)
+        throw Error('最多 32 个文件，合计不超过 64 MiB。')
       const data=await ask('files',{files})
       loadBatch(data)
       if(data.profiles.length)notify('已载入 '+data.profiles.length+' 条剖面，复核 '+data.check.checked+' 层')
@@ -102,7 +105,7 @@ async function openData(files,type){
       if(files.length!==1||!files[0].size||files[0].size>4194304)throw Error('请导入一份 4 MB 以内的海床剖面。')
       setBedText(await files[0].text());ac.bedMode='file';changeTopic('bottom')
     }else if(type==='variable'){
-      if(files.length!==1||!files[0].size||files[0].size>16777216)throw Error('请选择一份 16 MB 以内的文件。')
+      if(files.length!==1||!files[0].size||files[0].size>67108864)throw Error('请选择一份 64 MiB 以内的文件。')
       variableFile=files[0];cfSettings={file:'custom',name:'',unit:'',row:0};cfData=null;changeTopic('variable')
     }else if(['estuary-line','coast-line'].includes(type)){
       if(files.length!==1)throw Error('请选择一份断面文件。')
@@ -124,10 +127,11 @@ async function openData(files,type){
     if(mobile.matches)visibility(false,true)
   }catch(e){
     el('importMsg').textContent='读取失败。'+showDataError(e)
-    if(!el('files').open)el('files').showModal()
+    if(!dialog.open)notify(el('importMsg').textContent)
   }finally{busy=false;el('pick').disabled=false;el('pick').value=''}
 }
-function initData(){
+// Fetch and verify the worker data while the GPU prepares terrain and shaders.
+function prepareData(){
   const src=el('worker')
   webWorker=!!src.dataset.url
   const url=src.dataset.url||URL.createObjectURL(new Blob([src.textContent],{type:'text/javascript'}))
@@ -142,17 +146,33 @@ function initData(){
     for(const q of storeTasks.values())q.reject(Error(e.message))
     storeTasks.clear()
   }
-  ask('init').then(data=>{workerBackend=data.backend;if(!currentData)loadBatch(data,true)}).catch(e=>notify('本地数据引擎未就绪。'+e.message))
+  return ask('init').then(data=>({data}),error=>({error}))
+}
+function initData(pending){
+  pending.then(({data,error})=>{
+    if(error){notify('本地数据引擎未就绪。'+error.message);return}
+    workerBackend=data.backend
+    if(!currentData)loadBatch(data,true)
+  })
   const type=el('importType')
   type.innerHTML=formats.map(([k,n])=>option(k,n,k==='files')).join('')
   type.onchange=()=>{
     const k=type.value
     el('fileHint').textContent=getFileHint(k)
-    el('pick').accept=({files:'.nc',variable:'.nc,.cdf,.h5,.nc4',index:'.txt,.gz,.csv',cache:'.bin,.cache',patch:'.json',snapshot:'.json','terrain-ref':'.shp,.json',bed:'.csv','ext-currents':'.json'})[k]||'.csv,.txt,.dat,.tsv,.json,.html,.htm'
+    el('pick').accept=({files:'.nc,.nc4,.h5,.hdf5',variable:'.nc,.cdf,.h5,.hdf5,.nc4',index:'.txt,.gz,.csv',cache:'.bin,.cache',patch:'.json',snapshot:'.json','terrain-ref':'.shp,.json',bed:'.csv','ext-currents':'.json'})[k]||'.csv,.txt,.dat,.tsv,.json,.html,.htm'
     el('pick').multiple=!['index','cache','patch','snapshot','variable','bed','ext-currents','ext-levels'].includes(k)
     el('importMsg').textContent='文件在当前浏览器中处理。'
   }
   type.onchange()
+  const modal=el('files')
+  modal.addEventListener('click',e=>{
+    if(e.target!==modal)return
+    const r=modal.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()
+  })
+  modal.addEventListener('close',()=>{clear();el('pick').value=''})
+  window.addEventListener('blur',clear)
+  document.addEventListener('dragend',clear)
   el('pick').onchange=e=>openData(Array.from(e.target.files),type.value)
   document.addEventListener('dragover',e=>{
     if(!e.dataTransfer.types.includes('Files'))return
@@ -168,7 +188,12 @@ function initData(){
     if(!files.length)return
     if(!el('files').open){
       const name=files[0].name
-      type.value=files.every(f=>/\.nc$/i.test(f.name))?'files':/ar_index|\.gz$/i.test(name)?'index':/\.bin$/i.test(name)?'cache':/\.shp$/i.test(name)?'terrain-ref':/Tethys-section.*\.json$/i.test(name)?'snapshot':type.value
+      type.value=files.length===1&&/\.(nc4|h5|hdf5|cdf)$/i.test(name)?'variable':files.every(f=>/\.(nc|nc4|h5|hdf5)$/i.test(f.name))?'files':/ar_index|\.gz$/i.test(name)?'index':/\.bin$/i.test(name)?'cache':/\.shp$/i.test(name)?'terrain-ref':/Tethys-section.*\.json$/i.test(name)?'snapshot':type.value
+      if(files.length===1&&/\.(nc|nc4|h5|hdf5)$/i.test(name)){
+        const header=new Uint8Array(await files[0].slice(0,8).arrayBuffer())
+        if(header[0]===137&&header[1]===72&&header[2]===68&&header[3]===70)
+          type.value=/^[DR]\d{5,8}_\d+D?\./i.test(name)?'files':'variable'
+      }
       if(/\.(csv|txt)$/i.test(name)){
         const header=(await files[0].slice(0,300).text()).trim().split(/\r?\n/)[0]
         if(/^level,depth_m,speed_m_s$/.test(header))type.value='sound-csv'
@@ -216,7 +241,7 @@ function dataResults(){
     out.charts=[chartDepth('t')];out.download={batch:base}
   }else if(topic==='quality'){
     sourceText='Argo 核心剖面 · 温度、盐度、压力按原始层号质控。导出包含剔除原因、原始层号和周期差。'
-    out.metrics=[['文件数',base.names.length,'份'],['通过质控的剖面',profiles.length+'/'+quality.length,'条'],['有效层',check.checked,'层'],[check.wasm?'Wasm / JS 复核':'JS 批量复核',check.checked?'完成':'—','']]
+    out.metrics=[['文件数',base.names.length,'份'],['可选剖面',profiles.length+'/'+quality.length,'条'],['有效层',check.checked,'层'],[check.wasm?'Wasm / JS 复核':'JS 批量复核',check.checked?'完成':'—','']]
     out.charts=profiles.length?[chartDepth('t')]:[]
     if(profiles.length&&check.fields===7){
       out.metrics.push(['复核物性',check.fields,'项'],['工作线程',check.workers,'个'],['计算批次',check.chunks,'批'])
@@ -225,7 +250,7 @@ function dataResults(){
       }
     }
     const reasons={included:'可用',excluded_mode:'模式排除',no_eligible_data:'无合格层'}
-    out.extra=table(['站 / 周期','有效层','状态'],quality.map(m=>[m.wmo+'/'+m.cycle,m.accepted+'/'+m.slots,reasons[m.status]||m.status]))
+    out.extra=table(['站 / 周期','有效层','状态'],quality.map(m=>[m.wmo+'/'+m.cycle,m.accepted+'/'+m.slots,m.status==='included'&&m.accepted<2?'不足两层':reasons[m.status]||m.status]))
     out.download={batch:base}
   }else if(topic==='terrain'){
     const p=station,heights=Array.from({length:101},(_,i)=>[i/10-5,bathy(p.lon+i/10-5,p.lat)])
@@ -257,7 +282,16 @@ function dataResults(){
   }else return seriesResults(seriesOutput)
   return out
 }
+function toggleLayers(open){
+  const button=$('[data-act=levels]')
+  if(button){
+    button.setAttribute('aria-expanded',open)
+    button.lastChild.textContent=open?'收起逐层观测':'查看逐层观测'
+  }
+  if(!open)el('observationRows')?.remove()
+}
 async function doDataAction(action){
+  const activeTopic=topic
   try{
     if(action==='index'||action==='series'){
       el('importType').value=action==='index'?'index':'waves';el('importType').onchange();el('files').showModal();return
@@ -269,13 +303,16 @@ async function doDataAction(action){
       return
     }
     if(action==='levels'){
+      if(el('observationRows')){toggleLayers(false);return}
       if(!currentData?.profiles.length)throw Error('该批次没有通过质控的观测层。')
       const host=el('readings')
       const rows=station.rows.slice(0,1500).map(a=>[a.level,fmt(a.z),fmt(a.t,3),fmt(a.s,3),fmt(a.c),fmt(a.rho,3),fmt(1e4*a.alpha,4),fmt(1e4*a.beta,4)])
       const div=document.createElement('div')
-      div.innerHTML=table(['层','m','°C','g/kg','m/s','kg/m³','α ×10⁴','β ×10⁴'],rows)+(station.rows.length>1500?'<p class="hint">仅显示前 1,500 层，导出保留全部观测。</p>':'')
-      host.querySelector('.dataTable')?.parentElement.remove()
-      host.append(div);host.scrollTop=host.scrollHeight
+      div.innerHTML='<div class="row"><h3>逐层观测 · '+esc(station.id)+'</h3><button type="button" class="square" data-act="levels" aria-label="收起逐层观测">'+ico('close')+'</button></div>'+
+        table(['层','深度 m','保守温度 °C','绝对盐度 g/kg','声速 m/s','原位密度 kg/m³','α ×10⁴','β ×10⁴'],rows)+(station.rows.length>1500?'<p class="hint">仅显示前 1,500 层，导出保留全部观测。</p>':'')
+      div.id='observationRows'
+      host.append(div);toggleLayers(true)
+      host.scrollTop=host.scrollHeight
       if(mobile.matches)visibility(false,true)
       return
     }
@@ -283,6 +320,7 @@ async function doDataAction(action){
     if(action==='search')await searchDirectory()
     else if(action==='terrain'||action==='mesh')await runTerrainTool(action)
     else if(action==='run'||action==='front')await runStudyUI(action)
+    if(topic!==activeTopic)return
     calculate()
     if(mobile.matches)visibility(false,true)
   }catch(e){notify('计算未完成。'+showDataError(e))}

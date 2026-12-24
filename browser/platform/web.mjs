@@ -22,7 +22,7 @@ export async function webInputs({ headers, demo }) {
   try {
     const rows = await compute(casts)
     assert.deepEqual(rows, await compute(demo))
-    assert.equal(rows.filter(r => r.kind === 'level').length, 1844)
+    assert.equal(rows.filter(r => r.kind === 'level').length, 3067)
     casts.prepared = gzipSync(JSON.stringify(rows)).toString('base64')
     return { headers: { remote }, demo: casts }
   } finally {

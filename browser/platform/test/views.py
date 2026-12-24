@@ -19,7 +19,7 @@ with sync_playwright() as p:
         def snap(k):
             page.wait_for_timeout(380)
             page.screenshot(path='tmp/'+k+'.png')
-        wait("document.body.dataset.ready && currentData && currentData.check.checked===1844")
+        wait("document.body.dataset.ready && currentData && currentData.check.checked===3067")
         gpu=ev("gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)")
         print('GPU',gpu,ev('[workerBackend,gl.getError()]'),flush=True)
         assert gpu
@@ -72,7 +72,7 @@ with sync_playwright() as p:
         assert not report[1]
         click('[data-tab=view]')
         page.select_option('#topic','overview')
-        for i in range(11):
+        for i in range(31):
             page.select_option('#station',str(i))
             assert ev('analysis.rays.length>0 && result && exportData.profile.lat===station.lat')
         page.select_option('#station','1')
@@ -139,7 +139,7 @@ with sync_playwright() as p:
         click('[data-tab=clim]');page.select_option('#topic','enso')
         snap('ENSO')
         click('[data-focus="1"]');assert ev('chartAt===1')
-        page.locator('#feature svg').hover()
+        page.locator('#feature .plot svg').hover()
         assert page.locator('#feature .tip').is_visible()
         click('[data-tab=ocean]');page.select_option('#topic','drift');page.select_option('#p-kind','oil')
         snap('Drift')
@@ -172,7 +172,7 @@ with sync_playwright() as p:
         click('[data-act=import]');page.select_option('#importType','files')
         page.set_input_files('#pick',{'name':'bad.nc','mimeType':'application/octet-stream','buffer':b'bad'})
         wait("el('importMsg').textContent.includes('失败')")
-        assert ev('currentData.profiles.length===11')
+        assert ev('currentData.profiles.length===31')
         page.set_input_files('#pick',[data/'D5900400_001.nc',data/'D6902746_001.nc'])
         wait('stations.length===2&&currentData.check.checked===164')
         page.select_option('#topic','compare')
