@@ -138,7 +138,7 @@ moon run cmd/argo --target js -- --atlas GSW-C --depths=10,500,2000 D5900400_001
 
 ### 在浏览器本地计算
 
-在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[分块缓存](browser/cache.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[水文模块](browser/hydro.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
+在仓库根目录执行 `moon build browser/engine --target js --release`。把 [剖面模块](browser/argo.mjs)、[目录模块](browser/catalog.mjs)、[分块缓存](browser/cache.mjs)、[时序与地形模块](browser/environment.mjs)、[地球几何模块](browser/surface.mjs)、[水文模块](browser/hydro.mjs)、[联合分析模块](browser/study.mjs)、[Worker](browser/worker.mjs) 和构建出的 `_build/js/release/build/browser/engine/engine.js` 按原目录结构放在同一站点，使用 HTTPS 或本机安全上下文。观测文件与两份头文件直接使用本地 `File` 对象，计算过程不会发出数据请求。
 
 ```js
 import { analyze } from "./browser/argo.mjs";
@@ -172,7 +172,14 @@ worker.postMessage({ id: 2, index, options });
 
 多次检索可从同一模块导入 `buildGrid`，用 `const catalog = await buildGrid(index)` 建立索引，再调用 `catalog.query(options)`。Worker 按请求顺序处理 `grid: "build"`（附 `index`，返回 `total`、`unlocated` 和 `counts`）、`grid: "query"`（附 `options`）和 `grid: "clear"`（释放索引）。每个 Worker 保存一份索引，新目录通过完整校验后才替换旧目录。
 
-构建完成后可用 Node.js 24 运行 `node --test browser/*.test.mjs`，核对目录检索、缓存更新、图集会话、分块调度和时序分析。
+运行全部浏览器模块测试需先构建常规引擎和两个批处理后端。以下命令使用 Node.js 24。
+
+```sh
+moon build browser/engine --target js --release
+moon build bulk --target js --release
+moon build bulk --target wasm-gc --release
+node --test browser/*.test.mjs
+```
 
 需要跨会话查询时可将目录建成分块文件。下例返回可保存的 Blob，再次使用时把已保存的文件传给 `openCache`。也可调用 `await buildCache(index, writableStream)` 顺序写入临时目标，成功后自动关闭，失败时应丢弃该目标。
 
@@ -234,6 +241,29 @@ try {
 `openAtlas` 在安全上下文中校验两份本地图集头文件并解析一次。会话持有解析结果，后续各批仍逐一校验剖面和参数。会话中的 `analyze` 沿用原有选项，无须再传 `atlas`。关闭后不能启动新批次，已开始的批次可完成。普通 `analyze` 和 `analyzeHydro` 不会自动使用会话中的图集。
 
 Worker 可以按顺序发送 `{id, atlasSession: "open", atlas: {grid, boundaries}}`、`{id, atlasSession: "analyze", files, compare: true}` 和 `{id, atlasSession: "clear"}`。每个 Worker 保留一个会话。新图集校验或解析失败时，原会话仍可用。
+
+### 多线程批量计算海水物性
+
+在工程根目录构建两个后端，再运行 Node.js 测试。浏览器需以同源方式提供 browser 和两个构建目录，支持模块 Worker，执行 Wasm 后端还需支持 WebAssembly GC。
+
+~~~sh
+moon build bulk --target js --release
+moon build bulk --target wasm-gc --release
+node --test browser/bulk.test.mjs
+~~~
+
+~~~js
+import { evaluateBatch, fields } from "./browser/bulk.mjs";
+const data = Float64Array.of(35, 16, 0, 35, 38, 20, 1200, 33);
+const values = await evaluateBatch(data, { backend: "checked", workers: 2, chunkRows: 1 });
+const first = Object.fromEntries(fields.map((key, j) => [key, values[j]]));
+~~~
+
+输入和返回值均为按行排列的 Float64Array。输入每行依次为绝对盐度 SA（g/kg）、ITS-90 原位温度（°C）、海压（dbar）和纬度（°）。输入需事先完成质控和绝对盐度换算。输出按原顺序逐行返回保守温度（°C）、原位密度（kg/m³）、位密度异常 σ₀（kg/m³）、声速（m/s）、热膨胀系数（1/K）、盐收缩系数（kg/g）及深度（m）。沿用标量算法的有效范围与近似条件。
+
+backend 默认 wasm-gc，也可选 js。checked 在每个分块内用两个后端逐值核对，绝对差不超过 10⁻¹² × max(1, |a|, |b|) 时返回 Wasm 结果。后端一致性不能代替独立的物理参考。
+
+每次调用接受 1–262144 行非共享输入，最多 2048 块。workers 为 1–4，默认 2。chunkRows 为 1–4096，默认 1024。每个 Worker 一次处理一个分块，每个后端实例预留 224 KiB 数值工作区。调用方的输入缓冲区不会被转移。任一分块失败或超时，整批拒绝返回并释放 Worker。错误中的行号从 0 开始。可用选项 signal 传入 AbortSignal 取消本次调用。
 
 ## 核对观测位置、海岸与水深
 

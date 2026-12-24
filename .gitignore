@@ -132,6 +132,9 @@
 !/browser/argo.mjs
 !/browser/atlas.test.mjs
 !/browser/worker.mjs
+!/browser/bulk.mjs
+!/browser/bulk-worker.mjs
+!/browser/bulk.test.mjs
 !/browser/engine/catalog.mbt
 !/browser/catalog.mjs
 !/browser/cache.mjs
@@ -272,6 +275,11 @@
 !/modes/moon.pkg
 !/modes/vertical.mbt
 !/modes/vertical_wbtest.mbt
+!/bulk/
+/bulk/*
+!/bulk/moon.pkg
+!/bulk/bulk.mbt
+!/bulk/bulk_wbtest.mbt
 !/cmd/hydro/
 /cmd/hydro/*
 !/cmd/hydro/moon.pkg
