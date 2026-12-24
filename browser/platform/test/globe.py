@@ -122,6 +122,13 @@ def globe(page):
         click('[data-act=cut]')
         verify_cut(page, i, wmo, rows)
         expect(page.locator('#scaleNote')).to_be_visible()
+        if i == 11:
+            assert page.evaluate('station.rows[0].z < analysis.source && analysis.source < station.rows.at(-1).z && '
+                                 'Math.max(...analysis.rays.map(r => r.distance)) > 1000')
+            page.locator('#p-source').press('End')
+            page.wait_for_function('analysis.source === station.rows.at(-1).z')
+            page.click('[data-act=defaults]')
+            page.wait_for_function('analysis.source === ac.source && analysis.source < station.rows.at(-1).z')
         metres, scale = page.evaluate('[bedUniform[3], soundDepthScale]')
         assert abs(metres - depth) < .01 and (scale > 1 if i != 15 else 0 < scale < 1)
         print('Station', i, 'depth (m)', round(metres, 3), 'scale', round(scale, 3), flush=True)

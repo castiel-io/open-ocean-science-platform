@@ -62,7 +62,7 @@ function projected(x,y,z){
   return [stageW*.5*(1+(px/w+shift[0])/extent[0]),stageH*.5*(1-(py/w+shift[1])/extent[1])]
 }
 function drawMotion(){
-  if(!motion||!stageW||!stageH)return
+  if(!motion||overlay.hidden||!stageW||!stageH)return
   const d=Math.min(2,devicePixelRatio)
   const w=Math.round(stageW*d),h=Math.round(stageH*d)
   if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h}

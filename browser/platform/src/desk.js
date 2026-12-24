@@ -61,7 +61,7 @@ function panel(){
   if(hasRay()){
     const ztop=Math.max(1,Math.ceil(minZ)),zbottom=Math.max(ztop,Math.floor(maxZ))
     values=ac
-    defs=advancedSound()?acousticControls(topic,station,ac):[topic==='multipath'?numbers('aperture','发射扇区半角','°',0,90,1):numbers('angle','发射角','°',-10,10,.1),numbers('source','声源深度','m',ztop,zbottom,1),
+    defs=advancedSound()?acousticControls(topic,station,ac):[topic==='multipath'?numbers('aperture','发射扇区半角','°',0,90,1):numbers('angle','发射角','°',-10,10,.1),numbers('source','声源深度','m',Math.max(.1,Math.floor(minZ)),Math.ceil(maxZ),maxZ<250 ? .1 : 1),
       numbers('frequency','频率','kHz',.1,100,.1)]
     if(!advancedSound()&&topic!=='overview')defs.push(numbers('receiver','接收深度','m',ztop,zbottom,1),numbers('range','水平距离','m',1000,46790,10))
     html+='<section><div class="row">'+heading('sound','声线追踪')+btn('defaults','还原')+'</div>'+switcher('rays',isArrival()?'多径路径':'折射路径',showRays)
@@ -175,6 +175,12 @@ function selectNeighbour(){
 }
 function stationDefaults(p){
   const a=ProfileEngine.defaults(p),lo=Math.ceil(p.rows[0].z),hi=Math.floor(p.rows.at(-1).z)
+  // On short casts a sound-speed minimum at the last sample can stop
+  // the default ray immediately. Use an interior observation for the demo.
+  if(p.rows.length>2&&hi<250&&a.source===p.rows.at(-1).z){
+    const z=lo+(hi-lo)/3
+    a.source=p.rows.slice(1,-1).reduce((a,b)=>Math.abs(b.z-z)<Math.abs(a.z-z)?b:a).z
+  }
   if(hi>lo){
     a.top=clamp(a.top,lo,hi-1)
     a.bottom=clamp(a.bottom,a.top+1,hi)
@@ -240,7 +246,12 @@ function profileResults(){
     updateRays(r)
     if(el('v-source'))el('v-source').textContent=fmt(r.source,1)+' m'
     if(el('v-angle'))el('v-angle').textContent=fmt(r.angle,1)+'°'
-    if(el('attenuation'))el('attenuation').textContent='估计吸收系数　'+r.raw.absorption.toFixed(3)+' dB/km'
+    if(el('attenuation')){
+      const stop={edge:'观测边界',gap:'缺测层',limit:'事件上限',critical:'临界点'}[r.raw.stop]
+      const note=stop&&showRays&&!isArrival()&&Number.isFinite(r.raw.distance)?
+        '主声线在 '+fmt(r.raw.distance,1)+' m 处到达'+stop+'。':''
+      el('attenuation').textContent=note+'估计吸收系数　'+r.raw.absorption.toFixed(3)+' dB/km'
+    }
   }
   const ts={title:'温盐图',stationDepths:station.rows.map(r=>r.z),xUnit:'g/kg',yUnit:'°C',xy:true,scatter:true,series:[{name:'温盐',color:colors[1],points:station.rows.map(p=>[p.s,p.t])}]}
   const rays=rayChart()
@@ -289,6 +300,7 @@ function chartTitle(c){
 let chartFolded=false
 function foldChart(folded){
   chartFolded=folded
+  if(motion?.sections||motion?.grid)overlay.hidden=folded
   el('stage').classList.toggle('folded',folded)
   el('showFeature').hidden=!folded||!el('feature').hasChildNodes()
 }
