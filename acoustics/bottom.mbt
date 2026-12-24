@@ -68,17 +68,25 @@ fn Arc::point(self : Arc, x : Double) -> RayVertex {
   if x == self.b.range_m {
     return self.b
   }
-  // Integrate dt/dx = 1 / (critical * (1 - sin(theta)^2)).
-  let u = self.start
-  let v = self.sine(x)
-  let q = (v - u) / (1 - u * v)
-  let factor = if q.abs() < 1.0e-8 { 1.0 } else { @math.atanh(q) / q }
   {
     range_m: x,
     depth_m: self.depth(x),
     time_s: self.a.time_s +
-    (x - self.a.range_m) * factor / (self.critical * (1 - u * v)),
+    arc_duration(x - self.a.range_m, self.start, self.sine(x), self.critical),
   }
+}
+
+///|
+/// Integrate dt/dx = 1 / (critical * (1 - sin(theta)^2)).
+fn arc_duration(
+  dx : Double,
+  u : Double,
+  v : Double,
+  critical : Double,
+) -> Double {
+  let q = (v - u) / (1 - u * v)
+  let factor = if q.abs() < 1.0e-8 { 1.0 } else { @math.atanh(q) / q }
+  dx * factor / (critical * (1 - u * v))
 }
 
 ///|

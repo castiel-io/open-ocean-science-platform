@@ -24,6 +24,8 @@
 !/acoustics/rays_wbtest.mbt
 !/acoustics/bottom.mbt
 !/acoustics/bottom_wbtest.mbt
+!/acoustics/channel.mbt
+!/acoustics/channel_wbtest.mbt
 !/acoustics/multipath.mbt
 !/acoustics/multipath_wbtest.mbt
 !/cmd/

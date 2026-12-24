@@ -85,10 +85,55 @@ fn report(path : @acoustics.BottomPath) -> Json {
 }
 
 ///|
+fn channel_report(
+  path : @acoustics.ChannelPath,
+  angle : Double,
+  water : Double,
+) -> Json {
+  let status = match path.stop {
+    RangeReached => "range"
+    EventLimit => "event_limit"
+    ProfileEdge => "profile_edge"
+    ProfileGap => "profile_gap"
+    CriticalContact => "critical_sample"
+  }
+  let events : Array[Json] = []
+  for e in path.events {
+    let kind = match e.kind {
+      RefractTurn => "turn"
+      SurfaceBounce => "surface"
+      BottomBounce => "bottom"
+    }
+    events.push({
+      "type": Json(kind),
+      "range_m": Json(e.point.range_m),
+      "depth_m": Json(e.point.depth_m),
+      "time_s": Json(e.point.time_s),
+      "speed_m_s": Json(e.speed_m_s),
+      "incident_deg": Json(e.incident_deg),
+      "outgoing_deg": Json(e.outgoing_deg),
+    })
+  }
+  {
+    "kind": "channel",
+    "source_level": Json(path.source.level),
+    "source_m": Json(path.source.depth_m),
+    "angle_deg": Json(angle),
+    "water_m": Json(water),
+    "critical_speed_m_s": Json(path.critical_speed_m_s),
+    "stop": Json(status),
+    "range_m": Json(path.endpoint.range_m),
+    "depth_m": Json(path.endpoint.depth_m),
+    "time_s": Json(path.endpoint.time_s),
+    "events": Json::array(events),
+  }
+}
+
+///|
 fn run() -> Unit raise {
   let args = @argparse.Command(
     "bottom",
-    about="First bottom contact in a vertical plane. Local unquoted CSV, up to 4 MiB per file.",
+    about="First bottom contact or repeated reflections in a flat channel. Local unquoted CSV, up to 4 MiB per file.",
     options=[
       @argparse.OptionArg(
         "bed",
@@ -101,9 +146,15 @@ fn run() -> Unit raise {
         about="CSV with header range_m,depth_m in place of --bed",
       ),
       @argparse.OptionArg(
+        "channel",
+        long="channel",
+        about="Flat water depth (m), source level ID, horizontal range (1..100000 m), event limit (1..64). Replaces --bed or --bed-file.",
+      ),
+      @argparse.OptionArg(
         "angle",
         long="angle",
-        about="Launch angle from horizontal in degrees (0.1 to 10)",
+        about="Launch angle from horizontal in degrees (0.1 to 10). Use negative for upward launch in --channel.",
+        allow_hyphen_values=true,
         default_values=["3"],
       ),
     ],
@@ -118,6 +169,32 @@ fn run() -> Unit raise {
   guard args.values.get("file") is Some([path]) &&
     args.values.get("angle") is Some([angle]) else {
     fail("expected one profile and launch angle")
+  }
+  let degrees = @string.parse_double(angle)
+  match args.values.get("channel") {
+    Some([raw]) => {
+      guard args.values.get("bed") is (None | Some([])) &&
+        args.values.get("bed-file") is (None | Some([])) &&
+        raw.split(",").to_array() is [h, level, distance, count] else {
+        fail("invalid channel")
+      }
+      let water = @string.parse_double(h)
+      guard @acoustics.trace_channel(
+          cast(path),
+          @string.parse_int(level),
+          degrees,
+          water,
+          @string.parse_double(distance),
+          @string.parse_int(count),
+        )
+        is Some(ray) else {
+        fail("invalid profile or channel")
+      }
+      println(channel_report(ray, degrees, water).stringify())
+      return
+    }
+    None | Some([]) => ()
+    _ => fail("expected one channel")
   }
   let bed = []
   match (args.values.get("bed"), args.values.get("bed-file")) {
@@ -136,7 +213,6 @@ fn run() -> Unit raise {
     }
     _ => fail("expected one bed")
   }
-  let degrees = @string.parse_double(angle)
   guard @acoustics.trace_bottom(cast(path), degrees, bed) is Some(pair) else {
     fail("invalid bathymetry, source or sound profile")
   }
@@ -156,7 +232,7 @@ fn main {
   run() catch {
     _ =>
       @localfile.diagnostic(
-        "Expected one ordered sound profile and either --bed or --bed-file. Check depths, ranges, source and angle. See --help.",
+        "Expected one ordered sound profile and one of --bed, --bed-file or --channel. Check depths, ranges, source and angle. See --help.",
       )
   }
 }
