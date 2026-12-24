@@ -177,6 +177,8 @@
 !/series/moon.pkg
 !/series/series.mbt
 !/series/tides.mbt
+!/series/rolling.mbt
+!/series/rolling_wbtest.mbt
 !/series/waves.mbt
 !/series/enso.mbt
 !/series/heat.mbt
