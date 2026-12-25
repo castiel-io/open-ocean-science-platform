@@ -127,21 +127,22 @@ in vec2 uv;out vec4 color;
 void main(){
  vec2 slope=vec2(0.);
  float height=0.;
- for(int i=0;i<48;i++){
+ // Three octaves per tile. The surface resamples this field at four scales
+ // with independent directions and speeds.
+ for(int i=0;i<36;i++){
    float j=float(i);
-   float band=floor(j/8.);
+   float band=floor(j/12.);
    float f=exp2(band)*4.;
    float phase=fract(sin(j*72.715+6.35)*813.27);
-   float d=(fract((j+.5)*.618034)-.5)*(.78+.26*band)+.22;
+   float d=(fract((j+.5)*.618034)-.5)*(.90+.44*band);
    vec2 k=round(vec2(sin(d),cos(d))*f*(1.+.83*fract(j*.413)));
    float a=2.*PI*(dot(uv,k)+phase);
-   float amp=.115/(1.+.18*band);
+   float amp=.108/(1.+.16*band);
    float h=sin(a);
-   // The second harmonic sharpens the upwind crest.
-   slope+=normalize(k)*amp*cos(a)*(1.+.59*h);
-   height+=(h+.30*h*h-.15)*amp*exp2(-band*.62);
+   slope+=normalize(k)*amp*cos(a)*(1.+.67*h);
+   height+=(h+.335*h*h-.1675)*amp*exp2(-band);
  }
- color=vec4(clamp(slope*.65+.5,.0,1.),.5+height*.78,1.);
+ color=vec4(slope*.58+.5,.5+height*.69,1.);
 }`
 const globeVS=`
 layout(location=0)in vec2 st;
@@ -181,53 +182,63 @@ out vec4 color;
 vec3 oceanClose(vec3 w,float facing){
  vec2 p=w.xz*318.55;
  vec3 v=normalize(transpose(rot)*(vec3(0.,0.,CAMERA)-offset)-(w-vec3(0.,1.,0.))*R);
- vec2 current=p-vec2(.014,.052)*seaTime;
- vec2 bend=vec2(noise(current*1.47+31.),noise(current*1.08+17.))-.5;
- vec2 q=mat2(.975,-.222,.222,.975)*(p+.105*bend)*1.52;
- // Three bands of sub-grid waves. Advect each along its own wind direction.
- // The long-wave slope modulates the shorter ripples as crests pass.
- vec2 drift=vec2(.19,.98)*seaTime;
- // Filter by both distance and projected pixel footprint at grazing incidence.
+ // Wave slopes are stored in the local wind frame. Rotate them back into
+ // the same tangent frame as the displaced surface before computing reflection.
+ const mat2 wind=mat2(.9397,.342,-.342,.9397);
+ const mat2 crossWind=mat2(.7934,-.6088,.6088,.7934);
+ vec2 current=p-vec2(.008,.029)*seaTime;
+ vec2 bend=vec2(noise(current*1.36+13.7),noise(current*.89+19.3))-.5;
+ vec2 q=wind*(p+.116*bend), r=crossWind*(p-.102*bend.yx);
  float spread=max(length(dFdx(p)),length(dFdy(p)));
- float farSea=smoothstep(3.6,13.,length(p));
- float blur=max(farSea,smoothstep(.055,.28,spread));
- float bias=blur*.25;
- vec3 swell=texture(waves,q*.52-drift*.018,bias).rgb-.5;
- vec2 displaced=q+vec2(swell.z*.029,swell.x*.012)-waveSlope*.036;
- vec3 chop=texture(waves,displaced*2.25-vec2(-.007,.037)*seaTime,bias).rgb-.5;
- vec3 ripple=texture(waves,mat2(.89,-.456,.456,.89)*q*7.8-vec2(.029,.064)*seaTime,bias).rgb-.5;
- float gust=noise((p-drift*.026)*vec2(1.7,3.2)+.13)*.72+noise((p-drift*.013)*vec2(4.7,9.3))*.28;
- vec2 gradient=swell.xy*.215+chop.xy*.22+ripple.xy*.27;
- vec2 crossing=texture(waves,mat2(.68,-.733,.733,.68)*q*.77-vec2(.022,.012)*seaTime,bias).rg-.5;
- gradient=gradient*.88+crossing*.134;
- gradient*=.60+gust*.85;
- gradient-=waveSlope*.86;
- gradient*=1.-.21*blur;
- gust=mix(gust,.5,.25*blur);
- vec3 N=normalize(w+vec3(gradient.x,0.,gradient.y));
+ float blur=max(smoothstep(3.6,13.,length(p)),smoothstep(.042,.20,spread));
+ float bias=.32*blur;
+ vec3 swell=texture(waves,q*.69+wind*waveSlope*.104-vec2(.004,.034)*seaTime,bias).rgb-.5;
+ vec3 crossSea=texture(waves,r*1.23-vec2(-.004,.052)*seaTime+.41,bias).rgb-.5;
+ vec2 drift=vec2(.006,.091)*seaTime;
+ vec3 chop=texture(waves,q*2.85-drift+.070*swell.xy+.060*(wind*waveSlope),bias).rgb-.5;
+ vec3 ripple=texture(waves,r*6.4-vec2(.012,.130)*seaTime+.064*crossSea.xy,bias).rgb-.5;
+ float gust=noise(wind*current*vec2(1.6,3.3)+.13);
+ float roughness=.34+1.05*gust;
+ vec2 slope=waveSlope+(swell.xy*.154+chop.xy*(.178*roughness))*wind
+                     +(crossSea.xy*.12+ripple.xy*(.152*roughness))*crossWind;
+ slope*=1.-.62*blur;
+ vec3 N=normalize(w-vec3(slope.x,0.,slope.y));
  float ndv=sat(dot(N,v));
  float fresnel=.0204+.9796*pow(1.-ndv,5.);
  vec3 reflected=reflect(-v,N);
- // Use the same water and sky on both sides of the surface-to-section transition.
- // A low viewing angle reveals the brighter blue horizon between the crests.
- float lace=smoothstep(.07,.46,swell.z*.74+chop.z*.38+gradient.y*1.6);
- vec3 body=mix(vec3(.003,.046,.118),vec3(.006,.212,.371),sat(.27+gradient.y*1.85+swell.z*.72+gust*.22));
- body+=vec3(.003,.136,.146)*lace*(.22+gust)*(.75+.55*bend.y);
- vec3 sky=mix(vec3(.034,.213,.435),vec3(.33,.65,.93),pow(1.-sat(reflected.y),4.));
- vec3 lit=body*(1.-fresnel)+sky*sqrt(fresnel)*.91;
- lit+=vec3(.09,.145,.175)*pow(1.-sat(facing),4.);
+
+ // Reflect the sky above the local horizon and neighbouring water below it.
+ // Broaden the horizon only as individual facets become subpixel.
+ float y=reflected.y;
+ float horizon=pow(1.-sat(abs(y)),4.);
+ vec3 sky=mix(vec3(.042,.194,.427),vec3(.32,.66,.954),horizon);
+ float band=gauss((y-.083)/(.046+.092*blur));
+ sky+=vec3(.54,.48,.34)*band*(1.-blur)*smoothstep(.07,.33,facing);
+ vec3 environment=mix(vec3(.047,.271,.512),sky,smoothstep(-.22,.0,y));
+ float crestHeight=.82*swell.z+.59*crossSea.z+.33*chop.z;
+ float crest=smoothstep(.09,.54,crestHeight);
+ const vec3 sun=vec3(.55,.42,-.84);
+ float lightSide=dot(slope,-sun.xz);
+ float trans=smoothstep(-.18,.16,lightSide);
+ vec3 body=mix(vec3(.002,.085,.175),vec3(.004,.135,.247),trans);
+ // The thinner, steep faces of the crests transmit more blue-green light.
+ float rim=smoothstep(.052,.188,lightSide);
+ body+=vec3(.004,.088,.096)*crest*(.28+.61*gust);
+ body+=vec3(.038,.196,.204)*rim*(.25+.75*crest);
+ vec3 lit=body*(1.-fresnel)+environment*sqrt(fresnel);
+ lit+=vec3(.02,.05,.085)*pow(1.-sat(facing),4.);
  lit=fillLight(lit,.30);
- float white=smoothstep(.48,.72,swell.z+chop.z*.81+ripple.z*.65)*smoothstep(.38,.91,gust);
- lit=mix(lit,vec3(.63,.89,.99),white*.79);
+ float white=smoothstep(.36,.63,crestHeight)*smoothstep(.025,.34,ripple.z+.45*chop.z);
+ lit=mix(lit,vec3(.72,.94,.99),white*.81*(.15+.85*gust)*(1.-blur));
 
  // Only the sunward view can catch warm glints. Individual wave normals
  // select the glints, with the same footprint filter as the wave slopes.
- const vec3 sunDir=normalize(vec3(.55,.42,-.84));
+ const vec3 sunDir=normalize(sun);
  float toward=smoothstep(.93,.994,(rot*vec3(-sunDir.x,sunDir.y,-sunDir.z)).z);
  if(toward>0.){
    float glint=pow(sat(dot(reflected,sunDir)),mix(1500.,300.,blur));
-   float crest=smoothstep(-.03,.27,swell.z+.54*chop.z+.32*ripple.z);
-   lit=mix(lit,vec3(1.,.89,.71),toward*glint*crest*(1.-.9*blur));
+   float exposed=smoothstep(.01,.36,crestHeight);
+   lit=mix(lit,vec3(1.,.89,.71),toward*glint*exposed*(1.-.9*blur));
  }
  float d=max(abs(p.x)-1.30,-p.y-1.12);
  float lip=exp(-abs(d)*68.)*smoothstep(.04,.6,dig);
