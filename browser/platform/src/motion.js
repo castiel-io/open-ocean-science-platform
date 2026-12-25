@@ -11,7 +11,10 @@ function prepareMotion(){
   document.body.classList.toggle('ideal-channel',topic==='coverage'||advancedSound()&&!!analysis?.soundRows)
   document.body.classList.toggle('catalog-focus',topic==='catalog'&&!!catalogTrack)
   document.body.classList.toggle('mapped',!!result.grid)
-  if(result.transect||result.propagation){
+  if(result.regional){
+    motion={regional:Regional.geometry(result.regional),route:[]}
+    el('caption').textContent='剖面为背景站 6902746 · 区域值见逐年图'
+  }else if(result.transect||result.propagation){
     motion={route:Transect.geometry(result.transect||result.propagation)}
     el('caption').textContent='所选站水柱 · 横向为示意'
   }else if(topic==='catalog'&&catalogTrack?.fixes.length){
@@ -77,7 +80,8 @@ function drawMotion(){
   const pin=(p,c)=>{dot(p,11,c+'33');dot(p,6,'#001829');dot(p,4,c);dot(p,1.7,'#fff')}
   const text=(s,p)=>{b.font='12px "Segoe UI",sans-serif';b.fillStyle='#e6f8ff';b.fillText(Locale.translate(s),p[0],p[1])}
   const {fixes,paths,endpoints,rings,center,grid,domain,min,max,sections,arrival}=motion
-  if(motion.route&&flight<.52)Transect.globe(motion.route,b,pin,dot,controlsOn==='science'?motion.along:null)
+  if(motion.regional&&flight<.52)Regional.globe(motion.regional,b,pin,dot)
+  else if(motion.route&&flight<.52)Transect.globe(motion.route,b,pin,dot,controlsOn==='science'?motion.along:null)
   if(fixes&&flight<.52){
     const j=motion.cursor??Math.round(x*(fixes.length-1))
     const point=i=>{

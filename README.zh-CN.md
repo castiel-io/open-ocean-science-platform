@@ -30,9 +30,11 @@
 
 **跟着声线走。** 在「水下声学 → 沿程传播」打开北大西洋三站。金线使用沿程声速，虚线固定首站剖面。两条声线走到约 434 km 处，深度相差约 308 m。切换到「北冰洋陆坡 · 单站」，可单独看海底反射的影响。[计算方法、假设和验证](docs/acoustics.md#沿程传播)。
 
+**比较不同年份的一月。** 进入「气候与海冰 → 区域变化」，点按年份查看北大西洋浮标的采样位置。可选两段年份和六个压力层。100 dbar 层的样本中，2015–2024 年一月的原位温度距平比 2005–2014 年高 0.784 °C。每格每年一月仅有一两条剖面。[抽样方法与局限](browser/platform/data/regional.zh-CN.md) · [用 npm 和 mooncakes 复算](browser/platform/test/consumers/README.md#复算说明)。
+
 在「数据中心 → 联合分析」点击「联合复算」，可逐站比较混合层内外对垂直测距偏差的贡献。自己的文件只在浏览器内处理。工作台还可读取部分 NetCDF-4/HDF5 文件，将符合条件的全球规则网格画成[地球热图](docs/browser.md#工作台文件与全球网格)。
 
-**[下载单文件工作台](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)**，保存后用支持 WebGL 2 的现代浏览器打开，即可断网体验内置实验。导入新的 Argo 文件、联合分析和断面复算会按需联网获取并校验两份 GSW-C 数表。如需这些功能也能离线使用，请[使用数表在本机构建](browser/platform/README.md#构建单页)。
+**[下载 v0.1.0 单文件工作台](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)**，保存后用支持 WebGL 2 的现代浏览器打开，即可断网体验内置实验。区域变化等后续功能请使用在线版或从当前源码构建。导入新的 Argo 文件、联合分析和断面复算会按需联网获取并校验两份 GSW-C 数表。如需这些功能也能离线使用，请[使用数表在本机构建](browser/platform/README.md#构建单页)。
 
 ### JavaScript 包
 

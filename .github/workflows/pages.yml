@@ -55,6 +55,7 @@ jobs:
           node browser/platform/test/transect.mjs
           node browser/platform/test/propagation.mjs
           node browser/platform/test/path.mjs
+          node browser/platform/test/regional.mjs
           node browser/platform/test/hdf.mjs --argo _build/platform/inputs/D5900400_001.nc
           node browser/platform/test/grid.mjs
           node browser/platform/test/geo-frame.mjs

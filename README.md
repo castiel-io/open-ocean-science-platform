@@ -34,9 +34,11 @@ In the online workbench, open **Data → Joint analysis → Multi-station sectio
 
 **Follow a sound ray.** Open **Acoustics → Along-track propagation**. Across the North Atlantic line, the gold ray uses all three casts and the dashed ray holds the first profile fixed. At the same 434 km range they finish about 308 m apart in depth. Switch to **Arctic slope · One cast** to isolate a bottom reflection. [Model, assumptions and verification](docs/acoustics.md#沿程传播).
 
+**Compare January conditions.** In **Climate & Ice → Regional change**, click a year to see where Argo floats sampled the North Atlantic. Compare two periods at six pressure levels. At 100 dbar the January temperature anomaly was 0.784 °C higher in the 2015–2024 sample than in 2005–2014. Each cell has just one or two profiles per January. [Sampling and limitations](browser/platform/data/regional.md) · [Reproduce the comparison using npm and mooncakes](browser/platform/test/consumers/README.md).
+
 In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
 
-**[Download the single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)** and open it in a modern WebGL 2 browser. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](browser/platform/README.md#构建单页).
+**[Download the v0.1.0 single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)** and open it in a modern WebGL 2 browser. For newer views, including regional change, use the live site or build from source. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](browser/platform/README.md#构建单页).
 
 ### JavaScript package
 

@@ -76,6 +76,7 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
         Object.keys(opts).every(k=>opts[k]===last.opts[k]))
       return {options,files:[]}
     }
+    if(topic==='regional')return {options:Regional.capture(),files:[]}
     if(topic==='propagation')return {options:OceanPath.capture(),files:[]}
     if(topic==='study'){
       const action=!jobOutput?null:jobOutput.args?.options?'front':'run'
@@ -133,6 +134,10 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
       const rows=o.ran?await catalogRows(opts,o.src,data,index):null
       return {...o,opts,rows}
     }
+    if(id==='regional'){
+      shape(o,['field','pressure','start','end','from','to'])
+      return Regional.prepare(o)
+    }
     if(id==='propagation'){
       shape(o,['surveyLine','fileOrder','source','angle','range'])
       check(text(o.surveyLine)&&text(o.fileOrder,512))
@@ -161,7 +166,8 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
     return null
   }
   function applyDataView(id,p){
-    if(id==='propagation')OceanPath.set(p)
+    if(id==='regional')Regional.set(p)
+    else if(id==='propagation')OceanPath.set(p)
     else if(id==='variable'){
       cfSettings=p.settings;cfData=p.result;variableFile=p.file
     }else if(id==='series')seriesOutput=p
@@ -179,9 +185,10 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
   function backupDataView(){
     const state={indexData,catalogTrack,catalogSource,catalogView,catalogMode,queryValues,
       variableFile,cfData,cfSettings,seriesOutput,terrainRefs,terrainJob,surfaceData,studyInputs,studyFormat,studyKind,jobOutput}
-    const config=terrainExperiment.current(),path=OceanPath.backup()
+    const config=terrainExperiment.current(),path=OceanPath.backup(),regional=Regional.capture()
     return ()=>{
       OceanPath.set(path)
+      Regional.set(regional)
       ;({indexData,catalogTrack,catalogSource,catalogView,catalogMode,queryValues,
         variableFile,cfData,cfSettings,seriesOutput,terrainRefs,terrainJob,surfaceData,studyInputs,studyFormat,studyKind,jobOutput}=state)
       terrainExperiment.apply(config)

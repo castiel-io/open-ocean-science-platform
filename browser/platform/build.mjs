@@ -31,7 +31,7 @@ const online = web ? await import('./web.mjs') : null
 const workerCode = packWorker(web ? await online.webInputs(sources) : sources)
 const engines = modules.map(n => read('modules/' + n + '/bundle.js'))
 const views = ['terrain-tools/terrain-tools', 'series-view/series-view', 'extra/external', 'extra/cast-engine', 'extra/cast', 'extra/acoustic']
-const scripts = ['geo-frame', 'geo-grid', 'region', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'nearby', 'combined', 'transect', 'path-water', 'path-view', 'ocean-path', 'data-ui', 'experiment-data', 'experiment']
+const scripts = ['geo-frame', 'geo-grid', 'region', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'nearby', 'combined', 'transect', 'path-water', 'path-view', 'ocean-path', 'regional-stats', 'regional', 'data-ui', 'experiment-data', 'experiment']
 // Pin scientific resources independently of the UI, deployment and GPU backend.
 const resources = createHash('sha256').update(JSON.stringify([
   JSON.parse(read('data/profiles.json')), remote.grid.sha256, remote.boundaries.sha256,
@@ -41,7 +41,7 @@ const resources = createHash('sha256').update(JSON.stringify([
 const messages = id => JSON.parse(read('src/' + id + '.en.json'))
 const shell = messages('ui')
 const features = Object.create(null)
-for (const group of ['data', 'ocean', 'science', 'nearby', 'experiment', 'transect', 'ocean-path']) {
+for (const group of ['data', 'ocean', 'science', 'nearby', 'experiment', 'transect', 'ocean-path', 'regional']) {
   for (const [zh, en] of Object.entries(messages(group))) {
     if (Object.hasOwn(shell, zh) || Object.hasOwn(features, zh)) throw Error('Duplicate translation: ' + zh)
     features[zh] = en
@@ -57,7 +57,7 @@ const code = [
   'const sample={rays:[],profile:ProfileEngine.profiles[0].rows.map(r=>[r.z,r.t])}',
   ...scripts.map(f => read('src/' + f + '.js')), 'startPage()'
 ].join('\n;\n')
-const template = read('src/scene.html').replace('/*LOCALE*/', () => clean(locale)).replace('/*CSS*/', () => read('src/platform.css') + '\n' + read('src/transect.css') + '\n' + read('src/ocean-path.css'))
+const template = read('src/scene.html').replace('/*LOCALE*/', () => clean(locale)).replace('/*CSS*/', () => read('src/platform.css') + '\n' + read('src/transect.css') + '\n' + read('src/ocean-path.css') + '\n' + read('src/regional.css'))
 new Function(workerCode)
 new Function(code)
 if (web) {

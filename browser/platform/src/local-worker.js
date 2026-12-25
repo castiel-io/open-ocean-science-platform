@@ -18,37 +18,59 @@ async function initialize(){
   try{wasm=(await WebAssembly.instantiate(decode(wasmBytes))).instance.exports}catch{}
   return wasm?'Wasm GC + JS':'JavaScript'
 }
+function serialBatch(input){
+  const output=new Float64Array(input.length/4*7)
+  for(let at=0;at<input.length;at+=4096*4){
+    const n=Math.min(4096,(input.length-at)/4),offset=at/4*7
+    for(const k of wasm?[wasm,bulk]:[bulk]){
+      try{
+        if(k.openBatch(n)!==n)throw Error('批量计算初始化失败')
+        for(let i=0;i<n;i++){
+          const j=at+i*4
+          if(k.appendSample(input[j],input[j+1],input[j+2],input[j+3])!==i+1)throw Error('样本超出计算范围')
+        }
+        if(k.solveBatch()!==n)throw Error('有观测层超出物性计算范围')
+        for(let i=0;i<n*7;i++){
+          const v=k.fieldValue(i),prev=output[offset+i]
+          if(!Number.isFinite(v))throw Error('海水物性计算结果无效')
+          if(k===bulk&&wasm){
+            if(Math.abs(prev-v)>1e-12*Math.max(1,Math.abs(prev),Math.abs(v)))throw Error('JS 与 Wasm 的海水物性结果不一致')
+          }else output[offset+i]=v
+        }
+      }finally{k.closeBatch()}
+    }
+  }
+  return output
+}
+// The regional archive contains GSW-C reference fields. Always recompute
+// from SA, in-situ temperature, pressure and latitude in the current engine.
+async function regionalRows(){
+  const {data,grid,audit}=JSON.parse(await (await unpack(regionalArchive)).text())
+  const input=[],rows=[]
+  for(const cast of data.casts)for(const l of cast.levels)if(l){
+    rows.push(l);input.push(l.s,l.t90,l.p,cast.lat)
+  }
+  const fields=['t','rho','sigma','c','alpha','beta','z']
+  const output=serialBatch(new Float64Array(input)),errors=fields.map(()=>0)
+  for(const [i,r] of rows.entries()){
+    for(const [j,k] of fields.entries()){
+      const y=output[7*i+j],x=r[k],err=Math.abs(x-y)
+      if(!Number.isFinite(x)||!Number.isFinite(y)||err>1e-10*Math.max(1,Math.abs(x)))throw Error('批量海水物性复核未通过')
+      errors[j]=Math.max(errors[j],err)
+      r[k]=y
+    }
+  }
+  if(rows.length!==audit.rows)throw Error('批量海水物性复核未通过')
+  RegionalStats.prepare(data,grid)
+  return {data,audit,climate:{source:grid.source,sha256:grid.sha256,years:[1991,2020]},
+    check:{fields,max_abs:errors,rows:rows.length,wasm:!!wasm}}
+}
 async function verify(rows){
   const levels=rows.filter(r=>r.kind==='level')
   const locations=new Map(rows.filter(m=>m.kind==='profile').map(m=>[[m.wmo,m.cycle,m.profile,m.direction].join('/'),m.lat]))
   const fields=['ct_c','rho_kg_m3','sigma0_kg_m3','speed_m_s','alpha','beta','depth_m']
   let checked=0,worst=0,workers=0,chunks=0,pool
   // Non-browser hosts and restricted pages retain the same bounded checks.
-  function serial(input){
-    const output=new Float64Array(input.length/4*7)
-    for(let at=0;at<input.length;at+=4096*4){
-      const n=Math.min(4096,(input.length-at)/4),offset=at/4*7
-      for(const k of wasm?[wasm,bulk]:[bulk]){
-        try{
-          if(k.openBatch(n)!==n)throw Error('批量计算初始化失败')
-          for(let i=0;i<n;i++){
-            const j=at+i*4
-            if(k.appendSample(input[j],input[j+1],input[j+2],input[j+3])!==i+1)throw Error('样本超出计算范围')
-          }
-          if(k.solveBatch()!==n)throw Error('有观测层超出物性计算范围')
-          for(let i=0;i<n*7;i++){
-            const v=k.fieldValue(i),prev=output[offset+i]
-            if(!Number.isFinite(v))throw Error('海水物性计算结果无效')
-            if(k===bulk&&wasm){
-              if(Math.abs(prev-v)>1e-12*Math.max(1,Math.abs(prev),Math.abs(v)))throw Error('JS 与 Wasm 的海水物性结果不一致')
-            }else output[offset+i]=v
-          }
-        }finally{k.closeBatch()}
-      }
-      chunks++
-    }
-    return output
-  }
   if(levels.length>1024&&typeof Worker==='function'&&typeof openOfflinePool==='function'){
     const count=Math.min(4,Math.ceil(levels.length/1024),globalThis.navigator?.hardwareConcurrency||2)
     if(count>1)try{pool=openOfflinePool(!!wasm,count)}catch{}
@@ -69,7 +91,7 @@ async function verify(rows){
           await pool.close();pool=null
         }
       }
-      if(!values)values=serial(input)
+      if(!values){values=serialBatch(input);chunks+=Math.ceil(n/4096)}
       for(let i=0;i<n;i++){
         const r=levels[start+i],j=7*i
         for(let f=0;f<7;f++){
@@ -207,6 +229,7 @@ async function dispatch(d){
     }
     case 'snapshot':return snapshotRun(d)
     case 'series':return analyzeSeries({series:d.series,files:d.files,detail:true})
+    case 'regional':return regionalRows()
     case 'propagate':return comparePaths(d.input)
     case 'transect':
     case 'study':{

@@ -1,0 +1,16 @@
+import {
+  "castiel-io/tethys/seawater",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  "pre-build": [
+    {
+      "input": "../regional.json",
+      "output": "regional.mbt",
+      "command": ":embed -i $input -o $output --name regional",
+    },
+  ],
+)
