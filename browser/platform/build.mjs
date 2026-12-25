@@ -30,12 +30,25 @@ const workerCode = packWorker(web ? await online.webInputs(sources) : sources)
 const engines = modules.map(n => read('modules/' + n + '/bundle.js'))
 const views = ['terrain-tools/terrain-tools', 'series-view/series-view', 'extra/external', 'extra/cast-engine', 'extra/cast', 'extra/acoustic']
 const scripts = ['geo-grid', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'combined', 'data-ui']
+// Translate the initial shell before the larger computation bundle loads.
+const messages = id => JSON.parse(read('src/' + id + '.en.json'))
+const shell = messages('ui')
+const features = Object.create(null)
+for (const group of ['data', 'ocean', 'science']) {
+  for (const [zh, en] of Object.entries(messages(group))) {
+    if (Object.hasOwn(shell, zh) || Object.hasOwn(features, zh)) throw Error('Duplicate translation: ' + zh)
+    features[zh] = en
+  }
+}
+const locale = read('src/locale.js') + '\nLocale.start(' + JSON.stringify(shell) + ')'
+new Function(locale)
 const code = [
+  'Locale.add(' + JSON.stringify(features) + ')',
   ...engines, ...views.map(f => read('modules/' + f + '.js')),
   'const sample={rays:[],profile:ProfileEngine.profiles[0].rows.map(r=>[r.z,r.t])}',
   ...scripts.map(f => read('src/' + f + '.js')), 'startPage()'
 ].join('\n;\n')
-const template = read('src/scene.html').replace('/*CSS*/', () => read('src/platform.css'))
+const template = read('src/scene.html').replace('/*LOCALE*/', () => clean(locale)).replace('/*CSS*/', () => read('src/platform.css'))
 new Function(workerCode)
 new Function(code)
 if (web) {

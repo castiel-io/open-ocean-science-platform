@@ -6,7 +6,7 @@ casts = root.parents[1] / 'docs'
 with sync_playwright() as p:
  b=p.chromium.launch(channel=channel,headless=True,args=args)
  try:
-  t=b.new_page(viewport={'width':1440,'height':900},reduced_motion='reduce',accept_downloads=True)
+  t=b.new_page(locale='zh-CN', viewport={'width':1440,'height':900},reduced_motion='reduce',accept_downloads=True)
   t.set_default_timeout(7000)
   errors=[]
   t.on('pageerror',lambda e:errors.append(str(e)) or print('JS',e,e.stack[:350],flush=True))

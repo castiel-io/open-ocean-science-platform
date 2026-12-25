@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(channel=channel,headless=True,args=args)
     try:
-        page=b.new_page(viewport={'width':1440,'height':900},accept_downloads=True)
+        page=b.new_page(locale='zh-CN', viewport={'width':1440,'height':900},accept_downloads=True)
         page.set_default_timeout(6500)
         errors=[]
         page.on('console',lambda m:print(m.type,m.text[:260],flush=True) if m.type in ('warning','error') else None)

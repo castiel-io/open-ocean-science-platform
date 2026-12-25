@@ -10,7 +10,7 @@ async function ask(action,payload={}){
       if(el('files').open)el('importMsg').textContent=msg
       atlasRequest=ask('atlas').then(()=>{atlasReady=true}).finally(()=>{
         el('backend').textContent='MoonBit · '+workerBackend
-        if(el('importMsg').textContent===msg)el('importMsg').textContent='正在本机读取并校验文件…'
+        if(el('importMsg').textContent===Locale.translate(msg))el('importMsg').textContent='正在本机读取并校验文件…'
         atlasRequest=null
       })
     }

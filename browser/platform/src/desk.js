@@ -206,6 +206,7 @@ function changeTopic(id){
   if(!group)return
   if(topic!==id){++lastJob;++cfVersion;chartFolded=false}
   dismissChoices()
+  Locale.setTopic(id)
   topic=id;mode=group;activeTheme[group[0]]=id
   chartAt=0;scene.pulse=0;scene.focus=-1
   if(id==='hydro')selectNeighbour()
@@ -534,8 +535,8 @@ window.syncView=()=>{
   const help=globe&&targets.length?'点击亮点看剖面　拖动旋转':navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
   const caption=globe?topic==='catalog'?(motion?.fixes?'浮标逐周期定位':'灰点仅定位 · 亮点可选'):
     grid?'白线为当前纬度 · 颜色表示变量值':scene.oceanBed?'海床地形 · ETOPO1　金色为当前站':'金色为当前站 · 青色为其他站':localCaption
-  if(el('caption').textContent!==caption)el('caption').textContent=caption
-  if(el('help').textContent!==help)el('help').textContent=help
+  if(el('caption').textContent!==Locale.translate(caption))el('caption').textContent=caption
+  if(el('help').textContent!==Locale.translate(help))el('help').textContent=help
   const profile=(topic==='profile'||topic==='quality')&&plots.some(p=>p.atDepth)
   const science=scene.animateChart||!globe&&(profile||hasRay()&&scene.rays&&sample.rays.length)
   const player=science?'science':radius>5?'waves':'idle'

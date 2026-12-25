@@ -7,7 +7,7 @@ from fixtures import args, channel, root
 
 
 def open_platform(browser, url, errors, phone=False):
-    page = browser.new_page(
+    page = browser.new_page(locale='zh-CN',
         viewport=dict(width=390, height=844) if phone else dict(width=1440, height=900),
         has_touch=phone, is_mobile=phone, reduced_motion='reduce' if phone else 'no-preference')
     page.set_default_timeout(15000)

@@ -4,7 +4,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [JavaScript package](#javascript-package) · [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
-**[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **地球** (Globe), then click a glowing dot to explore an Argo profile. The interface is in Chinese. No installation required.
+**[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**, then click a glowing dot to explore an Argo profile. Available in English and Simplified Chinese. No installation required.
 
 Tethys brings the ocean into your browser. Use measured temperature and salinity profiles to trace acoustic rays in 3D, then reproduce the calculation from the command line. The MoonBit core targets JavaScript, WebAssembly GC and native code.
 
@@ -16,11 +16,13 @@ Tethys brings the ocean into your browser. Use measured temperature and salinity
 
 ## Quick start
 
-**[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** At global scale, switch from the default ocean surface (海面) to the seafloor (海床) to see bathymetry. Choose from 31 Argo profiles at 29 locations. When markers overlap, select a profile by date and depth range, or use the station selector (观测站位) on the left.
+**[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **Import data** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
 
-The globe leaves the full canvas open. When only waves are moving, use the small button beside the camera reset to pause them. To try the demo above, open **水下声学 → 折射声线** (Underwater acoustics → Refracted rays). Change the launch angle and scrub the timeline to see how the ray bends. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
+Switch from **Surface** to **Seafloor** to see bathymetry. Choose from 31 Argo profiles at 29 locations. When markers overlap, select a profile by date and depth range, or use the **Station** selector on the left.
 
-In **数据中心 → 联合分析** (Data center → Joint analysis), choose **联合复算** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
+The globe leaves the full canvas open. When only waves are moving, use the small button beside the camera reset to pause them. To try the demo above, open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
+
+In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
 
 **Offline workbench.** With Node.js 24 and MoonBit installed, run `node browser/platform/build.mjs --download` at the repository root. Open `browser/platform/Tethys.html`. The first build downloads sample observations and pinned lookup tables. You can then switch stations, change launch angles, replay tracks and import your own data offline. [Build instructions, sources and three experiments](browser/platform/README.md)
 

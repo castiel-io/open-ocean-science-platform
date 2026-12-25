@@ -533,6 +533,11 @@
 !/browser/platform/src/picking.js
 !/browser/platform/src/data-ui.js
 !/browser/platform/src/desk.js
+!/browser/platform/src/locale.js
+!/browser/platform/src/ui.en.json
+!/browser/platform/src/science.en.json
+!/browser/platform/src/ocean.en.json
+!/browser/platform/src/data.en.json
 !/browser/platform/src/explore.js
 !/browser/platform/src/local-worker.js
 !/browser/platform/src/motion.js
@@ -553,3 +558,4 @@
 !/browser/platform/test/hdf.mjs
 !/browser/platform/test/grid.mjs
 !/browser/platform/test/globe.py
+!/browser/platform/test/languages.py

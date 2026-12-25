@@ -120,6 +120,7 @@ function attachPlots(){
       if(!hit)return
       const [s,p]=hit;q.hover=true;q.move(p)
       tip.innerHTML='<strong style="color:'+s.color+'">'+esc(s.name)+'</strong><br>'+esc(xLabel(p[0],c))+' · '+esc(fmt(p[1],4)+unit(c.yUnit))
+      Locale.fitTip(tip)
       tip.style.display='block';tip.style.top=Math.max(0,e.clientY-h.top-tip.offsetHeight-8)+'px'
       tip.style.left=clamp(dx+10,0,h.width-tip.offsetWidth)+'px'
       if(c.trace){

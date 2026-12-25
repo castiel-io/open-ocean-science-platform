@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文** · [JavaScript 包](#javascript-包) · [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
-**[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点击海上的光点，进入浮标观测的水层。无需安装。
+**[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点击海上的光点，进入浮标观测的水层。支持简体中文和英文，无需安装。
 
 **把整片海洋装进浏览器。** 用实测温盐剖面在三维水体中追踪声线，再用命令行复算同一组观测。Tethys 的 MoonBit 内核支持 JavaScript、WebAssembly GC 和原生编译。
 
@@ -12,7 +12,9 @@
 
 ## 快速运行
 
-**在线工作台**　[打开三维地球](https://castiel-io.github.io/open-ocean-science-platform/)，远景默认显示自然海面。用「海面 / 海床」切换到海底地形。29 个站位提供 31 条 Argo 剖面。光点重叠时可按日期和深度范围选择，也可在左侧「观测站位」切换。
+**在线工作台**　[打开三维地球](https://castiel-io.github.io/open-ocean-science-platform/)，默认跟随浏览器首选语言。中文环境显示简体中文，其他语言环境显示英文。点「导入数据」旁的语言选择器，可选「自动」、中文或 English。浏览器允许本地存储时会记住手动选择。
+
+远景默认显示自然海面。用「海面 / 海床」切换到海底地形。29 个站位提供 31 条 Argo 剖面。光点重叠时可按日期和深度范围选择，也可在左侧「观测站位」切换。
 
 普通地球视角隐藏播放条。只有海浪在动时，点复位旁的小按钮即可暂停或继续。像上图那样进入「水下声学 → 折射声线」，调整发射角，拖动回放进度条，观察声线如何随水层声速变化而弯曲。水深按可读比例显示，声线按所选模型的边界计算，不会自动沿三维海床反射。
 

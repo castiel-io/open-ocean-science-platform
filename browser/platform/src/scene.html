@@ -13,6 +13,14 @@
     <div>Tethys<small>开放海洋科学平台</small></div>
   </div>
   <nav aria-label="科学主题"></nav>
+  <label class="language">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 5h12M8 2v3m4 0c-1 6-5 10-10 12m3-9c1 3 3 5 6 7m1 7 5-13 5 13m-8-4h6"/></svg>
+    <select id="language" aria-label="界面语言" title="界面语言">
+      <option value="auto">自动</option>
+      <option value="zh-CN" lang="zh-CN" translate="no">中文</option>
+      <option value="en" lang="en">English</option>
+    </select>
+  </label>
   <button class="import" data-act="import"><i data-icon="upload"></i>导入数据</button>
 </header>
 <main id="work">
@@ -71,6 +79,7 @@
 </form></dialog>
 <div id="dragCover">松开以读取本地文件</div>
 <div id="toast" role="status"></div>
+<script>/*LOCALE*/</script>
 <script id="earth" type="application/octet-stream">__EARTH__</script>
 <script id="worker" type="text/plain">/*WORKER*/</script>
 <script>

@@ -61,6 +61,10 @@ function projected(x,y,z){
   const w=1-(matrix[2]*x+matrix[5]*y+matrix[8]*z+offset[2])/6.8
   return [stageW*.5*(1+(px/w+shift[0])/extent[0]),stageH*.5*(1-(py/w+shift[1])/extent[1])]
 }
+window.addEventListener('tethyslanguage',()=>{
+  if(motion)motion.tile=null
+  drawMotion()
+})
 function drawMotion(){
   if(!motion||overlay.hidden||!stageW||!stageH)return
   const d=Math.min(2,devicePixelRatio)
@@ -71,7 +75,7 @@ function drawMotion(){
   b.lineCap='round';b.lineJoin='round';b.lineWidth=1.5
   const dot=(p,r,c)=>{b.fillStyle=c;b.beginPath();b.arc(p[0],p[1],r,0,Math.PI*2);b.fill()}
   const pin=(p,c)=>{dot(p,11,c+'33');dot(p,6,'#001829');dot(p,4,c);dot(p,1.7,'#fff')}
-  const text=(s,p)=>{b.font='12px "Segoe UI",sans-serif';b.fillStyle='#e6f8ff';b.fillText(s,p[0],p[1])}
+  const text=(s,p)=>{b.font='12px "Segoe UI",sans-serif';b.fillStyle='#e6f8ff';b.fillText(Locale.translate(s),p[0],p[1])}
   const {fixes,paths,endpoints,rings,center,grid,domain,min,max,sections,arrival}=motion
   if(fixes&&flight<.52){
     const j=motion.cursor??Math.round(x*(fixes.length-1))
@@ -131,7 +135,7 @@ function drawMotion(){
       layer.width=Math.ceil((width+24)*d);layer.height=Math.ceil((height+40)*d)
       const b=layer.getContext('2d')
       b.setTransform(d,0,0,d,(12-l)*d,(31-t)*d)
-      const text=(s,p)=>{b.font='12px "Segoe UI",sans-serif';b.fillStyle='#e6f8ff';b.fillText(s,p[0],p[1])}
+      const text=(s,p)=>{b.font='12px "Segoe UI",sans-serif';b.fillStyle='#e6f8ff';b.fillText(Locale.translate(s),p[0],p[1])}
       b.fillStyle='#031423ef';b.beginPath();b.roundRect(l-10,t-28,width+20,height+34,8);b.fill()
       b.strokeStyle='#51708980';b.lineWidth=1;b.stroke()
       const key=result.charts[chartAt]?.fieldKey||'ct_c'
@@ -155,7 +159,8 @@ function drawMotion(){
         }
       }
       const title=grid?'格点估计 · '+labValues.hydro.mapDepth+' m':(result.charts[chartAt]?.title||'断面')+' · 按站序'
-      text(title,[l,t-10])
+      b.font='12px "Segoe UI",sans-serif';b.fillStyle='#e6f8ff'
+      b.fillText(Locale.translate(title),l,t-10,width-(sections?66:0))
       text(fmt(lo,3)+' – '+fmt(hi,3)+' '+(grid?grid.unit:result.charts[chartAt]?.xUnit||''),[l,t+height-8])
       motion.tile={w,h,d,layer}
     }
