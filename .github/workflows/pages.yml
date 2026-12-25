@@ -59,7 +59,12 @@ jobs:
           set -euo pipefail
           index="$RUNNER_TEMP/ar_index_global_prof.txt.gz"
           site="_build/platform/site"
-          curl --fail --retry 3 --max-time 180 --max-filesize 104857600 -o "$index" https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz
+          for gdac in https://data-argo.ifremer.fr https://nrlgodae1.nrlmry.navy.mil/pub/outgoing/argo; do
+            if curl -4fsS --connect-timeout 10 --max-time 180 --max-filesize 104857600 -o "$index" "$gdac/ar_index_global_prof.txt.gz" && gzip -t "$index"; then
+              break
+            fi
+          done
+          gzip -t "$index"
           node browser/platform/nearby-index.mjs "$index" "$site" browser/platform/data/nearby.json
           node browser/platform/test/nearby-index.mjs "$index" "$site"
           node browser/platform/nearby-casts.mjs --download
