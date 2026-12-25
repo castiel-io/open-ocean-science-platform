@@ -130,7 +130,7 @@ async function dispatch(d){
       const {bytes,entry}=d
       if(await fingerprint(bytes)!==entry.bundle)throw Error('digest')
       const blob=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-      const {file,rows}=await new Response(blob).json()
+      const {file,rows,relief}=await new Response(blob).json()
       const raw=decode(file)
       if(await fingerprint(raw)!==entry.public_sha256)throw Error('file')
       const files=[new File([raw],entry.file.split('/').pop())]
@@ -139,6 +139,17 @@ async function dispatch(d){
       if(profiles.length!==1||quality.length!==1||!matchesStation(entry,p)||p.position_qc!==1||
         p.time_qc!==1||check.checked!==entry.levels||p.accepted!==entry.levels||
         p.rows[0].z!==entry.top_m||p.rows.at(-1).z!==entry.bottom_m)throw Error('profile')
+      const {w,h,lat,lon,sha256}=relief
+      const rawZ=decode(relief.z),area=decode(relief.area)
+      if(!(Math.abs(lat-p.lat)<1e-5&&Math.abs(lon-p.lon)<1e-5&&Number.isInteger(w)&&w>1&&w<=1025&&
+        w%2===1&&h===97&&rawZ.length===w*h*4&&area.length===97*97*2&&await fingerprint(rawZ)===sha256))
+        throw Error('relief')
+      const view=new DataView(rawZ.buffer,rawZ.byteOffset,rawZ.length),z=new Float32Array(w*h)
+      for(let i=0;i<z.length;i++){
+        z[i]=view.getFloat32(i*4,true)
+        if(!(z[i]>=0&&z[i]<=12000))throw Error('relief')
+      }
+      checked.data.relief={w,h,lat,lon,z,area,sha256,source:'NOAA ETOPO 2022',resolution:'15″'}
       return checked
     }
     case 'activate':{

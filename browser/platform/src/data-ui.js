@@ -35,6 +35,7 @@ const getFileHint=k=>({
   'terrain-ref':'海岸线 .shp 或本站 ETOPO1 十点采样 .json，任选一份或各一份，顺序不限。'
 })[k]||externalHint(k)||seriesHint(k)
 function loadBatch(data,initial=false,defer=false){
+  registerRelief(data)
   if(!defer){
     dismissChoices()
     if(previousBatch&&data.localCast)ask('activate')
@@ -250,6 +251,9 @@ function bathy(lon,lat){
   const b=geo[y*4096+x]
   return b<160?(b-159)/.0205:((b-160)/1.14)**2
 }
+function latitudeHeights(p){
+  return Array.from({length:101},(_,i)=>[i/10-5,bathy(p.lon+i/10-5,p.lat)])
+}
 function dataResults(){
   const base=currentData||{profiles:stations,names:[],quality:[],deltas:[],check:{checked:0}}
   const out={metrics:[],charts:[],extra:'',download:{}}
@@ -272,19 +276,19 @@ function dataResults(){
     out.extra=table(['站 / 周期','有效层','状态'],quality.map(m=>[m.wmo+'/'+m.cycle,m.accepted+'/'+m.slots,m.status==='included'&&m.accepted<2?'不足两层':reasons[m.status]||m.status]))
     out.download={batch:base}
   }else if(topic==='terrain'){
-    const p=station,heights=Array.from({length:101},(_,i)=>[i/10-5,bathy(p.lon+i/10-5,p.lat)])
+    const p=station,g=localMap(p)
     sourceText='NOAA ETOPO1 基岩高程，全球采样网格 4096 × 2048。图为站点纬线东西各 5° 的粗略高程。近景海床为示意，不用于导航。'
     out.metrics=[['站点附近高程',fmt(bathy(p.lon,p.lat),0),'m'],['最深观测',fmt(p.rows.at(-1).z),'m'],['网格顶点',surfaceData?.vertices_m.length??'—',''],['定位核查',terrainJob?'已读取':'—','']]
-    out.charts=[{title:'纬线高程',xUnit:'相对经度 °',yUnit:'m',series:[{name:'高程',points:heights}]}]
+    out.charts=g?[]:[{title:'纬线高程',xUnit:'相对经度 °',yUnit:'m',series:[{name:'高程',points:latitudeHeights(p)}]}]
     out.download={mesh:surfaceData,terrain:terrainJob}
-    const g=localMap(p)
     if(g){
       const z=g.z[g.z.length>>1],deepest=p.rows.at(-1).z
       sourceText='NOAA ETOPO 2022 · 15″ 融合高程模型。以站位为原点，向东、向北为正。地球远景使用 ETOPO1，网格计算使用全球降采样数据。'
       if(deepest>z)sourceText+='该站最深观测超过模型中心水深，请核对定位及地形精度。'
       out.metrics=[['中心水深',fmt(z,1),'m'],['最浅处',fmt(Math.min(...g.z),1),'m'],['最深处',fmt(Math.max(...g.z),1),'m'],['最深观测',fmt(deepest,1),'m'],...out.metrics.slice(2)]
       out.charts=[diagramSeries(g,p,'EW'),diagramSeries(g,p,'NS')]
-      out.download.regional={source:g.source,resolution:g.resolution,widthKm:52,heightKm:44.8,w:g.w,h:g.h,depthM:Array.from(g.z),order:'north to south, west to east'}
+      out.download.regional={...terrainMetadata(g,p),widthKm:52,heightKm:44.8,w:g.w,h:g.h,
+        stepEastKm:52/(g.w-1),stepNorthKm:44.8/(g.h-1),depthM:Array.from(g.z),order:'north to south, west to east'}
     }
     return enhanceTerrainResult(out)
   }else if(topic==='catalog')return catalogResults(out,base)

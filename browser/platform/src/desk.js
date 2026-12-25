@@ -252,7 +252,8 @@ function profileResults(){
     if(topic!=='bottom'&&sample.rays.length)view.charts.unshift(rayChart())
     return view
   }
-  const g=localMap(station)
+  // Preserve the original acoustic boundary for pre-existing nearby experiments.
+  const g=legacyAcoustics.has(station)?null:localMap(station)
   analysis=ProfileEngine.analyze(station,g?{...ac,water:g.z[g.z.length>>1]}:ac)
   const r=analysis
   if(hasRay()){
@@ -379,7 +380,8 @@ function calculate(){
       const range='实测水深范围 '+fmt(station.rows[0].z,2)+'–'+fmt(last,2)+' m'
       const floor=map?map.z[map.z.length>>1]:null
       sourceText=(nearbySource?(nearbySource.entry.file?'Argo GDAC · ':'本地观测 · ')+fmt(nearbySource.distance_km,2)+' km · ':'')+range+
-        (floor>last?' · 模型海床 '+fmt(floor,2)+' m':'')+'。'+sourceText
+        (floor!=null?' · 模型海床 '+fmt(floor,2)+' m':'')+'。'+
+        (floor!=null&&last>floor&&topic!=='terrain'?'该站最深观测超过模型中心水深，请核对定位及地形精度。':'')+sourceText
     }
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
@@ -402,7 +404,7 @@ function calculate(){
     if(wasOpen&&$('#readings details'))$('#readings details').open=true
     el('readings').scrollTop=old
     attachPlots()
-    exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap?{source:reliefMap.source,resolution:reliefMap.resolution,centerDepthM:bedUniform[3]}:topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
+    exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap?terrainMetadata(reliefMap,station):topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
       params:lab?labValues[topic]:mode[0]==='data'?{}:{...ac,field,depthCursor},metrics,charts,
       ...(hasRay()?{acoustics:analysis}:{}),...(mode[0]==='argo'?{rows:station.rows}:{}),...(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'?{secondStation:stations[other]}:{}),...result.download}
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
@@ -552,7 +554,7 @@ function oceanMap(bed){
 window.syncView=()=>{
   const globe=level<.57
   const grid=topic==='variable'&&cfData?.grid
-  const hideOcean=radius>=33||!!grid
+  const hideOcean=!globe||!!grid
   if(el('oceanView').hidden!==hideOcean)el('oceanView').hidden=hideOcean
   if(canSearchGlobe()&&!pinLoad)loadNearbyPins()
   const help=canSearchGlobe()?(pinsVisible?'点海域查附近观测　点亮点看剖面':'移入或按住地球查看站位'):
@@ -560,6 +562,8 @@ window.syncView=()=>{
   let caption=localCaption
   if(globe){
     if(grid)caption='白线为当前纬度 · 颜色表示变量值'
+    else if(scene.oceanBed&&reliefMap&&radius>=40&&(regionReady||radius>=100))
+      caption=radius>=100?'局部海床 · ETOPO 2022 · 52 × 44.8 km':'区域海床 · ETOPO 2022 · 2 km 网格'
     else if(motion?.fixes)caption='浮标逐周期定位'
     else if(!pinsVisible)caption=scene.oceanBed?'海床地形 · ETOPO1':radius<12?'云层为示意':'海面'
     else if(topic==='catalog')caption='灰点仅定位 · 亮点可选'

@@ -49,6 +49,22 @@
       return bathy(Math.abs(lat)===90?0:lon,lat)
     })
   }
+  // Sample a second, independent profile on the same great circle. Never
+  // substitute the display mesh for the local model or bridge the tile edge.
+  function localSection(g,bearing){
+    if(!g)return null
+    const step=Math.min(52/(g.w-1),44.8/(g.h-1)),limit=Math.ceil(35/step)
+    const points=[],coordinates=[]
+    for(let i=-limit;i<=limit;i++){
+      const distance=i*step,{eastKm,northKm}=GeoFrame.along(bearing,distance)
+      const depth=GeoFrame.depth(g,eastKm,northKm)
+      if(depth===null)continue
+      points.push([distance,-depth])
+      coordinates.push(GeoFrame.position(g.lon,g.lat,eastKm,northKm))
+    }
+    return {source:g.source,sha256:g.sha256,datum:'EGM2008',bearing,stepKm:step,
+      columns:['distanceKm','elevationM'],interpolation:'bilinear',points,coordinates}
+  }
   async function joinedSurface(st,config,live){
     const {altitude,bearing,depth}=config
     const {ray,north,normal,along,radial}=axes(st,altitude,bearing)
@@ -105,7 +121,7 @@
     }
     return {...mesh,settings:{...config,n,source:'NOAA ETOPO1 · 4096 × 2048',
       layerValue:'water column below projection depth (m)',distanceAxis:'km along bearing from station'},
-      tile,sphere,view,selection,frames,patch,probe,slice,lines}
+      tile,sphere,view,selection,frames,patch,probe,slice,lines,localSection:localSection(localMap(st),bearing)}
   }
 
   async function checkedFile(st,live){
@@ -199,11 +215,13 @@
       add('跨级拆边',patch.splits,'次')
       add('定深投影面',patch.layers[0].triangles.length,'面')
       add('剖切线段',m.slice.terrain.segments.length,'段')
-      if(m.lines.length)out.charts.unshift({
-        title:'球面剖切 · '+s.bearing+'°',xUnit:'距站 km',yUnit:'高程 m',
-        series:m.lines.map(points=>({name:'地形高程',points}))
-      })
-      sourceText+=' 剖切沿所选方位角为正，采用全球 ETOPO1 降采样高程。'
+      if(m.lines.length){
+        const series=m.lines.map(points=>({name:'ETOPO1',points}))
+        if(m.localSection)series.push({name:'ETOPO 2022',localBed:true,points:m.localSection.points})
+        out.charts.unshift({title:'球面剖切 · '+s.bearing+'°',xUnit:'距站 km',yUnit:'高程 m',bearing:s.bearing,series})
+      }
+      sourceText+=m.localSection?' 剖切图沿所选方位角为正。ETOPO1 为全球粗网格，ETOPO 2022 为局部插值。高程向上为正。':
+        ' 剖切沿所选方位角为正，采用全球 ETOPO1 降采样高程。'
       out.download.params=s
     }
     out.metrics=[...rows,...out.metrics.filter(([k])=>k!=='网格顶点'&&k!=='定位核查')]

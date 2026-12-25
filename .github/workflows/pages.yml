@@ -54,6 +54,7 @@ jobs:
           node browser/platform/test/combined.mjs
           node browser/platform/test/hdf.mjs --argo _build/platform/inputs/D5900400_001.nc
           node browser/platform/test/grid.mjs
+          node browser/platform/test/geo-frame.mjs
       - name: Build and check regional Argo downloads
         run: |
           set -euo pipefail

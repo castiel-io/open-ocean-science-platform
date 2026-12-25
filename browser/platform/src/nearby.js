@@ -30,18 +30,20 @@ const canSearchGlobe=()=>flight<.48&&!animation&&!focusFlight&&!motion?.fixes&&
 const originalURL=file=>'https://data-argo.ifremer.fr/dac/'+file
 const stampDate=s=>s?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8):'—'
 
-// Invert projected() on the visible sphere, before the section pivot moves.
-// The camera is 6.8 units above the closest point on the surface.
+// Use the same camera-space sphere and inverse rotation as the globe shader.
 function globePoint(x,y){
+  if(!(stageW>0&&stageH>0&&x>=0&&x<=stageW&&y>=0&&y<=stageH))return null
   const px=(2*x/stageW-1)*extent[0]-shift[0],py=(1-2*y/stageH)*extent[1]-shift[1]
-  const f=6.8,d=f+radius,a=px*px+py*py+f*f,b=d*f
-  const det=b*b-a*(d*d-radius*radius)
-  if(det<0)return null
-  const t=(b-Math.sqrt(det))/a,east=px*t,north=py*t,front=d-f*t
-  const away=1-smooth((flight-.05)/.47),lat=siteLat+(globeLat-siteLat)*away
-  const s=Math.sin(lat),c=Math.cos(lat)
-  const lon=siteLon+(Math.atan2(east,front*c-north*s)-globeYaw*away)*180/Math.PI
-  return {lon:((lon+180)%360+360)%360-180,lat:Math.asin(clamp((north*c+front*s)/radius,-1,1))*180/Math.PI}
+  const m=matrix,f=6.8
+  const cx=offset[0]-radius*m[3],cy=offset[1]-radius*m[4],cz=offset[2]-radius*m[5]-f
+  const a=px*px+py*py+f*f,b=px*cx+py*cy-f*cz
+  const det=a*radius*radius-(py*cz+f*cy)**2-(px*cz+f*cx)**2-(px*cy-py*cx)**2
+  if(det<0||b<=0)return null
+  const t=(b-Math.sqrt(det))/a
+  if(t<0)return null
+  const u=(px*t-cx)/radius,v=(py*t-cy)/radius,w=(-f*t-cz)/radius
+  return GeoFrame.geographic(siteLon,siteLat,
+    m[0]*u+m[1]*v+m[2]*w,m[3]*u+m[4]*v+m[5]*w,m[6]*u+m[7]*v+m[8]*w)
 }
 function queueNearby(x,y){
   const point=globePoint(x,y)

@@ -17,12 +17,26 @@ function configureWave(data,p){
   modeBand.set([center*soundDepthScale/4800,amp*soundDepthScale/4800,52/p.wavelength])
   el('caption').textContent='一阶内波 · 振幅示意 · 12 秒回放一周期（1×）'
 }
+// Keep downloaded grids out of observation records and their exports.
+const nearbyTerrain=new WeakMap(),legacyAcoustics=new WeakSet()
+function registerRelief(data){
+  if(!data.relief)return
+  nearbyTerrain.set(data.profiles[0],data.relief)
+  delete data.relief
+}
+function terrainMetadata(g,p){
+  const centerDepthM=g.z[g.z.length>>1],deepestObservationM=p.rows.at(-1).z
+  return {source:g.source,resolution:g.resolution,datum:'EGM2008',positive:'down',
+    center:{lat:g.lat,lon:g.lon},radiusKm:GeoFrame.radiusKm,centerDepthM,deepestObservationM,
+    observationMinusBedM:deepestObservationM-centerDepthM,sha256:g.sha256}
+}
 function localMap(p){
-  const g=StationRelief[p.id+'/'+p.cycle]
+  const g=nearbyTerrain.get(p)||StationRelief[p.id+'/'+p.cycle]
   return g&&Math.abs(p.lat-g.lat)<.00001&&Math.abs(p.lon-g.lon)<.00001?g:null
 }
 function initSceneData(lighting){
   lightProgram=lighting
+  Region.init()
   surveyTexture=texture(6,1,1,new Uint8Array(1))
   profileTexture=texture(7,1,1,new Uint8Array(1))
   lightTarget=texture(5,1536,768,null)
@@ -40,6 +54,7 @@ function bakeSurvey(){
 const bedCursor=new Float32Array([-1,-1,0])
 const scaleByTile=new WeakMap()
 function stationScale(p){
+  if(topic==='multipath'&&legacyAcoustics.has(p))return 1
   const tile=localMap(p)
   if(!tile){
     // With no measured relief, fit shallow casts inside the illustrative cut.
@@ -63,21 +78,18 @@ function configureFloor(){
   if(!isLab())el('caption').textContent=flat?'平底镜面反射 · 最多 6 次':
     (profileMode===2?'左右两站分别着色':profileMode===1?'观测范围外暗显':'水层横向变化为示意')+' · '+labelText
   const key=flat?'flat'+analysis.water+'/'+soundDepthScale:g?station.id+'/'+station.cycle:'demo'
-  if(key===lastBedKey)return
+  if(key===lastBedKey&&g===reliefMap)return
   lastBedKey=key;reliefMap=g;highlightBed=-1
   if(g){
-    const bytes=new Uint8Array(g.w*g.h*2)
     let low=Infinity,high=-Infinity
-    for(let i=0;i<g.z.length;i++){
-      const d=g.z[i],fixed=Math.round(d*4)
-      bytes[i*2]=fixed>>8;bytes[i*2+1]=fixed&255
+    for(const d of g.z){
       low=Math.min(low,d);high=Math.max(high,d)
     }
     bedUniform.set([1,low,high,g.z[g.z.length>>1]])
     gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,surveyTexture)
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,g.w,g.h,0,gl.RG,gl.UNSIGNED_BYTE,bytes)
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,g.w,g.h,0,gl.RED,gl.FLOAT,g.z)
   }else if(flat){
     const z=analysis.water*soundDepthScale
     bedUniform.set([2,z,z,z])
@@ -96,31 +108,34 @@ function configureProfiles(){
   applyField(second)
   // Two independent, metre-spaced columns use the same colour range. Missing
   // samples have a zero mask so a gap never becomes a continuous temperature.
-  const bytes=new Uint8Array(8192*2*2),[lo,hi]=scene.bounds
+  const bytes=new Uint8Array(12288*2*2),[lo,hi]=scene.bounds
   for(const [index,p] of [station,second].entries()){
     if(!p)continue
     const rows=p.rows
     for(let i=1;i<rows.length;i++){
       const a=rows[i-1],b=rows[i],dz=b.z-a.z
       if(dz<=0||dz>100||a.level+1!==b.level)continue
-      for(let z=Math.max(0,Math.ceil(a.z));z<=Math.min(8191,b.z);z++){
-        const k=(index*8192+z)*2,v=a[field]+(b[field]-a[field])*(z-a.z)/dz
+      for(let z=Math.max(0,Math.ceil(a.z));z<=Math.min(12287,b.z);z++){
+        const k=(index*12288+z)*2,v=a[field]+(b[field]-a[field])*(z-a.z)/dz
         bytes[k]=Math.round(255*clamp((v-lo)/(hi-lo),0,1));bytes[k+1]=255
       }
     }
   }
   gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,profileTexture)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,8192,2,0,gl.RG,gl.UNSIGNED_BYTE,bytes)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,4096,6,0,gl.RG,gl.UNSIGNED_BYTE,bytes)
 }
 function depthOnWall(side){
   if(advancedSound()&&analysis?.bed?.length)return analysis.bed[side<0?0:analysis.bed.length-1][1]
   if(!reliefMap)return bedUniform[3]/soundDepthScale
-  const g=reliefMap,j=Math.round((1.12-.63)/2.24*(g.h-1))
-  return g.z[j*g.w+(side>0?g.w-1:0)]
+  return GeoFrame.depth(reliefMap,side*26,12.6)
 }
 function diagramSeries(g,p,dir){
   const along=dir==='EW',size=along?g.w:g.h,span=along?52:44.8
   return {title:along?'东西向地形断面':'南北向地形断面',depth:true,bathymetry:true,axis:dir,xUnit:'km',yUnit:'m',
+    coordinates:Array.from({length:size},(_,i)=>{
+      const km=(i/(size-1)-.5)*span
+      return GeoFrame.position(g.lon,g.lat,along?km:0,along?0:km)
+    }),
     series:[{name:along?'向东':'向北',points:Array.from({length:size},(_,i)=>[
       (i/(size-1)-.5)*span,along?g.z[(g.h>>1)*g.w+i]:g.z[(g.h-1-i)*g.w+(g.w>>1)]
     ])}]}
@@ -165,7 +180,7 @@ function configureSoundFloor(){
   reliefMap=null;lastBedKey='experiment';highlightBed=-1
   profileMode=topic==='coverage'||analysis.soundRows?-1:1
   if(bed?.length){
-    const pixels=new Uint8Array(2048*2)
+    const pixels=new Float32Array(2048)
     let i=0,low=4200
     for(let j=0;j<2048;j++){
       const x=j/2047*soundRange
@@ -173,11 +188,12 @@ function configureSoundFloor(){
       const [a,b]=bed[i],[c,d]=bed[i+1]||bed[i]
       const v=(b+(d-b)*clamp((x-a)/(c-a||1),0,1))*soundDepthScale
       low=Math.min(low,v)
-      const u=Math.round(v*4)
-      pixels[j*2]=u>>8;pixels[j*2+1]=u&255
+      pixels[j]=v
     }
     gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,surveyTexture)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,2048,1,0,gl.RG,gl.UNSIGNED_BYTE,pixels)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,2048,1,0,gl.RED,gl.FLOAT,pixels)
     bedUniform.set([3,low,4200,analysis.water*soundDepthScale])
   }else bedUniform.set([2,4200,4200,4200])
   el('scaleNote').innerHTML=(bed?'沿程海床':'假设平底 · '+fmt(analysis.water,1)+' m')+'<br>水平声程 '+fmt(soundRange/1000,3)+' km'

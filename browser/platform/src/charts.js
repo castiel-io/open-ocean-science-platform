@@ -120,6 +120,10 @@ function attachPlots(){
       if(!hit)return
       const [s,p]=hit;q.hover=true;q.move(p)
       tip.innerHTML='<strong style="color:'+s.color+'">'+esc(s.name)+'</strong><br>'+esc(xLabel(p[0],c))+' · '+esc(fmt(p[1],4)+unit(c.yUnit))
+      if(c.bathymetry||s.localBed){
+        const {lat,lon}=(s.localBed?surfaceData.localSection:c).coordinates[s.points.indexOf(p)]
+        tip.append(document.createElement('br'),fmt(Math.abs(lat),4)+'° '+(lat<0?'S':'N')+' · '+fmt(Math.abs(lon),4)+'° '+(lon<0?'W':'E'))
+      }
       Locale.fitTip(tip)
       tip.style.display='block';tip.style.top=Math.max(0,e.clientY-h.top-tip.offsetHeight-8)+'px'
       tip.style.left=clamp(dx+10,0,h.width-tip.offsetWidth)+'px'
@@ -137,7 +141,11 @@ function attachPlots(){
         syncTimeline()
         if(motion)redraw()
       }
-      if(c.bathymetry){
+      if(c.bearing!==undefined){
+        const {eastKm,northKm}=GeoFrame.along(c.bearing,p[0])
+        highlightBed=s.localBed?-p[1]:-1
+        bedCursor.set([.5+eastKm/52,.5-northKm/44.8,2]);redraw()
+      }else if(c.bathymetry){
         highlightBed=p[1];bedCursor.set(c.axis==='EW'?[.5+p[0]/52,.5,0]:[.5,.5-p[0]/44.8,1]);redraw()
       }
       else if(c.depth||c.stationDepths){
@@ -149,7 +157,7 @@ function attachPlots(){
       q.point=null;q.hover=false;tip.style.display='none';g.setAttribute('visibility','hidden')
       if(c.trace)scene.cursorTime=null
       if(q.atDepth){q.depth=null;alignDepth(null)}
-      if(c.bathymetry){highlightBed=-1;bedCursor.set([-1,-1]);redraw()}
+      if(c.bathymetry||c.bearing!==undefined){highlightBed=-1;bedCursor.set([-1,-1]);redraw()}
       else if(c.depth||c.stationDepths){scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1;redraw()}
       syncTimeline()
       if(motion)redraw()

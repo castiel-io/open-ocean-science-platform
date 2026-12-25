@@ -530,6 +530,17 @@
 !/browser/platform/modules/relief/sites.json
 !/browser/platform/modules/relief/SOURCES.md
 !/browser/platform/modules/relief/verify.py
+!/browser/platform/modules/relief/tiles.mjs
+!/browser/platform/modules/relief/prepare_nearby.py
+!/browser/platform/modules/relief/verify_nearby.py
+!/browser/platform/modules/relief/nearby-files.json
+!/browser/platform/modules/relief/region-files.json
+!/browser/platform/modules/relief/nearby/
+!/browser/platform/modules/relief/nearby/depth.f32
+!/browser/platform/modules/relief/nearby/sites.json
+!/browser/platform/modules/relief/region/
+!/browser/platform/modules/relief/region/depth.i16
+!/browser/platform/modules/relief/region/sites.json
 !/browser/platform/modules/series-view/
 /browser/platform/modules/series-view/*
 !/browser/platform/modules/series-view/series-view.js
@@ -544,6 +555,8 @@
 !/browser/platform/src/hdf.js
 !/browser/platform/src/grid-worker.js
 !/browser/platform/src/geo-grid.js
+!/browser/platform/src/geo-frame.js
+!/browser/platform/src/region.js
 !/browser/platform/src/picking.js
 !/browser/platform/src/nearby.js
 !/browser/platform/src/nearby-index-worker.js
@@ -577,6 +590,8 @@
 !/browser/platform/test/combined.mjs
 !/browser/platform/test/hdf.mjs
 !/browser/platform/test/grid.mjs
+!/browser/platform/test/geo-frame.mjs
+!/browser/platform/test/multiscale.py
 !/browser/platform/test/globe.py
 !/browser/platform/test/experiments.py
 !/browser/platform/test/nearby-index.mjs

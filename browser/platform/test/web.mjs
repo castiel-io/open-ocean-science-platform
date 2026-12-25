@@ -1,4 +1,5 @@
 // Exercise the published entry point and its actual worker, without a network.
+import { regions } from '../modules/relief/tiles.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -24,12 +25,19 @@ function asset(prefix, ext, attr) {
 const app = asset('app', 'js', 'src')
 const earth = asset('earth', 'bin', 'data-url')
 const worker = asset('worker', 'js', 'data-url')
+assert.ok(html.includes(regions(({ sha256, z }) => {
+  const file = 'region-' + sha256 + '.bin'
+  names.push(file)
+  assert.deepEqual(read(file), z)
+  return sha256
+})))
 if (process.env.GITHUB_ACTIONS) assert.deepEqual(readdirSync(dir).sort(), names.sort())
 
 const release = readFileSync(join(scratch, 'release', 'Tethys.html'), 'utf8')
 for (const bytes of [app, worker, read('LICENSE.txt')]) {
   assert.ok(release.includes(bytes.toString().replace(/<\/script/gi, '<\\/script')))
 }
+assert.ok(release.includes(regions()))
 assert.ok(release.includes(earth.toString('base64')))
 assert.match(release, /id="worker" type="text\/plain" data-atlas="remote"/)
 assert.doesNotMatch(release, /<script src=|data-nearby=|data-url=|href="\.\//)

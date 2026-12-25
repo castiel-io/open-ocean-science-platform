@@ -1,3 +1,4 @@
+import { regions } from './modules/relief/tiles.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -54,6 +55,10 @@ export function buildWeb({ template, code, workerCode, terrain, sources }) {
     '<meta name="referrer" content="no-referrer">'
   ].join('\n')
   const html = template.replace('</title>', '</title>\n' + links)
+    .replace('__REGIONS__', () => regions(({ z, sha256 }) => {
+      assets.set('region-' + sha256 + '.bin', z)
+      return sha256
+    }))
     .replace('>__EARTH__</script>', ' data-url="' + earth + '"></script>')
     .replace('>/*WORKER*/</script>', ' data-url="' + worker + '"></script>')
     .replace(/<script>\s*'use strict';\s*\/\*JS\*\/\s*<\/script>/, '<script src="' + main + '"></script>')

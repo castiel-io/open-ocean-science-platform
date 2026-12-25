@@ -1,5 +1,6 @@
 // Run after the web build and spatial index. Only pinned, redacted casts
 // and results recomputed from those same bytes may enter the static site.
+import { reliefFor } from './modules/relief/tiles.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -44,7 +45,7 @@ try {
     const p = profiles[0], levels = rows.filter(r => r.kind === 'level')
     assert.ok(matchesStation(entry, p) && p.status === 'included' && p.accepted >= 2 &&
       p.position_qc === 1 && p.time_qc === 1 && p.accepted === levels.length)
-    const bytes = gzipSync(JSON.stringify({ file, rows }))
+    const bytes = gzipSync(JSON.stringify({ file, rows, relief: reliefFor(p) }))
     const bundle = hash(bytes)
     writeFileSync(join(dir, bundle + '.bin'), bytes)
     casts.push({ ...entry, sha256, public_sha256: hash(copy), bundle, levels: levels.length,

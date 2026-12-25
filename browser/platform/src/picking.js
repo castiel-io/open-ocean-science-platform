@@ -19,12 +19,10 @@ function showGlobePins(){
 function placeSites(entries){
   if(markerEntries===entries&&markerAnchor===station)return
   markerEntries=entries;markerAnchor=station;markerNormals=[]
-  const pts=[],a=Math.cos(siteLat),b=Math.sin(siteLat)
+  const pts=[]
   const normal=(p,i)=>{
     if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return
-    const lon=(p.lon-siteLon)*Math.PI/180,lat=p.lat*Math.PI/180
-    const x=Math.sin(lon)*Math.cos(lat),y=Math.sin(lat),z=Math.cos(lon)*Math.cos(lat)
-    const v=b*y+a*z,w=-a*y+b*z
+    const [x,v,w]=GeoFrame.normal(p,siteLon,siteLat)
     if(i>=0)markerNormals.push({x,v,w,i})
     if(v<1-1e-12)pts.push(x,v,w,i>=0?25:10,i>=0?3:6)
   }
@@ -35,7 +33,7 @@ function placeSites(entries){
       let matched=false
       stations.forEach((s,i)=>{
         if(s.id!==(p.id||p.wmo)||s.cycle!==p.cycle||p.direction&&s.direction!==p.direction||
-           !(Math.abs(s.lat-p.lat)<.00051&&Math.abs(s.lon-p.lon)<.00051))return
+           !(Math.abs(s.lat-p.lat)<.00051&&Math.abs(GeoFrame.longitude(s.lon-p.lon))<.00051))return
         matched=true
         if(!shown.has(i)){normal(s,i);shown.add(i)}
       })

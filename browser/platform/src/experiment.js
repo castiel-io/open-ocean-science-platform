@@ -40,7 +40,8 @@ const Experiment=(()=>{
   function validateView(v){
     check(object(v)&&modes.some(g=>g[3].includes(v.topic))&&typeof v.field==='string'&&Object.hasOwn(fields,v.field))
     const c=v.camera,p=v.playback
-    check(between(c.level,0,1.9)&&between(c.yaw,-.78,.78)&&between(c.pitch,.23,1.11)&&between(c.globeLat,-1.58,1.58)&&between(c.globeYaw,-10,10))
+    // Partial zoom scales the rotation. Its unwrapped yaw can span many turns.
+    check(between(c.level,0,1.9)&&between(c.yaw,-.78,.78)&&between(c.pitch,.23,1.11)&&between(c.globeLat,-1.58,1.58)&&between(c.globeYaw,-1e6,1e6))
     check(between(p.pulse,0,1)&&[.5,1,2].includes(p.speed)&&between(v.depthCursor,0,13000))
     check(Number.isInteger(v.chartAt)&&between(v.chartAt,0,256))
     for(const k of [p.playing,v.bed,v.isolines,v.showRays,v.oceanBed,v.left,v.right,v.chartFolded])check(typeof k==='boolean')
@@ -99,7 +100,7 @@ const Experiment=(()=>{
   }
   // Retain unrounded checks. Ignore presentation strings and device-specific
   // worker counts. Comparisons use the same relative bound as layer verification.
-  function controls(){
+  function controls(legacy=false){
     const p=station,a=exportData.acoustics
     const sample=rows=>[rows.length,...[0,Math.floor(rows.length/2),rows.length-1].map(i=>rows[i]?.slice(0,2))]
     // Include every level without copying the profile into the experiment.
@@ -111,10 +112,14 @@ const Experiment=(()=>{
       }
       return [count,sum]
     })
+    const coarse=legacy&&nearbyTerrain.has(p)
+    const charts=exportData.charts.filter(c=>!coarse||!c.bathymetry)
+      .map(c=>c.series.filter(s=>!legacy||!s.localBed).map(s=>sample(s.points)))
+    // Recompute the previous latitude transect before showing the new axes.
+    if(coarse&&topic==='terrain')charts.push([sample(latitudeHeights(p))])
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
-      water:exportData.terrainModel?.centerDepthM,raw:a?.raw,
-      charts:exportData.charts.map(c=>c.series.map(s=>sample(s.points)))}
+      water:coarse?undefined:exportData.terrainModel?.centerDepthM,raw:a?.raw,charts}
   }
   function consistent(a,b){
     if(Number.isFinite(a))return Number.isFinite(b)&&Math.abs(a-b)<=1e-10*Math.max(1,Math.abs(a),Math.abs(b))
@@ -129,7 +134,8 @@ const Experiment=(()=>{
     check(['builtin','nearby'].includes(kind)||batch.length,'unsupported')
     const ref=profileRef(station,currentData)
     const source={kind,index:stations.indexOf(station),identity:identity(station),second:identity(stations[other]),
-      file:ref.file,sha256:ref.sha256,public_sha256:ref.public_sha256,
+      file:ref.file,sha256:ref.sha256,public_sha256:ref.public_sha256,relief_sha256:localMap(station)?.sha256,
+      legacyAcoustics:legacyAcoustics.has(station)||undefined,
       query:nearbySource?.query,index_sha256:nearbySource?.index_sha256??station.origin?.index_sha256,
       index_date:nearbySource?.index_date??station.origin?.index_date}
     const {files,options}=captureDataView()
@@ -263,6 +269,7 @@ const Experiment=(()=>{
         const bytes=await nearbyBytes(entry.bundle+'.bin',signal)
         signal.throwIfAborted()
         ;({data,input}=await ask('nearby',{entry,bytes}))
+        registerRelief(data)
       }catch(e){throw Error(e.message==='data'?'data':'remote')}
     }else if(n){
       const csv=s.kind==='cast'
@@ -273,6 +280,8 @@ const Experiment=(()=>{
     }
     signal.throwIfAborted()
     const p=data.profiles[s.index]
+    if(p&&s.relief_sha256!==undefined)check(localMap(p)?.sha256===s.relief_sha256,'data')
+    if(s.kind==='nearby'&&(s.relief_sha256===undefined||s.legacyAcoustics===true))legacyAcoustics.add(p)
     check(item(s.index,data.profiles)&&item(v.other,data.profiles)&&consistent(identity(p),s.identity)&&
       consistent(identity(data.profiles[v.other]),s.second),'data')
     entry??=profileRef(p,data)
@@ -367,7 +376,9 @@ const Experiment=(()=>{
       station=p;nearbySource=source;previousBatch=doc.source.kind==='nearby'?builtin:null
       applyDataView(v.topic,prepared)
       display(v)
-      check(exportData&&chartAt===v.chartAt&&consistent(JSON.parse(JSON.stringify(controls())),checks),'result')
+      check(exportData&&chartAt===v.chartAt,'result')
+      const actual=JSON.parse(JSON.stringify(controls(doc.source.relief_sha256===undefined)))
+      check(consistent(actual,checks),'result')
       // Serialized worker messages publish this batch before any later query.
       const study=prepared?.study?.snapshot?prepared.study.rows.filter(r=>r.kind==='study'||r.kind==='section_station'):null
       ask('restoreInput',{input,nearby:!!previousBatch,study})

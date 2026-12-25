@@ -17,11 +17,17 @@ uniform vec2 extent;
 uniform vec2 shift;
 uniform vec2 screen;
 uniform sampler2D noiseMap, earth, waves, layers, bed, shadeBed, survey, observed;
-float surveyZ(vec2 uv){
- vec2 n=vec2(textureSize(survey,0));
- vec2 p=(clamp(uv,0.,1.)*(n-1.)+.5)/n;
- return dot(textureLod(survey,p,0.).rg,vec2(16320.,63.75));
+// Read metre samples at grid nodes without requiring float texture filtering.
+float gridSample(sampler2D tex,vec2 uv){
+ ivec2 last=textureSize(tex,0)-1;
+ vec2 p=clamp(uv,0.,1.)*vec2(last);
+ ivec2 a=ivec2(p),b=min(a+1,last);
+ vec2 f=p-vec2(a);
+ float nw=texelFetch(tex,a,0).r,ne=texelFetch(tex,ivec2(b.x,a.y),0).r;
+ float sw=texelFetch(tex,ivec2(a.x,b.y),0).r,se=texelFetch(tex,b,0).r;
+ return mix(mix(nw,ne,f.x),mix(sw,se,f.x),f.y);
 }
+float surveyZ(vec2 uv){return gridSample(survey,uv);}
 float relief(vec2 p){return dot(textureLod(bed,p,0.).rg,vec2(1.,1./255.));}
 // One unit = 20 km at the end of the flight. W & FRONT are half-angles.
 uniform float R;
@@ -59,7 +65,7 @@ vec3 waveMode(vec2 p,vec2 cell,vec2 k,float amp,float phase){
  return amp*vec3(s+sharp*(s*s-.5),k*cos(a)*(1.+2.*sharp*s));
 }
 vec3 waveAt(vec3 n,vec2 cell,vec2 edge){
- if(R<35.)return vec3(0.);
+ if(R<35.||waveSettings.x==0.)return vec3(0.);
  float frequency=318.55/waveSettings.y;
  vec2 p=n.xz*318.55/waveSettings.y;
  // Bend long crests on the outer patches. The displacement and its
@@ -204,6 +210,8 @@ void main(){
 }`
 const globeFS=`
 uniform bool oceanBed;
+uniform bool hasRegion;
+uniform sampler2D regionDepth;
 #ifdef FULL_SPHERE
 ${GeoGrid.glsl}
 const vec2 waveSlope=vec2(0.);
@@ -306,6 +314,39 @@ float cloudDensity(vec3 q){
 }
 #endif
 float elev(vec2 uv,float lod){return textureLod(earth,uv,lod).r*255.;}
+// Both scales use the same depth palette and centered, metric slope.
+// Keep the section's stronger local contrast confined to the open cut.
+vec3 matteBed(sampler2D tex,vec2 p,vec2 span){
+ vec2 stepUV=1./(vec2(textureSize(tex,0))-1.);
+ vec2 dx=vec2(stepUV.x,0.),dy=vec2(0.,stepUV.y);
+ float z=gridSample(tex,p);
+ float w=gridSample(tex,p-dx),e=gridSample(tex,p+dx);
+ float n=gridSample(tex,p-dy),s=gridSample(tex,p+dy);
+ vec2 slope=vec2(e-w,s-n)/(2000.*span*stepUV);
+ float light=dot(normalize(vec3(slope*14.,1.)),normalize(vec3(-.62,.61,.49)));
+ vec3 shade=mix(vec3(.025,.344,.524),vec3(.005,.062,.171),smoothstep(40.,8100.,z));
+ shade+=vec3(.065,.157,.112)*(1.-smoothstep(0.,550.,z));
+ if(z<0.)shade=mix(vec3(.21,.33,.26),vec3(.62,.56,.38),smoothstep(0.,2300.,-z));
+ return shade*(.82+.60*light);
+}
+// Inverse of shell() in the fixed Earth frame. Positive Z is south,
+// regardless of orbit, camera tilt, longitude wrapping or display scale.
+vec3 stationBed(vec3 col,vec3 w){
+ vec2 km=6371.*vec2(atan(w.x,length(w.yz)),atan(w.z,w.y));
+ float edge=length(km);
+ if(hasRegion&&edge<96.){
+   float blend=smoothstep(19.,62.,R)*(1.-smoothstep(60.,96.,edge));
+   col=mix(col,matteBed(regionDepth,.5+km/192.,vec2(192.)),blend);
+ }
+ vec2 q=km/vec2(26.,22.4);
+ float border=length(q);
+ if(R>66.&&border<1.){
+   vec3 detail=matteBed(survey,.5+.5*q,vec2(52.,44.8));
+   float blend=smoothstep(66.,170.,R)*(1.-smoothstep(.56,1.,border));
+   col=mix(col,detail,blend);
+ }
+ return col;
+}
 void main(){
 #ifdef FULL_SPHERE
  // Ray/sphere intersection in camera space. The entire far sphere is visible
@@ -325,7 +366,7 @@ void main(){
  if(facing<0.)discard;
  vec3 w=normalize(n);
 #endif
- float morph=smoothstep(5.,33.,R);
+ float morph=oceanBed?smoothstep(0.,.38,dig):smoothstep(5.,33.,R);
  if(morph>=1.){
    vec2 p=w.xz*R;
    float nearSide=smoothstep(.12,.75,-p.x*rot[2][0]);
@@ -411,6 +452,7 @@ void main(){
  col=mix(col,vec3(.064,.322,.59),pow(limb,3.)*(.47+.4*daylight));
  col+=vec3(.11,.37,.58)*pow(limb,10.)*(.45+.55*daylight);
  col+=vec3(.44,.69,.88)*pow(limb,49.);
+ if(oceanBed&&seabed.x==1.&&R>19.)col=stationBed(col,w);
  if(morph>0.)col=mix(col,oceanClose(w,facing),morph);
  color=vec4(col,coverage);
 }`
@@ -435,6 +477,10 @@ void main(){
 }`
 const waterFS=`
 in vec2 uv;out vec4 color;
+vec2 levelAt(int m,int column){
+ if(m<0||m>=12288)return vec2(0.);
+ return texelFetch(observed,ivec2(m%4096,m/4096+3*column),0).rg;
+}
 vec3 heat(float t){
  vec3 w=mix(vec3(.008,.065,.17),vec3(.015,.235,.42),smoothstep(.03,.25,t));
  w=mix(w,vec3(.028,.68,.70),smoothstep(.22,.45,t));
@@ -451,8 +497,13 @@ void main(){
  float t=texture(layers,vec2(z/profileView.z,.5)).r;
  bool measured=profileView.x>.5;
  bool compare=profileView.x>1.5;
- vec2 obs=texture(observed,vec2((d*4800./profileView.z+.5)/8192.,compare&&x>=.5?.75:.25)).rg;
- if(measured){t=obs.r;z=d;}
+ vec2 obs=vec2(0.);
+ if(measured){
+   float metres=d*4800./profileView.z;
+   int m=int(metres),column=compare&&x>=.5?1:0;
+   obs=mix(levelAt(m,column),levelAt(m+1,column),fract(metres));
+   t=obs.r;z=d;
+ }
  if(profileView.x<0.){t=.18;z=d;}
  float beam=noise(vec2(x*57.-d*.95,2.))*.52+noise(vec2(x*135.-d*3.,9.))*.22+noise(vec2(x*12.-d*.26,1.))*.72;
  float wisps=fb(vec2(17.*x,4.*z));
@@ -557,7 +608,7 @@ void main(){
    col+=vec3(.047,.17,.18)*weight*flags.y*fade;
    if(profileView.y>=0.){
      vec2 dp=(uv-bedCursor.xy)/max(fwidth(uv),vec2(.00001));
-     float axis=bedCursor.z==0.?dp.y:dp.x;
+     float axis=bedCursor.z==2.?10.:bedCursor.z==0.?dp.y:dp.x;
      col+=vec3(.25,.7,.8)*gauss(axis*.7)+vec3(1.,.74,.19)*gauss(length(dp)*.17);
    }
  }

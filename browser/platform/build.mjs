@@ -1,3 +1,4 @@
+import { regions } from './modules/relief/tiles.mjs'
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -30,7 +31,7 @@ const online = web ? await import('./web.mjs') : null
 const workerCode = packWorker(web ? await online.webInputs(sources) : sources)
 const engines = modules.map(n => read('modules/' + n + '/bundle.js'))
 const views = ['terrain-tools/terrain-tools', 'series-view/series-view', 'extra/external', 'extra/cast-engine', 'extra/cast', 'extra/acoustic']
-const scripts = ['geo-grid', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'nearby', 'combined', 'data-ui', 'experiment-data', 'experiment']
+const scripts = ['geo-frame', 'geo-grid', 'region', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'nearby', 'combined', 'data-ui', 'experiment-data', 'experiment']
 // Pin scientific resources independently of the UI, deployment and GPU backend.
 const resources = createHash('sha256').update(JSON.stringify([
   JSON.parse(read('data/profiles.json')), remote.grid.sha256, remote.boundaries.sha256,
@@ -63,6 +64,7 @@ if (web) {
 } else {
   const html = template.replace('/*JS*/', () => clean(code))
     .replace('/*WORKER*/', () => clean(workerCode))
+    .replace('__REGIONS__', () => regions())
     .replace('__EARTH__', () => terrain.toString('base64'))
   const output = join(here, 'Tethys.html')
   writeFileSync(output + '.tmp', html)

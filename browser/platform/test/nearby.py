@@ -91,7 +91,7 @@ def exercise(page):
     assert src['entry']['file'] == 'aoml/5903565/profiles/D5903565_001.nc'
     assert data['profile']['cycle'] == 1 and len(data['rows']) == 906
     assert abs(data['rows'][-1]['z'] - 1794.1556994305333) < 1e-8
-    assert page.evaluate("Math.abs(station.mld_m-18.3502152399632)<1e-8 && !reliefMap")
+    assert page.evaluate("Math.abs(station.mld_m-18.3502152399632)<1e-8 && exportData.terrainModel.centerDepthM===5235.66845703125")
     page.click('[data-tab=data]')
     page.click('[data-act=levels]')
     expect(page.locator('#observationRows tbody tr')).to_have_count(906)

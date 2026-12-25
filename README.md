@@ -24,6 +24,8 @@ Tethys brings the ocean into your browser. Use measured temperature and salinity
 
 Switch from **Surface** to **Seafloor** to see bathymetry. The workbench includes 31 profiles at 29 sites. The website offers [20 more profiles](browser/platform/data/nearby.json) on demand. Select a marker by date and depth if several overlap.
 
+Zoom in with **Seafloor** selected. Around each of the 49 sites, the global map gives way to a 192 km regional grid and a 52 × 44.8 km [local seabed model](browser/platform/modules/relief/SOURCES.md). The Mariana Trench profile 5905672 / 129 reaches 1,982 m. The model places the seabed at 10,376 m. The dark interval below the profile shows where observations end.
+
 **Try the date line.** Click an unmarked part of the globe, enter longitude `180`, latitude `0` and radius `100` km, then select **5903565 / 1**. This July 2011 cast has 906 usable levels down to 1,794.16 m. Export the profile to keep the query point, distance, source and checksums. The site searches a global Argo index snapshot by area. Index-only records link to the original files at Argo GDAC. Their depth coverage and compatibility are unknown until import. The v0.1.0 download does not include this search.
 
 Open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. Pausing or changing the speed of the replay leaves the waves moving at their own pace. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.

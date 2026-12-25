@@ -11,7 +11,8 @@ for (const [id, {lat, lon, region, w, h}] of Object.entries(sites)) {
   const end = offset + w*h*4
   if (!Number.isSafeInteger(end) || end <= offset || end > depths.length) throw Error('Invalid size for '+id)
   const z = depths.toString('base64', offset, end)
-  patches[id] = {lat, lon, region, w, h, z, source:'NOAA ETOPO 2022', resolution:'15″'}
+  const digest = createHash('sha256').update(depths.subarray(offset,end)).digest('hex')
+  patches[id] = {lat, lon, region, w, h, z, sha256:digest, source:'NOAA ETOPO 2022', resolution:'15″'}
   offset = end
 }
 if (offset !== depths.length) throw Error('Unused relief samples')

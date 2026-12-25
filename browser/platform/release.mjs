@@ -1,5 +1,6 @@
 // Build the downloadable single file from the same checked public assets as
 // Pages. Never copy the local research build, which embeds the original inputs.
+import { regions } from './modules/relief/tiles.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -25,6 +26,7 @@ export function buildRelease() {
   assert.ok(worker.includes('"prepared":') && worker.includes('const headers={"remote":'))
   assert.ok(license.includes('Argo GDAC') && license.includes('Apache License'))
   const html = template.replace(/ data-nearby="[a-f0-9]{64}"/, '').replace(/<link rel="preload"[^>]*>\n?/g, '')
+    .replace(regions(tile => tile.sha256), () => regions())
     .replace('<link rel="license" href="./LICENSE.txt">', () =>
       '<script id="license" type="text/plain">' + escape(license) + '</script>')
     .replace(/ data-url="\.\/earth-[a-f0-9]+\.bin">/, () => '>' + earth)

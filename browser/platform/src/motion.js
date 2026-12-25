@@ -13,10 +13,7 @@ function prepareMotion(){
   document.body.classList.toggle('mapped',!!result.grid)
   if(topic==='catalog'&&catalogTrack?.fixes.length){
     const fixes=catalogTrack.fixes
-    motion={fixes:fixes.map(f=>{
-      const l=(f.entry.lon-siteLon)*Math.PI/180,y=f.entry.lat*Math.PI/180,s=Math.sin(y),c=Math.cos(y),a=Math.cos(siteLat),b=Math.sin(siteLat)
-      return [Math.sin(l)*c,b*s+a*c*Math.cos(l),-a*s+b*c*Math.cos(l),!!f.leg]
-    })}
+    motion={fixes:fixes.map(f=>[...GeoFrame.normal(f.entry,siteLon,siteLat),!!f.leg])}
   }else if(result.ensemble||result.tracks?.length>1){
     const track=result.charts[0].series[0].points
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity

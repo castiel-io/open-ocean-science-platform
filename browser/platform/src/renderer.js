@@ -29,7 +29,8 @@ function ready(p){
   gl.useProgram(p)
   const loc=n=>gl.getUniformLocation(p,n)
   samplers.forEach((n,i)=>gl.uniform1i(loc(n),i))
-  return {p,oceanBed:loc('oceanBed'),bedCursor:loc('bedCursor'),modeBand:loc('modeBand'),seabed:loc('seabed'),profileView:loc('profileView'),receiver:loc('receiver'),tip:loc('tip'),playhead:loc('playhead'),site:loc('site'),waveSettings:loc('waveSettings'),traceAnim:loc('traceAnim'),flags:loc('flags'),seaTime:loc('seaTime'),radius:loc('R'),dig:loc('dig'),rot:loc('rot'),offset:loc('offset'),extent:loc('extent'),shift:loc('shift'),screen:loc('screen')}
+  gl.uniform1i(loc('regionDepth'),9)
+  return {p,hasRegion:loc('hasRegion'),oceanBed:loc('oceanBed'),bedCursor:loc('bedCursor'),modeBand:loc('modeBand'),seabed:loc('seabed'),profileView:loc('profileView'),receiver:loc('receiver'),tip:loc('tip'),playhead:loc('playhead'),site:loc('site'),waveSettings:loc('waveSettings'),traceAnim:loc('traceAnim'),flags:loc('flags'),seaTime:loc('seaTime'),radius:loc('R'),dig:loc('dig'),rot:loc('rot'),offset:loc('offset'),extent:loc('extent'),shift:loc('shift'),screen:loc('screen')}
 }
 function texture(unit,w,h,bytes,wrap=false){
   const tex=gl.createTexture()
@@ -234,7 +235,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 // Sample once on startup and on change. Polling matches from a frame callback
 // can consume a preference change before Chromium dispatches the event.
 let reduceMotion
-function wavesMoving(){return radius>5&&!reduceMotion}
+function viewingBed(){return scene.oceanBed&&!(topic==='variable'&&cfData?.grid)}
+function wavesMoving(){return radius>5&&!reduceMotion&&(!viewingBed()||dig>0)}
 function replaying(){return scene.playing&&controlsOn==='science'}
 function moving(){
   return (wavesMoving()||replaying())&&!document.hidden&&!gl.isContextLost()
@@ -259,9 +261,10 @@ function use(u){
     gl.uniform2f(u.tip,a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f)
   }
   gl.uniform2f(u.site,siteLat,siteLon)
-  gl.uniform2f(u.waveSettings,scene.waveHeight,scene.waveLength)
+  gl.uniform2f(u.waveSettings,viewingBed()?scene.waveHeight*smooth(dig/.38):scene.waveHeight,scene.waveLength)
   gl.uniform3f(u.traceAnim,scene.cursorTime??scene.pulse,scene.source*soundDepthScale,scene.focus*soundDepthScale/4800)
-  if(u.oceanBed)gl.uniform1i(u.oceanBed,scene.oceanBed)
+  if(u.oceanBed)gl.uniform1i(u.oceanBed,viewingBed())
+  if(u.hasRegion)gl.uniform1i(u.hasRegion,regionReady)
   if(u.bedCursor)gl.uniform3fv(u.bedCursor,bedCursor)
   if(u.modeBand)gl.uniform3fv(u.modeBand,modeBand)
   if(u.seabed)gl.uniform4fv(u.seabed,bedUniform)
@@ -287,6 +290,7 @@ function render(now=performance.now(),updateUI=true){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null)
   if(flight<.995||extent[1]>2.||pitch<.38){use(skyP);gl.drawArrays(gl.TRIANGLES,0,3)}
+  regionReady=Region.bind(reliefMap)
   const distant=radius<=35
   if(distant){
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -351,9 +355,7 @@ function render(now=performance.now(),updateUI=true){
     const x=side*r*Math.sin(1.30/localRadius)
     const z=-r*Math.cos(1.3/localRadius)*Math.sin(.63/localRadius)
     const y=r*Math.cos(1.3/localRadius)*Math.cos(.63/localRadius)-localRadius
-    const d=1-(matrix[2]*x+matrix[5]*y+matrix[8]*z)/6.8
-    const sx=stageW*.5*(1+((matrix[0]*x+matrix[6]*z)/d+shift[0])/extent[0])
-    const sy=stageH*.5*(1-((matrix[1]*x+matrix[4]*y+matrix[7]*z)/d+shift[1])/extent[1])
+    const [sx,sy]=projected(x,y,z)
     e.hidden=tick>depthOnWall(side)+.0001||sy<70||sy>stageH-74||sx<92||sx>stageW-92
     if(!e.hidden){
       e.className=side<0?'depth left':'depth right'
@@ -410,7 +412,7 @@ function drawFrame(now){
   else if(level!==targetLevel){
     const dt=lastFrame===null||now-lastFrame>60?16.67:clamp(now-lastFrame,1,34)
     const delta=targetLevel-level
-    const turn=Math.hypot(globeYaw,globeLat-siteLat)
+    const turn=Math.min(Math.PI,Math.hypot(globeYaw,globeLat-siteLat))
     const speed=level<.30 ? .90/(1+1.55*turn) :
       .40-.19*smooth((level-.36)/.18)+.34*smooth((level-.82)/.18)+1.1*smooth((level-1)/.3)
     const limit=speed*dt*.001
