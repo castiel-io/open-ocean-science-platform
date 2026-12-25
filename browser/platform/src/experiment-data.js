@@ -8,20 +8,27 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
   }
   function text(v,max=128){return typeof v==='string'&&v.length<=max&&!/[\x00-\x1f]/.test(v)}
   function within(n,a,b){return Number.isFinite(n)&&n>=a&&n<=b}
-  function checkStudy({kind,inputs:v,action,format},data){
-    const batch=kind==='batch'
-    check(batch||kind==='catalog')
+  function checkStudy({kind,inputs:v,action,format,cursor},data){
+    const batch=kind==='batch',line=kind==='transect'
+    check(batch||line||kind==='catalog')
     check(action===null||action==='run'||batch&&action==='front')
-    check(format==='results'||format==='snapshot'&&!batch&&action==='run')
-    if(action)check(!data.localCast&&data.names.length>=2&&data.names.length<=32)
-    shape(v,['depths','bearing','raySet','studyLevels',...(batch?['threshold']:['fileOrder','studySrc'])])
+    check(format==='results'||format==='snapshot'&&kind==='catalog'&&action==='run')
+    if(action&&(!line||v.surveyLine==='custom'))check(!data.localCast&&data.names.length>=2&&data.names.length<=32)
+    const extra=line?v.surveyLine==='custom'?['surveyLine','fileOrder']:['surveyLine']:batch?['threshold']:['fileOrder','studySrc']
+    shape(v,['depths','bearing','raySet','studyLevels',...extra])
     check(Object.values(v).every(s=>text(s,1024)&&s.length))
-    for(const k of ['depths','bearing','raySet',batch?'threshold':'fileOrder'])check(/^[\d., +eE-]+$/.test(v[k]))
+    for(const k of ['depths','bearing','raySet',...extra.filter(k=>k==='threshold'||k==='fileOrder')])check(/^[\d., +eE-]+$/.test(v[k]))
     check(['yes','no'].includes(v.studyLevels)&&within(+v.bearing,0,360))
     const depths=csvNums(v.depths),a=csvNums(v.raySet)
     check(depths.length<=64&&depths.every((x,i)=>within(x,0,12000)&&(!i||x>depths[i-1])))
     check(a.length===3&&within(a[0],0,12000)&&within(a[1],0,12000)&&a[0]<a[1]&&within(a[2],.1,10))
-    if(batch)check(Number.isFinite(+v.threshold)&&+v.threshold>0)
+    if(line){
+      const {preset,order}=Transect.request(v)
+      check(preset||order.every(i=>i<=data.names.length))
+      if(!action)check(cursor===null)
+      else check(Array.isArray(cursor)&&cursor.length===2&&cursor.every(Number.isInteger)&&
+        within(cursor[0],0,order.length-1)&&within(cursor[1],0,depths.length-1))
+    }else if(batch)check(Number.isFinite(+v.threshold)&&+v.threshold>0)
     else{
       const order=csvNums(v.fileOrder)
       check(v.studySrc==='demo'&&order.length>=2&&order.length<=32&&new Set(order).size===order.length&&
@@ -72,6 +79,10 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
     if(topic==='study'){
       const action=!jobOutput?null:jobOutput.args?.options?'front':'run'
       const options={kind:studyKind,inputs:readStudy({}),action,format:jobOutput?.snapshot?studyFormat:'results'}
+      if(studyKind==='transect'){
+        const line=Transect.current()
+        options.cursor=line?[line.active,line.depth]:null
+      }
       supported(studyKind!=='compare'&&options.inputs.studySrc!=='loaded'&&!jobOutput?.args?.replayed)
       checkStudy(options,currentData)
       // Never pair a previous result with edits that have not been run yet.
@@ -122,15 +133,19 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
       return {...o,opts,rows}
     }
     if(id==='study'){
-      shape(o,['kind','inputs','action','format'])
+      shape(o,['kind','inputs','action','format',...(o.kind==='transect'?['cursor']:[])])
       checkStudy(o,data)
       if(!o.action)return {...o,study:null}
       // Use the verified, converted Argo inputs (original HDF files are for the variable reader).
-      check(Array.isArray(studyFiles)&&studyFiles.length===data.names.length&&
+      if(o.kind!=='transect'||o.inputs.surveyLine==='custom')check(Array.isArray(studyFiles)&&studyFiles.length===data.names.length&&
         studyFiles.every(f=>f instanceof Blob&&f.size&&f.size<=16777216)&&
         studyFiles.reduce((n,f)=>n+f.size,0)<=67108864)
-      const study=await computeStudy(o.kind,o.inputs,o.action,studyFiles)
-      check(study.rows?.length&&(o.kind==='batch'||study.snapshot))
+      const study=await computeStudy(o.kind,o.inputs,o.action,studyFiles,data.builtin===true)
+      check(study.rows?.length&&(o.kind==='batch'||o.kind==='transect'||study.snapshot))
+      if(o.kind==='transect'){
+        const r=Transect.model(study)
+        ;[r.active,r.depth]=o.cursor
+      }
       return {...o,study}
     }
     check(o===null)

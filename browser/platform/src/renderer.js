@@ -109,6 +109,7 @@ const scene={duration:12,receiver:1000,angle:3,limit:46790,source:1000,field:'t'
   oceanBed:false,waveSpeed:1,waveHeight:1,waveLength:1,rays:true,bed:true,isolines:true,playing:true,speed:1,animateChart:false}
 function temperature(){
   const p=sample.profile,[lo,hi]=scene.bounds
+  if(p.length<2)return new Uint8Array(1024)
   let j=1
   return Uint8Array.from({length:1024},(_,i)=>{
     const z=i/1023*4800
@@ -196,7 +197,7 @@ let siteLon=-133.408,siteLat=-32.436*Math.PI/180,defaultLat=siteLat+.22
 let globeYaw=0,globeLat=defaultLat
 let spinLast=null,earthDrag=null
 function canSpin(){
-  return flight<.48 && level===targetLevel && !animation && !focusFlight &&
+  return flight<.48 && level===targetLevel && !animation && !focusFlight && !motion?.route &&
     earthDrag===null && !reduceMotion && !document.hidden
 }
 function turnEarth(now){
@@ -312,7 +313,7 @@ function render(now=performance.now(),updateUI=true){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false)
   if(dig>.68&&scene.rays&&sample.rays.length){use(rayP);lines()}
   if(trackLine&&dig>.68){use(routeP);trackLine()}
-  const pins=showGlobePins()
+  const pins=!motion?.route&&showGlobePins()
   if(pins){
     use(dotP);dots()
     if(sitePoints&&flight<.52)sitePoints()

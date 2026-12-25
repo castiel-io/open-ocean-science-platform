@@ -85,7 +85,7 @@ body:not(.local) :is(.legend,#scaleNote),.analytic :is(.legend,#scaleNote,#loc,.
 #status{top:50%;width:100%;text-align:center;color:#95d5ec}
 body:not([data-ready]) .tag{display:none}
 .transport{background:#0b1928;border-top:1px solid var(--line);gap:14px;padding:0 18px;color:#c5d9e8;font-size:12px}
-.transport input{margin:0;flex:1}
+.transport input{margin:0;flex:1;min-width:0}
 #play{border-radius:50%;background:var(--a);color:#052031;width:29px;height:29px;flex:none}
 #play:hover{background:#adfff2}#play svg{width:15px;height:15px}
 #playLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:28%}
@@ -245,9 +245,9 @@ body:not(.local) #pairLabel{display:none}
 #viewport:has(#gridLegend:not([hidden])) :is(#loc,#label){display:none}
 #feature .readout{margin-left:auto}
 #feature h2{overflow-wrap:anywhere}
-#stage.folded #feature,#showFeature[hidden]{display:none}
-#showFeature{flex:none;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:9px 14px;background:#0b1b2d;border-top:1px solid #609aaf57;color:#8ce0ee}
-#showFeature:hover{background:#153345}
+#stage.folded #feature,#showFeature[hidden],#showPlayback[hidden],#foldPlayback[hidden]{display:none}
+#showFeature,#showPlayback{flex:none;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:9px 14px;background:#0b1b2d;border-top:1px solid #609aaf57;color:#8ce0ee}
+#showFeature:hover,#showPlayback:hover{background:#153345}
 #observationRows>.row{margin:0 6px 7px}
 #observationRows th{white-space:nowrap}
 .language{display:flex;align-items:center;position:relative;flex:none}

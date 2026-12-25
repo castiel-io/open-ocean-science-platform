@@ -30,6 +30,8 @@ Zoom in with **Seafloor** selected. Around each of the 49 sites, the global map 
 
 Open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. Pausing or changing the speed of the replay leaves the waves moving at their own pace. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
 
+In the online workbench, open **Data → Joint analysis → Multi-station section**. Run the North Atlantic example, then click a station and depth to see which observations support the section. The South Indian Ocean example shows why a gap can leave the total transport blank. [Station selection, interpolation and reference pressure](browser/platform/README.md#多站断面) are documented with the sample results.
+
 In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
 
 **[Download the single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)** and open it in a modern WebGL 2 browser. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](browser/platform/README.md#构建单页).

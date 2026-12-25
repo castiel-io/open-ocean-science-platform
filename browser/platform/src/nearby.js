@@ -25,7 +25,7 @@ function selectPin(i){
   const job=nearbyJob={query,controller:new AbortController(),list:castList,batch:currentData}
   openNearby(job,{profile,distanceKm:0})
 }
-const canSearchGlobe=()=>flight<.48&&!animation&&!focusFlight&&!motion?.fixes&&
+const canSearchGlobe=()=>flight<.48&&!animation&&!focusFlight&&!motion?.fixes&&!motion?.route&&
   level===targetLevel&&!!currentData&&!busy&&!(topic==='variable'&&cfData?.grid)
 const originalURL=file=>'https://data-argo.ifremer.fr/dac/'+file
 const stampDate=s=>s?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8):'—'

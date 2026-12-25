@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { basename, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { here, input, atlas } from './paths.mjs'
+import { publicCasts } from './public-casts.mjs'
 
 const revision = '585a98bc5721cbf17675b4495438c784ba4f8e87'
 const profiles = JSON.parse(readFileSync(join(here, 'data/profiles.json'), 'utf8'))
@@ -90,5 +91,15 @@ export async function inputs(download = false) {
       demo.files.push(files[i].toString('base64'))
     })
   }
-  return { headers, demo }
+  // Keep the additional casts separate from the indexed demo batch. Their
+  // original GDAC digests identify the inputs, not the redacted worker bytes.
+  const manifest = JSON.parse(readFileSync(join(here, 'data/transects.json'), 'utf8'))
+  const additions = await Promise.all(manifest.map(async item => {
+    const name = basename(item.path)
+    const raw = await readInput(process.env.TETHYS_TRANSECT_INPUT || input, name,
+      'https://data-argo.ifremer.fr/dac/' + item.path, item.sha256, download)
+    const {files} = publicCasts({names: [name], files: [raw]}, [item])
+    return {...item, name, gzip: gzipSync(Buffer.from(files[0], 'base64')).toString('base64')}
+  }))
+  return { headers, demo, additions }
 }

@@ -54,14 +54,16 @@
       <div id="status" role="status">正在载入海洋剖面…</div>
       </div><div id="feature"></div>
       <button type="button" id="showFeature" data-act="expand-chart" aria-controls="feature" hidden></button>
+      <button type="button" id="showPlayback" data-act="expand-player" aria-controls="playback" hidden>展开回放条</button>
     </div>
-    <div class="transport">
+    <div class="transport" id="playback">
       <button data-act="play" id="play" aria-label="暂停回放"></button>
       <button data-act="replay" title="重新播放"><i data-icon="replay"></i></button>
       <span id="playLabel"></span>
       <input id="scrub" aria-labelledby="playLabel" aria-describedby="playValue" type="range" min="0" max="1000" step="1" value="0">
       <output id="playValue"></output>
       <button data-act="rate" id="rate" title="调整播放速度">1×</button>
+      <button type="button" class="square" id="foldPlayback" data-act="fold-player" aria-label="收起回放条" title="收起回放条" hidden><i data-icon="close"></i></button>
     </div>
   </div>
   <aside id="readings" aria-label="计算结果"></aside>

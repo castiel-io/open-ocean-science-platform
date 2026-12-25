@@ -11,7 +11,7 @@ import { buildRelease } from './release.mjs'
 
 // Calculate the demo on the build host. Ship only the derived values and
 // anonymized casts. The browser independently checks seven physical fields.
-export async function webInputs({ headers, demo }) {
+export async function webInputs({ headers, demo, additions }) {
   const { openAtlas } = await import('../argo.mjs')
   const tables = Object.fromEntries(Object.entries(headers).map(([key, b64]) =>
     [key, gunzipSync(Buffer.from(b64, 'base64'))]))
@@ -26,7 +26,7 @@ export async function webInputs({ headers, demo }) {
     assert.deepEqual(rows, await compute(demo))
     assert.equal(rows.filter(r => r.kind === 'level').length, 3067)
     casts.prepared = gzipSync(JSON.stringify(rows)).toString('base64')
-    return { headers: { remote }, demo: casts }
+    return { headers: { remote }, demo: casts, additions }
   } finally {
     session.close()
   }

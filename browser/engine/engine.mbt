@@ -46,21 +46,43 @@ pub fn open_profile_atlas(
     (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
   ) -> Unit,
 ) -> Bool {
+  open_workspace_atlas(grid, boundaries, (profile, _) => ready(profile))
+}
+
+///|
+/// Bind both entry points to one immutable atlas. Each invocation still
+/// decodes, screens and computes its own files before emitting any rows.
+#export_name("openWorkspaceAtlas")
+pub fn open_workspace_atlas(
+  grid : String,
+  boundaries : String,
+  ready : (
+    (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
+    (Array[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
+  ) -> Unit,
+) -> Bool {
   let atlas = @salinity.Atlas::read(grid, boundaries) catch {
     _ => return false
   }
-  ready((files, levels, compare, depths, path, bearing, emit) => {
-    analyze_profiles(
-      files,
-      () => Some(atlas),
-      levels,
-      compare,
-      depths,
-      path,
-      bearing,
-      emit,
-    )
-  })
+  ready(
+    (files, levels, compare, depths, path, bearing, emit) => {
+      analyze_profiles(
+        files,
+        () => Some(atlas),
+        levels,
+        compare,
+        depths,
+        path,
+        bearing,
+        emit,
+      )
+    },
+    (files, depths, path, bearing, levels, diagnostics, emit) => {
+      study_with_atlas(
+        files, atlas, depths, path, bearing, levels, diagnostics, emit,
+      )
+    },
+  )
   true
 }
 

@@ -47,7 +47,8 @@ function param(def,v){
 }
 function panel(){
   const lab=isLab(),maxZ=station.rows.at(-1).z,minZ=station.rows[0].z
-  let html='<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
+  const line=Transect.current()
+  let html=line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
     selectList('station',availableSites().map((p,i)=>[i,stationName(p)]),stations.indexOf(station),'切换剖面')+
     '<div class="meta row"><span>'+coords(station)+'</span><span>'+station.rows.length+' 层</span></div></section>'
   if(topic!=='overview'||mode[0]!=='view'){
@@ -99,7 +100,7 @@ function panel(){
   dataBindings()
   for(const k of ['stationOrder','pressureBounds'])if(el(k))el(k).onchange=e=>{values[k]=e.target.value.trim().replaceAll('，',',');if(k==='pressureBounds')panel();calculate()}
   document.body.classList.toggle('sound-file',['bottom','channel'].includes(topic)&&ac.soundSource==='file')
-  el('station').onchange=e=>chooseStation(+e.target.value)
+  el('station').onchange=e=>line?Transect.pick(+e.target.value):chooseStation(+e.target.value)
   el('topic').onchange=e=>changeTopic(e.target.value)
   if(el('field'))el('field').onchange=e=>{field=e.target.value;calculate()}
   if(el('other'))el('other').onchange=e=>{other=+e.target.value;calculate()}
@@ -151,12 +152,13 @@ function panel(){
     syncTimeline();redraw()
   }
 }
-function applyField(second){
+function applyField(second,station,field){
   let lo=Infinity,hi=-Infinity
   for(const p of [station,second])if(p)for(const r of p.rows){lo=Math.min(lo,r[field]);hi=Math.max(hi,r[field])}
-  const b=field==='t'&&lo>=0&&hi<16.5?[0,16.5]:[Math.floor(lo*10)/10,Math.ceil(hi*10)/10+.001]
+  const b=!Number.isFinite(lo)?[0,1]:field==='t'&&lo>=0&&hi<16.5?[0,16.5]:[Math.floor(lo*10)/10,Math.ceil(hi*10)/10+.001]
   updateField(station.rows,field,b)
-  el('legendName').textContent=fields[field][0]+' ('+fields[field][1]+')'
+  const [title,unit]=fields[field]||['位密度异常','kg/m³']
+  el('legendName').textContent=title+' ('+unit+')'
   el('scaleLabels').innerHTML=Array.from({length:5},(_,i)=>'<span>'+fmt(b[0]+i*(b[1]-b[0])/4,b[1]-b[0]<4?2:1)+'</span>').join('')
   el('loc').innerHTML='<strong>'+esc(locName(station))+' · '+esc(station.id)+'</strong><br>'+coords(station)
   el('label').textContent=station.localCast?station.name:'Argo '+station.id+' / '+station.cycle
@@ -228,11 +230,18 @@ function changeTopic(id,restoring=false){
   if(!restoring){
     if(id==='catalog')cameraTo(0)
     else if(id==='variable'){cfData=null;readVariable().catch(e=>notify(e.message))}
-    else if(!animation&&targetLevel<=.57&&(!isLab()||['modes','currents','drift','waves'].includes(id)))cameraTo(1)
   }
   el('controls').scrollTop=0;el('readings').scrollTop=0
   if(id!=='study')el('toast').classList.remove('visible')
   panel();calculate()
+  // Variable files select a camera after the asynchronous read identifies the grid.
+  if(!restoring&&id!=='catalog'&&id!=='variable')approachTopic()
+}
+function globalChart(){
+  return !!(motion?.fixes||motion?.grid||result?.transect||topic==='variable'&&cfData?.grid)
+}
+function approachTopic(){
+  if(!animation&&targetLevel<.57&&!globalChart())cameraTo(1)
 }
 function chartDepth(k,p=station){
   return {title:fields[k][0]+'剖面',depth:true,observed:true,xUnit:fields[k][1],yUnit:'m',series:[{name:fields[k][0],points:p.rows.map((r,i)=>[r[k],r.z,i>0&&r.level!==p.rows[i-1].level+1])}]}
@@ -314,29 +323,33 @@ function chartTitle(c){
 let chartFolded=false
 function foldChart(folded){
   chartFolded=folded
-  if(motion?.sections||motion?.grid)overlay.hidden=folded
-  el('stage').classList.toggle('folded',folded)
-  el('showFeature').hidden=!folded||!el('feature').hasChildNodes()
+  syncView();redraw()
+  const chart=el('feature').hasChildNodes()
+  if(folded)el(chart?'showFeature':'showPlayback').focus()
+  else (chart?$('[data-act=fold-chart]'):el('foldPlayback'))?.focus()
 }
 function calculate(){
   scene.cursorTime=null
+  const line=Transect.current(),anchor=line?line.sites[line.active]:station
+  siteLat=anchor.lat*Math.PI/180;siteLon=anchor.lon
+  defaultLat=line?siteLat:clamp(siteLat+.22,-1.52,1.52)
   const lab=isLab(),old=el('readings').scrollTop,wasOpen=$('#readings details')?.open
   highlightBed=-1;bedCursor.set([-1,-1])
-  soundDepthScale=advancedSound()?1:stationScale(station);soundRange=46790
+  soundDepthScale=advancedSound()?1:stationScale(anchor);soundRange=46790
   modeBand.fill(0);modePeriod=0
   scene.waveHeight=scene.waveSpeed=scene.waveLength=1
   scene.rays=hasRay()&&showRays
   scene.animateChart=!!lab
   scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
   setTrajectory(null)
-  placeSites(topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
+  placeSites(line||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
   el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
   plots.length=0;result=null;exportData=null
   el('feature').innerHTML=''
   if(el('observationRows'))toggleLayers(false)
   try{
-    configureProfiles()
-    if(!advancedSound()&&topic!=='multipath')configureFloor()
+    configureProfiles(anchor,line?Transect.variables[chartAt]?.[0]||'t':field,!!line)
+    if(!advancedSound()&&topic!=='multipath')configureFloor(anchor)
     if(lab){
       sourceText=lab.source
       result=lab.calc(labValues[topic],station,topic==='hydro'&&labValues.hydro.kind==='observed'?stations[other]:undefined)
@@ -366,12 +379,12 @@ function calculate(){
       if(station.localCast&&!analysis?.soundRows)sourceText='本地文本剖面 · 未执行 Argo 质控。'+sourceText.replace('Argo 实测 · TEOS-10。','')
     }
     if(advancedSound())configureSoundFloor()
-    else if(topic==='multipath')configureFloor()
+    else if(topic==='multipath')configureFloor(station)
     const {metrics,charts}=result
     const large=!!lab||['series','variable','study'].includes(topic)||topic==='catalog'&&!!catalogTrack
     if(!charts[chartAt])chartAt=0
     document.body.classList.toggle('analytic',large&&charts.length>0)
-    scene.animateChart=large&&charts.length>0
+    scene.animateChart=large&&!line&&charts.length>0
     if(large&&!lab)el('caption').textContent=topic==='catalog'?'Argo · 逐周期定位':topic==='study'?'断面复算 · 本地执行':topic==='variable'?'CF · 原始变量':'本地时序 · 原始记录可导出'
     prepareMotion()
     if(!lab&&!['study','series','variable','catalog'].includes(topic)&&!(advancedSound()&&analysis?.soundRows)){
@@ -386,25 +399,29 @@ function calculate(){
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
-    if(large&&charts.length){
+    if(line){
+      Transect.feature(line)
+      html+=result.lineHead
+    }else if(large&&charts.length){
       const c=charts[chartAt]||charts[0]
       el('showFeature').textContent='展开主图 · '+c.title
       el('feature').innerHTML='<div class="row"><h2>'+esc(c.title)+'</h2><span class="readout" id="readout"></span><button type="button" class="square" data-act="fold-chart" aria-label="收起主图" title="收起主图">'+ico('close')+'</button></div><div class="unit">'+esc('横轴 '+(c.xUnit||'序号')+'　纵轴 '+(c.yUnit||'数值'))+'</div>'+chart(c,true)
     }
-    if(large&&charts.length){
+    if(!line&&large&&charts.length){
       const main=charts[chartAt]||charts[0]
       html+='<section id="live">'+heading('profile','当前采样')+'<div class="meta" id="pointX"></div>'+main.series.map((s,i)=>'<div class="row" style="--tone:'+colors[i%colors.length]+'"><span>'+esc(s.name)+'</span><span class="val" id="live'+i+'"></span></div>').join('')+'</section>'
     }
     for(const [i,c] of charts.entries()){
-      if(large&&i===chartAt)continue
-      const toggle=large&&charts.length>1?'<button class="small" data-focus="'+i+'">置于主图</button>':''
+      if(large&&i===chartAt&&!line)continue
+      const toggle=large&&charts.length>1&&i!==chartAt?'<button class="small" data-focus="'+i+'">置于主图</button>':''
       html+='<section>'+chartTitle(c)+chart(c)+toggle+'</section>'
     }
     el('readings').innerHTML=html+(result.extra||'')
     if(wasOpen&&$('#readings details'))$('#readings details').open=true
     el('readings').scrollTop=old
     attachPlots()
-    exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap?terrainMetadata(reliefMap,station):topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
+    Transect.attach(line)
+    exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap&&anchor.rows.length?terrainMetadata(reliefMap,anchor):topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
       params:lab?labValues[topic]:mode[0]==='data'?{}:{...ac,field,depthCursor},metrics,charts,
       ...(hasRay()?{acoustics:analysis}:{}),...(mode[0]==='argo'?{rows:station.rows}:{}),...(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'?{secondStation:stations[other]}:{}),...result.download}
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
@@ -413,7 +430,7 @@ function calculate(){
     const usesStation=!lab||(['modes','oxygen','mixing','hydro'].includes(topic)&&labValues[topic].kind==='observed'&&labValues[topic].method!=='transect')
     if(exportData.profile&&nearbySource&&usesStation)exportData.observation=nearbySource
   }catch(e){
-    if(advancedSound()){soundDepthScale=1;soundRange=46790;sample.rays=[];configureFloor()}
+    if(advancedSound()){soundDepthScale=1;soundRange=46790;sample.rays=[];configureFloor(station)}
     clearMotion()
     modeBand.fill(0);modePeriod=0
     scene.rays=false;scene.animateChart=false;plots.length=0;result=null;exportData=null;sourceText=e.message
@@ -421,7 +438,6 @@ function calculate(){
     document.body.classList.remove('analytic')
   }
   localCaption=el('caption').textContent
-  foldChart(chartFolded)
   controlsOn=undefined
   syncView();redraw()
 }
@@ -561,7 +577,8 @@ window.syncView=()=>{
     navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
   let caption=localCaption
   if(globe){
-    if(grid)caption='白线为当前纬度 · 颜色表示变量值'
+    if(result?.transect)caption='金色为所选站 · 青线连接可比较站位'
+    else if(grid)caption='白线为当前纬度 · 颜色表示变量值'
     else if(scene.oceanBed&&reliefMap&&radius>=40&&(regionReady||radius>=100))
       caption=radius>=100?'局部海床 · ETOPO 2022 · 52 × 44.8 km':'区域海床 · ETOPO 2022 · 2 km 网格'
     else if(motion?.fixes)caption='浮标逐周期定位'
@@ -571,11 +588,19 @@ window.syncView=()=>{
   }
   if(el('caption').textContent!==Locale.translate(caption))el('caption').textContent=caption
   if(el('help').textContent!==Locale.translate(help))el('help').textContent=help
+  // Camera changes never overwrite the user's fold or pause preference. Only
+  // an expanded, visible replay advances the scientific clock in renderer.js.
+  const chart=!!result&&el('feature').hasChildNodes()
   const profile=(topic==='profile'||topic==='quality')&&plots.some(p=>p.atDepth)
-  const science=scene.animateChart||!globe&&(profile||hasRay()&&scene.rays&&sample.rays.length)
-  const player=science?'science':'idle'
+  const available=chart?(!globe||globalChart()):!globe&&(profile||hasRay()&&scene.rays&&sample.rays.length)
+  const player=!available?'idle':chartFolded?'folded':result?.transect?'static':'science'
   if(controlsOn===player)return
   controlsOn=player
+  el('stage').classList.toggle('folded',chart&&(!available||chartFolded))
+  el('showFeature').hidden=player!=='folded'||!chart
+  el('showPlayback').hidden=player!=='folded'||chart
+  el('foldPlayback').hidden=chart
+  if(motion?.sections||motion?.grid)overlay.hidden=!available||chartFolded
   el('center').dataset.player=player
   syncPlayer()
   syncTimeline()
@@ -596,13 +621,13 @@ function visibility(l,r){
   }
 }
 function saveJSON(data,prefix){
-  saveBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Tethys-'+prefix+'-'+station.id+'.json')
+  saveBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Tethys-'+prefix+'-'+(result?.transect?.sites[result.transect.active].id||station.id)+'.json')
 }
 function act(k){
   const l=!el('work').classList.contains('hideL'),r=!el('work').classList.contains('hideR')
   switch(k){
-    case 'fold-chart':foldChart(true);el('showFeature').focus();break
-    case 'expand-chart':foldChart(false);$('[data-act=fold-chart]')?.focus();break
+    case 'fold-chart':case 'fold-player':foldChart(true);break
+    case 'expand-chart':case 'expand-player':foldChart(false);break
     case 'dismiss-sites':dismissChoices();canvas.focus();break
     case 'left':visibility(!l,mobile.matches?false:r);break
     case 'right':visibility(mobile.matches?false:l,!r);break
@@ -652,7 +677,7 @@ window.initDesk=pendingData=>{
       changeTopic(activeTheme[tab]||next[3][0])
       if(mobile.matches)visibility(true,false)
     }else if(k)act(k)
-    else if(focus!==undefined){chartFolded=false;chartAt=+focus;calculate();if(mobile.matches)visibility(false,false)}
+    else if(focus!==undefined){chartFolded=false;chartAt=+focus;calculate();approachTopic();if(mobile.matches)visibility(false,false)}
     else if(s!==undefined){chooseStation(+s);changeTopic('profile')}
   })
   el('scrub').oninput=e=>{
@@ -676,7 +701,7 @@ window.initDesk=pendingData=>{
     if(mobile.matches&&(!el('work').classList.contains('hideL')||!el('work').classList.contains('hideR'))){
       visibility(false,false);return
     }
-    if(!chartFolded&&el('feature').hasChildNodes()){foldChart(true);return}
+    if(controlsOn==='science'||controlsOn==='static'){foldChart(true);return}
     if(el('work').classList.contains('hideL')&&el('work').classList.contains('hideR')&&!mobile.matches)visibility(true,true)
     else for(const details of document.querySelectorAll('details[open]'))details.open=false
   })

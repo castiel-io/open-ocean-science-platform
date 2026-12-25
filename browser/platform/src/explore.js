@@ -125,21 +125,22 @@ function catalogResults(out,base){
   return out
 }
 function studyControls(){
-  const replay=studyKind!=='batch'
+  const line=studyKind==='transect',replay=studyKind!=='batch'&&!line
   const src=directoryInfo?[['demo','GDAC 内置目录'],['loaded','导入的目录']]:[['demo','GDAC 内置目录']]
   const fields=inp('depths','断面深度 · m',studyInputs.depths??'10,50,200,700')+inp('bearing','方位角 · °',studyInputs.bearing??'42')+
     inp('raySet','声线上界 m，下界 m，角度 °',studyInputs.raySet??'10,1000,2')+
     dataMenu('studyLevels','输出逐层物性',[['yes','保留'],['no','省略']],studyInputs.studyLevels||'yes')
-  return dataMenu('studyKind','复算方式',[['batch','当前批次'],['catalog','目录核验与快照'],['compare','与上次核验断面对比']],studyKind)+
+  return dataMenu('studyKind','复算方式',[['batch','当前批次'],['transect','多站断面'],['catalog','目录核验与快照'],['compare','与上次核验断面对比']],studyKind)+
+    (line?Transect.controls(studyInputs):'')+
     (replay?dataMenu('studySrc','核验目录',src,studyInputs.studySrc||'demo')+
     inp('fileOrder','文件序号 · 按测线顺序',studyInputs.fileOrder??(currentData?.builtin?'2,10':'1,2'))+
     '<details><summary>当前文件顺序</summary><div class="hint">'+(currentData?.names||[]).map((name,i)=>esc((i+1)+'　'+name)).join('<br>')+'</div></details>':'')+
-    fields+(replay?'':inp('threshold','温度锋阈值 · °C/km',studyInputs.threshold??'0.005'))+
-    '<div class="stack">'+btn('run','联合复算','layers')+(replay?'':btn('front','水文断面与锋面'))+'</div>'+
+    fields+(replay||line?'':inp('threshold','温度锋阈值 · °C/km',studyInputs.threshold??'0.005'))+
+    '<div class="stack">'+btn('run','联合复算','layers')+(replay||line?'':btn('front','水文断面与锋面'))+'</div>'+
     (jobOutput?.snapshot?dataMenu('studyFormat','导出内容',[['results','完整结果'],['snapshot','可回放的断面快照']],studyFormat):'')
 }
 function readStudy(values=studyInputs){
-  for(const key of ['depths','bearing','raySet','fileOrder','threshold','studySrc','studyLevels'])if(el(key))values[key]=el(key).value.trim().replaceAll('，',',')
+  for(const key of ['depths','bearing','raySet','fileOrder','threshold','studySrc','studyLevels','surveyLine'])if(el(key))values[key]=el(key).value.trim().replaceAll('，',',')
   return values
 }
 function csvNums(text){
@@ -151,26 +152,41 @@ function studyRequest(kind,inputs,action){
   const a=csvNums(ray)
   if(!bearing||!Number.isFinite(+bearing)||a.length!==3)throw Error('请核对方位角和声线参数。')
   const args=action==='front'?{options:{section:depths,front:'ct,'+threshold}}:{depths,bearing:+bearing,ray,levels:inputs.studyLevels==='yes'}
-  if(kind!=='batch')Object.assign(args,{src:inputs.studySrc,indices:csvNums(inputs.fileOrder).map(i=>i-1),compare:kind==='compare',science:{topM:a[0],bottomM:a[1],angleDeg:a[2]}})
+  if(kind==='transect')Object.assign(args,Transect.request(inputs))
+  else if(kind!=='batch')Object.assign(args,{src:inputs.studySrc,indices:csvNums(inputs.fileOrder).map(i=>i-1),compare:kind==='compare',science:{topM:a[0],bottomM:a[1],angleDeg:a[2]}})
   return args
 }
-async function computeStudy(kind,inputs,action,stagedFiles){
+async function computeStudy(kind,inputs,action,stagedFiles,builtin=!stagedFiles&&currentData?.builtin===true){
   const args=studyRequest(kind,inputs,action)
   const payload=stagedFiles?{...args,stagedFiles}:args
+  if(kind==='transect')return {args,...await ask('transect',{...payload,builtin})}
   const answer=kind!=='batch'?await ask('snapshot',payload):{rows:await ask(action==='run'?'study':'hydro',payload)}
   return {args,...answer}
 }
 async function runStudyUI(action){
   readStudy()
   const key=++lastJob
-  const answer=await computeStudy(studyKind,studyInputs,action)
+  const inputs=readStudy({})
+  const button=$('[data-act='+action+']')
+  el('toast').classList.remove('visible')
+  if(button)button.disabled=true
+  let answer
+  try{
+    answer=await computeStudy(studyKind,inputs,action)
+  }catch(error){
+    if(lastJob!==key||topic!=='study')return
+    throw error
+  }finally{if(button)button.disabled=false}
   if(lastJob!==key||topic!=='study')return
+  if(JSON.stringify(inputs)!==JSON.stringify(readStudy({})))throw Error('参数已更改，请重新计算。')
   jobOutput=answer
+  if(studyKind==='transect')Transect.start()
   studyFormat=answer.snapshot?'snapshot':'results';chartAt=0;scene.pulse=0;panel()
   notify('复算完成，共 '+answer.rows.length+' 条输出')
 }
 function sectionResults(out){
   const {rows,comparison,snapshot}=jobOutput||{}
+  if(studyKind==='transect')return Transect.results(out)
   if(!rows?.length){
     sourceText='联合复算使用当前批次。选「目录核验与快照」可复算北大西洋双站，并导出可回放的断面。'
     return out
@@ -201,7 +217,12 @@ function dataBindings(){
     if(!queryValues.wmo)queryValues.wmo=station.id
   }panel();doDataAction('search')})
   on('catalogMode',v=>catalogMode=v)
-  on('studyKind',v=>{readStudy();studyKind=v;jobOutput=null;chartAt=0;panel();calculate()})
+  on('studyKind',v=>{
+    ++lastJob;readStudy();studyKind=v;jobOutput=null;chartAt=0
+    if(v==='transect'&&studyInputs.depths==='10,50,200,700')studyInputs.depths='10,50,100,200,300,700'
+    panel();calculate()
+  })
+  on('surveyLine',()=>{++lastJob;readStudy();jobOutput=null;chartAt=0;panel();calculate()})
   on('studyFormat',v=>studyFormat=v)
   on('seriesGroup',v=>{seriesOutput.group=v;chartAt=0;scene.pulse=0;calculate()})
 }
@@ -260,6 +281,7 @@ async function readVariable(){
   cfSettings.row=clamp(Math.floor(cfSettings.row)||0,0,(cfData?.shape?.[0]||1)-1)
   chartAt=0;panel();calculate()
   if(next.grid)cameraTo(0)
+  else if(!next.error)approachTopic()
 }
 function cfResults(out){
   sourceText='读取 CDF-1 / CDF-2 数值变量，保留原始缺测位置。此处不执行 Argo 质控。'

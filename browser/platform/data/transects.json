@@ -1,0 +1,14 @@
+[
+  {
+    "path": "coriolis/6902771/profiles/D6902771_001.nc",
+    "sha256": "a55628e2b91684f074f5b4cc136b6155e4368e78cff37b2ed5ea1ab7eff4bd74"
+  },
+  {
+    "path": "coriolis/6904087/profiles/D6904087_001.nc",
+    "sha256": "5964df2d8a0b7086438d788d5407a3952ccce241714fa30b5969a50e5e1c2db5"
+  },
+  {
+    "path": "aoml/5904679/profiles/D5904679_001.nc",
+    "sha256": "49b88de29dfeb4c2aa5d6ae81b67a9a562e306a61cca766f233352424812c70c"
+  }
+]

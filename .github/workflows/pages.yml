@@ -52,6 +52,7 @@ jobs:
           node browser/platform/modules/oceanlab/verify.mjs
           node browser/platform/test/web.mjs
           node browser/platform/test/combined.mjs
+          node browser/platform/test/transect.mjs
           node browser/platform/test/hdf.mjs --argo _build/platform/inputs/D5900400_001.nc
           node browser/platform/test/grid.mjs
           node browser/platform/test/geo-frame.mjs

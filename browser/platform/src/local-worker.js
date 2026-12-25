@@ -1,12 +1,16 @@
 // All study data stays in the page's dedicated local worker.
 const decode=b=>Uint8Array.fromBase64?Uint8Array.fromBase64(b):Uint8Array.from(atob(b),c=>c.charCodeAt(0))
 const unpack=b=>new Response(new Blob([decode(b)]).stream().pipeThrough(new DecompressionStream('gzip'))).blob()
-let localSession,atlas,wasm,batch,ready,atlasTask,originalFiles
+let localSession,localStudy,atlas,wasm,batch,ready,atlasTask,originalFiles
 async function loadAtlas(){
   if(localSession)return
   const source=headers.remote?await remoteAtlas(headers.remote):
     {grid:await unpack(headers.grid),boundaries:await unpack(headers.boundaries)}
-  localSession=await openAtlas(source)
+  const [grid,boundaries]=await verifyAtlas(source)
+  if(!engine.openWorkspaceAtlas(grid,boundaries,(profile,study)=>{
+    localSession=session(profile)
+    localStudy=study
+  }))throw Error('Could not read the salinity atlas.')
   atlas=source
 }
 async function initialize(){
@@ -203,11 +207,33 @@ async function dispatch(d){
     }
     case 'snapshot':return snapshotRun(d)
     case 'series':return analyzeSeries({series:d.series,files:d.files,detail:true})
+    case 'transect':
     case 'study':{
-      const {data,grid,boundaries}=await readProfiles(d.stagedFiles??batch,atlas),out=[]
-      const err=engine.runStudy(data,grid,boundaries,d.depths,d.ray||'10,1000,2',String(d.bearing),d.levels!==false,s=>out.push(JSON.parse(s)))
+      let files=d.stagedFiles??batch
+      const line=d.action==='transect',origins=[]
+      if(line){
+        const source=d.preset||d.builtin?demoInput.files:files
+        if(!Array.isArray(d.order)||d.order.length<2||d.order.length>32||new Set(d.order).size!==d.order.length)
+          throw Error('请按顺序选择 2–32 份不同的观测文件。')
+        files=await Promise.all(d.order.map(async (id,i)=>{
+          if(d.preset){
+            const j=demo.names.indexOf(id)
+            if(j>=0){origins[i]=demo.origins[j];return source[j]}
+            const item=demo.additions.find(a=>a.name===id)
+            if(!item)throw Error('找不到测线文件。')
+            const {path,sha256}=item
+            origins[i]={path,sha256}
+            return new File([await unpack(item.gzip)],id)
+          }
+          if(!Number.isInteger(id)||id<1||id>source.length)throw Error('文件序号超出当前批次。')
+          if(source===demoInput.files)origins[i]=demo.origins[id-1]
+          return source[id-1]
+        }))
+      }
+      const {data}=await readProfiles(files),out=[]
+      const err=localStudy(data,d.depths,d.ray||'10,1000,2',String(d.bearing),d.levels!==false,line,s=>out.push(JSON.parse(s)))
       if(err)throw Error(err)
-      return out
+      return line?{rows:out,origins}:out
     }
     case 'hydro':return analyzeHydro({files:d.stagedFiles??batch,atlas,...d.options})
     case 'terrain':{

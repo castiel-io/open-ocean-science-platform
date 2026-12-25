@@ -54,7 +54,7 @@ function bakeSurvey(){
 const bedCursor=new Float32Array([-1,-1,0])
 const scaleByTile=new WeakMap()
 function stationScale(p){
-  if(topic==='multipath'&&legacyAcoustics.has(p))return 1
+  if(!p.rows.length||topic==='multipath'&&legacyAcoustics.has(p))return 1
   const tile=localMap(p)
   if(!tile){
     // With no measured relief, fit shallow casts inside the illustrative cut.
@@ -70,7 +70,7 @@ function stationScale(p){
   }
   return scaleByTile.get(tile)
 }
-function configureFloor(){
+function configureFloor(station){
   const flat=topic==='multipath'
   const g=flat?null:localMap(station)
   const labelText=flat?'匀速平底 · '+fmt(analysis.water,0)+' m':g?'ETOPO 2022 · 15″':'示意海床'
@@ -97,15 +97,15 @@ function configureFloor(){
   else bedUniform.set([0,3100,4300,4000])
   if(!flat)bakeSurvey()
 }
-function configureProfiles(){
+function configureProfiles(station,field,line){
   const second=(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'&&labValues.hydro.method!=='transect')&&stations[other]!==station?stations[other]:null
-  profileMode=second?2:topic==='overview'||topic==='ray'||mode[0]==='argo'||topic==='quality'||topic==='terrain'||['modes','oxygen','mixing'].includes(topic)&&labValues[topic]?.kind==='observed'?1:0
+  profileMode=second?2:line||topic==='overview'||topic==='ray'||mode[0]==='argo'||topic==='quality'||topic==='terrain'||['modes','oxygen','mixing'].includes(topic)&&labValues[topic]?.kind==='observed'?1:0
   const compareLegend=el('pairLabel')
   compareLegend.hidden=!second
   if(second)compareLegend.innerHTML=[station,second].map((p,i)=>'<span>'+(i?'右':'左')+' · '+(p.localCast?esc(p.name):esc(p.id)+' / '+p.cycle+(p.profile?' #'+p.profile:''))+'</span>').join('')
   if(station===lastPair[0]&&second===lastPair[1]&&field===lastPair[2])return
   lastPair=[station,second,field]
-  applyField(second)
+  applyField(second,station,field)
   // Two independent, metre-spaced columns use the same colour range. Missing
   // samples have a zero mask so a gap never becomes a continuous temperature.
   const bytes=new Uint8Array(12288*2*2),[lo,hi]=scene.bounds

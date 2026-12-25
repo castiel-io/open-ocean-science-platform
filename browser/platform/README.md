@@ -10,7 +10,7 @@
 
 1. 选「地球」，将指针移到球面上或用手指触碰，点击观测光点进入剖面。光点重叠时，在「选择剖面」列表中按浮标编号、周期、日期和深度范围挑选。也可在左侧「观测站位」切换，再点「剖面」。
 2. 在「Argo 剖面」里将指针移到剖面曲线或温盐图上，查看对应水层。切到「三维海洋 → 海底地形」，沿东西或南北断面移动指针，海床上的位置标记随之移动。
-3. 滚轮缩放，双击复位。点「收起主图」可让出三维视野，点「展开主图」恢复。两侧面板可以分别收起，也可以点「收起两侧面板」看大图。
+3. 滚轮缩放，双击复位。拉回地球时，海洋动力等专题的主图和回放条自动收起，回到剖面时恢复。点「×」或按 `Esc` 手动收起后，可用「展开主图」或原位的回放入口恢复。科学回放暂停时海浪仍独立运动，浏览器的减少动画设置保持有效。目录轨迹、网格和多站断面需要地图定位，远景保留主图，可手动收起。
 
 `Esc` 优先关闭剖面列表或逐层观测表，其次收起窄屏侧栏或主图。桌面端主图和两侧面板都收起时，按 `Esc` 可恢复两侧面板。
 
@@ -49,9 +49,9 @@
 node browser/platform/build.mjs --download
 ```
 
-首次运行会从 Argo GDAC 读取 [30 份核心剖面文件](data/profiles.json)，并从 [GSW-C 指定版本](https://github.com/TEOS-10/GSW-C/tree/585a98bc5721cbf17675b4495438c784ba4f8e87) 读取两份原始数表。构建器按 SHA-256 校验内容，将缺少的文件存入 `_build/platform/inputs/`。请遵守 [GSW-C 原版许可](https://github.com/TEOS-10/GSW-C/blob/585a98bc5721cbf17675b4495438c784ba4f8e87/LICENSE)。生成的 `browser/platform/Tethys.html` 含外部输入，供本地使用。
+首次运行会从 Argo GDAC 读取 [30 份核心剖面文件](data/profiles.json)和 [3 份测线补充文件](data/transects.json)，并从 [GSW-C 指定版本](https://github.com/TEOS-10/GSW-C/tree/585a98bc5721cbf17675b4495438c784ba4f8e87) 读取两份原始数表。构建器按 SHA-256 校验内容，将缺少的文件存入 `_build/platform/inputs/`。请遵守 [GSW-C 原版许可](https://github.com/TEOS-10/GSW-C/blob/585a98bc5721cbf17675b4495438c784ba4f8e87/LICENSE)。生成的 `browser/platform/Tethys.html` 含外部输入，供本地使用。
 
-已有输入时，省略 `--download` 即可离线构建。也可将 `TETHYS_INPUT` 指向存放清单中全部 `.nc` 文件的目录，将 `TETHYS_ATLAS` 指向含 `gsw_saar_data.h` 和 `gsw_internal_const.h` 的目录。两个目录均按文件名直接读取。若上游更新了观测文件，校验会中止，保留上次构建的页面。请核对清单，使用与记录匹配的文件。
+已有输入时，省略 `--download` 即可离线构建。也可将 `TETHYS_INPUT` 指向存放清单中全部 `.nc` 文件的目录，将 `TETHYS_ATLAS` 指向含 `gsw_saar_data.h` 和 `gsw_internal_const.h` 的目录。两个目录均按文件名直接读取。补充文件默认放在同一输入目录，也可用 `TETHYS_TRANSECT_INPUT` 指定独立目录。若上游更新了观测文件，校验会中止，保留上次构建的页面。请核对清单，使用与记录匹配的文件。
 
 ## 构建在线版
 
@@ -92,6 +92,23 @@ node browser/platform/test/nearby-casts.mjs
 
 以南太平洋 5900400 第 1 周期为例，10–1,000 m 垂直声程按 1,500 m/s 测距，混合层内贡献 −0.92 m，层下贡献 +5.41 m，合计高估 4.49 m。导出完整结果时，`combined.stations` 保留各站的分层结果和质控标记。回放断面快照需要相同的输入文件和目录。
 
+### 多站断面
+
+在「复算方式」选「多站断面」，点「联合复算」。在线版和当前源码构建的工作台支持此功能，v0.1.0 单页不含此功能。测线补充文件按需解压，不改变内置批次、导入文件或原有编号。预设使用 Argo GDAC 延迟模式主剖面，均为第 1 周期。
+
+| 测线顺序 | 观测跨度 | 有效定深值 | 温度锋候选 / 可比较站段与深度组合 | 相对输运 |
+| --- | ---: | ---: | ---: | ---: |
+| 北大西洋 6902746 → 6902757 → 6902771 | 23.98 h | 18 / 18 | 4 / 12 | +5.59938 Sv |
+| 北冰洋 6904086 → 6904087 | 10.55 h | 12 / 12 | 1 / 6 | +0.13468 Sv |
+| 南印度洋 5904676 → 5904679 | 22.51 h | 11 / 12 | 4 / 5 | 总量留空 |
+
+以上结果采用 10、50、100、200、300、700 m 六个深度。可先选北大西洋双站，再加入第三站。自选测线按当前批次的**文件序号**填写 2–32 个不同编号。内置批次的 `2,10` 是北大西洋前两站，`10,2` 反向。没有有效层的站仍占原位置，两侧不会越站相连。
+
+- **追溯观测**　横轴为沿线累计距离，纵轴为深度。点击断面或使用方向键选择最近站和指定深度。右侧可看温盐、密度和声速剖面，「逐层观测」高亮对应原层号。点其他变量的「置于主图」可切换断面。地球上的金色标记与选站同步，三维剖切只显示所选站的水柱。无局部地形数据时海床为示意。
+- **识别缺口**　定深值区分原层、相邻层线性插值、缺层、范围外和无有效层。共同覆盖按两站连续有效深度区间求交。原层断号或层距超过 100 m 不跨越。仅在不同浮标、时间质控均为 1、时差不超过 24 h、距离 1–500 km 的相邻站之间对同深度有效值线性着色。色带只用于显示，不参与数值积分。
+- **联合判断**　保守温度梯度绝对值达到 0.005 °C/km 时标为候选，单独一组站对不能证明存在锋面。输运使用 10、50、100、300、700 dbar 分层，以 700 dbar 为零速参考面，向测线左侧为正。结果依赖参考面假设，不能当作实测绝对流量。各段还要满足纬度和连续覆盖要求，任一段不完整、全线跨度超过 24 h 或有重复浮标时，总量留空。南印度洋第二站在 200 m 处缺测，只有 300–700 dbar 的分层输运可用，约 +0.94851 Sv。
+- **复现结果**　导出的 `output.rows` 保留定深方法、原层号、区段流速、输运和梯度，`transect.common_depth_intervals_m` 列出共同覆盖，`combined.stations` 给出同批热量、层结与声学诊断。保存实验后重开会重新计算。公开预设可在内置批次下复制场景链接。使用私有文件时请保留本地原件。
+
 ## 数据与解释
 
 七个主题共 36 个视图。顶部「文件」里的「导入数据」提供 30 种输入选项，含不同用途的同类文件。导出内容随当前分析而变。
@@ -112,11 +129,13 @@ node browser/platform/modules/profiles/verify.mjs
 node browser/platform/modules/earthlab/verify.cjs
 node browser/platform/modules/oceanlab/verify.mjs
 node browser/platform/test/combined.mjs
+node browser/platform/test/transect.mjs
 node browser/platform/test/hdf.mjs
 node browser/platform/test/grid.mjs
 python -B browser/platform/test/views.py
 python -B browser/platform/test/interactive.py
 python -B browser/platform/test/globe.py
+python -B browser/platform/test/transect.py
 python -B browser/platform/test/languages.py
 ```
 

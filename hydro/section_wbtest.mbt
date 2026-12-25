@@ -125,3 +125,91 @@ test "a vertical section requires strictly increasing finite physical depths" {
     assert_true((Some(section_depths(text)) catch { _ => None }) is None)
   }
 }
+
+///|
+fn study_cast(
+  id : String,
+  lon : Double,
+  temperature : Double,
+  omit~ : Int32 = -1,
+) -> (@argo.Profile, @changes.Cast) {
+  let base = mock_profile(id, lon, 35)
+  let levels = []
+  let parcels : Array[@seawater.Parcel] = []
+  for i in 0..<16 {
+    if i == omit {
+      continue
+    }
+    let p = i.to_double() * 50
+    levels.push({ ..base.levels[0], index: i, p_dbar: p, })
+    parcels.push({ level: i, p_dbar: p, sa_g_kg: 35, ct_c: temperature, })
+  }
+  let profile = { ..base, slots: 16, levels, }
+  let section = @seawater.Section::new(parcels, profile.lat).unwrap()
+  (profile, { ..site_cast(profile), section, })
+}
+
+///|
+test "joint diagnostics retain primary order and independent pressure and depth grids" {
+  let (a, x) = study_cast("12345", 1, 12)
+  let (b, y) = study_cast("23456", 2, 13)
+  let (c, z) = study_cast("34567", 3, 15)
+  let rows = [a, { ..a, index: 1, scheme: "Secondary sampling", }, b, c]
+  let casts = [Some(x), None, Some(y), Some(z)]
+  let depths = [15.0, 215.0]
+  let sites = transect(rows, casts, depths, 3)
+  let out = transect_diagnostics(rows, casts, sites, depths)
+  assert_eq(out.length(), 8)
+  let expected = transport_rows(rows, casts, 3, 700, [10, 50, 100, 300, 700])
+  expected.append(front_rows(sites, depths, criterion("ct,0.005")))
+  assert_eq(out, expected)
+  guard out[0]
+    is { "status": String("complete"), "left_relative_sv": Number(v, ..), .. } else {
+    fail("complete transport")
+  }
+  assert_true(v > 0)
+  assert_true(out[3] is { "candidates": Number(4, ..), .. })
+  let reverse = [c, b, a]
+  let reversed = [Some(z), Some(y), Some(x)]
+  let back = transect_diagnostics(
+    reverse,
+    reversed,
+    transect(reverse, reversed, depths, 3),
+    depths,
+  )
+  guard back[0] is { "left_relative_sv": Number(w, ..), .. } else {
+    fail("reverse transport")
+  }
+  assert_true((v + w).abs() < 1.0e-12)
+}
+
+///|
+test "joint diagnostics neither bridge a missing index nor drop an empty station" {
+  let (a, x) = study_cast("12345", 1, 12)
+  let (b, y) = study_cast("23456", 2, 13, omit=4)
+  let empty = {
+    ..mock_profile("34567", 3, 35),
+    status: "no_eligible_data",
+    levels: [],
+  }
+  let (c, z) = study_cast("45678", 4, 15)
+  let rows = [a, b, empty, c]
+  let casts = [Some(x), Some(y), None, Some(z)]
+  let depths = [10.0, 200.0, 400.0]
+  let sites = transect(rows, casts, depths, 4)
+  let out = transect_diagnostics(rows, casts, sites, depths)
+  assert_true(
+    out[0] is { "status": String("incomplete"), "left_relative_sv": Null, .. },
+  )
+  assert_true(
+    out[1]
+    is { "status": String("coverage"), "eligible_layers": Number(1, ..), .. },
+  )
+  for i in [2, 3] {
+    assert_true(out[i] is { "status": String("no_data"), .. })
+  }
+  assert_true(
+    out[4] is { "eligible": Number(2, ..), "unavailable": Number(7, ..), .. },
+  )
+  assert_true(out[6] is { "ct_c_per_km": Null, "candidate": Null, .. })
+}

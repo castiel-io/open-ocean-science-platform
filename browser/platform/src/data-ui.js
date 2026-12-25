@@ -2,7 +2,7 @@ const formats=[['files','Argo 核心剖面 · NetCDF'],['variable','NetCDF 变�
 let worker,seq=0,storeTasks=new Map(),busy=false,geo,terrainJob,workerBackend='',surfaceData
 let remoteTables=false,atlasReady=false,atlasRequest
 async function ask(action,payload={}){
-  if(remoteTables&&!atlasReady&&['files','snapshot','study','hydro'].includes(action)){
+  if(remoteTables&&!atlasReady&&['files','snapshot','study','hydro','transect'].includes(action)){
     const original=currentData
     if(!atlasRequest){
       const msg='正在获取并校验 GSW-C 盐度数表…'
@@ -339,7 +339,8 @@ async function doDataAction(action){
       if(mobile.matches)visibility(false,true)
       return
     }
-    if(currentData?.localCast&&['run','front','terrain'].includes(action))throw Error('文件核验与联合分析需要原始 NetCDF 文件。')
+    if(currentData?.localCast&&['run','front','terrain'].includes(action)&&
+      !(action==='run'&&studyKind==='transect'&&el('surveyLine')?.value!=='custom'))throw Error('文件核验与联合分析需要原始 NetCDF 文件。')
     if(action==='search')await searchDirectory()
     else if(action==='terrain'||action==='mesh')await runTerrainTool(action)
     else if(action==='run'||action==='front')await runStudyUI(action)

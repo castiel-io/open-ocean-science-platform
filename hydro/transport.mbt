@@ -185,6 +185,19 @@ fn transport_rows(
   edges : Array[Double],
 ) -> Array[Json] raise {
   let sites = transect(rows, casts, [], count)
+  transport_for_sites(rows, casts, sites, reference, edges)
+}
+
+///|
+/// A joint study has already screened the sites and measured every leg.
+/// Keep the original profile indices when looking up pressure observations.
+fn transport_for_sites(
+  rows : Array[@argo.Profile],
+  casts : Array[@changes.Cast?],
+  sites : Array[Site],
+  reference : Double,
+  edges : Array[Double],
+) -> Array[Json] raise {
   let stations : Array[Station?] = []
   let mut first = sites[0].sample.juld
   let mut last = first
