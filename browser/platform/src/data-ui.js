@@ -1,8 +1,8 @@
 const formats=[['files','Argo 核心剖面 · NetCDF'],['variable','NetCDF 变量与单位'],['cast','温盐剖面 · CSV / TXT'],['sound-csv','声速剖面 · CSV'],['index','Argo 浮标目录 · TXT / GZ'],['cache','浮标目录缓存 · BIN'],['patch','目录更新或补丁 · JSON'],['snapshot','断面快照回放 · JSON'],['terrain-ref','海岸线与地形采样'],['bed','声学海床断面 · CSV'],['estuary-line','河口盐度断面 · CSV'],['coast-line','近岸水深断面 · CSV'],...externalFormats,['waves','波浪观测'],['wave-events','波浪事件'],['wave-spectrum','波谱'],['wind-power','风功率密度'],['wave-power','波浪能流'],['tides','潮汐预报对比'],['backtest','潮汐回测'],['constituents','分潮拟合'],['tide-selection','分潮筛选'],['enso','ONI 与 RONI'],['heat','海洋热含量'],['marine-heatwaves','海洋热浪'],['marine-extremes','极端海温'],['sst-trend','海温趋势']]
 let worker,seq=0,storeTasks=new Map(),busy=false,geo,terrainJob,workerBackend='',surfaceData
-let webWorker=false,atlasReady=false,atlasRequest
+let remoteTables=false,atlasReady=false,atlasRequest
 async function ask(action,payload={}){
-  if(webWorker&&!atlasReady&&['files','snapshot','study','hydro'].includes(action)){
+  if(remoteTables&&!atlasReady&&['files','snapshot','study','hydro'].includes(action)){
     const original=currentData
     if(!atlasRequest){
       const msg='正在获取并校验 GSW-C 盐度数表…'
@@ -133,10 +133,10 @@ async function openData(files,type){
 // Fetch and verify the worker data while the GPU prepares terrain and shaders.
 function prepareData(){
   const src=el('worker')
-  webWorker=!!src.dataset.url
+  remoteTables=!!src.dataset.url||src.dataset.atlas==='remote'
   const url=src.dataset.url||URL.createObjectURL(new Blob([src.textContent],{type:'text/javascript'}))
   worker=new Worker(url)
-  if(!webWorker)URL.revokeObjectURL(url)
+  if(!src.dataset.url)URL.revokeObjectURL(url)
   src.remove()
   worker.onmessage=({data:d})=>{
     const cb=storeTasks.get(d.id);if(!cb)return

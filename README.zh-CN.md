@@ -20,14 +20,14 @@
 
 在「数据中心 → 联合分析」点击「联合复算」，可逐站比较混合层内外对垂直测距偏差的贡献。自己的文件只在浏览器内处理。工作台还可读取部分 NetCDF-4/HDF5 文件，将符合条件的全球规则网格画成[地球热图](docs/browser.md#工作台文件与全球网格)。
 
-**离线工作台**　使用 Node.js 24 和 MoonBit，在仓库根目录运行 `node browser/platform/build.mjs --download`，再打开 `browser/platform/Tethys.html`。首次构建会读取示例观测和指定版本的数表。之后可离线切换观测站、调整发射角、回放轨迹或导入自己的数据。[构建说明、数据来源和三个实验](browser/platform/README.md)
+**[下载单文件工作台](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)**，保存后用支持 WebGL 2 的现代浏览器打开，即可断网体验内置实验。导入新的 Argo 文件、联合分析和断面复算会按需联网获取并校验两份 GSW-C 数表。如需这些功能也能离线使用，请[使用数表在本机构建](browser/platform/README.md#构建单页)。
 
 ### JavaScript 包
 
-下载零依赖的 [`@castiel-io/tethys` 0.1.0](https://castiel-io.github.io/open-ocean-science-platform/tethys-0.1.0.tgz)，在保存压缩包的项目目录中从本地文件安装。此版本通过项目网站分发，未发布到 npm 注册表。
+零依赖 ES 模块 `@castiel-io/tethys` 支持 Node.js 24 及以上版本和浏览器，附带 TypeScript 类型声明。可以直接安装 [v0.1.0 的压缩包](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz)。
 
 ```sh
-npm install ./tethys-0.1.0.tgz
+npm install https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz
 ```
 
 将以下四行保存为 `sample.mjs`，用 Node.js 24 运行 `node sample.mjs`。
@@ -40,6 +40,10 @@ console.log(Object.fromEntries(fields.map((key, i) => [key, values[i]])))
 ```
 
 每行依次输入绝对盐度（g/kg）、ITS-90 原位温度（°C）、海压（dbar）和纬度（°，北纬为正）。请先完成质控并把实用盐度换算为绝对盐度。每行返回保守温度、原位密度、位密度异常 σ₀、声速、热膨胀系数、盐收缩系数和深度。示例的原位密度约为 **1,031.31 kg/m³**，声速约为 **1,505.94 m/s**。[包接口与构建说明](browser/package/README.md) · [输出单位与批量计算](docs/browser.md#多线程批量计算海水物性)
+
+### MoonBit 计算库
+
+[独立计算库](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip)包含 29 个可导入的包，不含命令行、浏览器工作台和示例数据。[查看接入示例](MOON.md)。在 Git 工作区运行 `python scripts/check_moon_package.py` 可逐项核对归档内容，并用 JS 和 Wasm GC 运行示例。
 
 ### 命令行示例
 
@@ -153,5 +157,7 @@ const rows = await analyze({ files, levels: true });
 各后端包含共用测试。独立数值对照使用 GSW-C 和公开海洋观测，具体样本、适用条件及误差见[浮标案例与验证](docs/浮标案例与验证.md)和各模块指南。
 
 ## 许可
+
+[v0.1.0 发行页](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0) · [软件引用信息](CITATION.cff)。请另行引用实际使用的数据集。
 
 源码采用 [Apache License 2.0](LICENSE)。第三方观测、数表和参考资料沿用各自条款，详见[数据与复现](docs/浮标案例与验证.md#数据与复现)。

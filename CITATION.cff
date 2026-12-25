@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use Tethys in your research, please cite this software and the datasets you used."
+type: software
+title: "Tethys · Open Ocean Science Platform"
+authors:
+  - name: "castiel-io"
+    website: "https://github.com/castiel-io"
+version: "0.1.0"
+date-released: "2026-12-25"
+license: Apache-2.0
+repository-code: "https://github.com/castiel-io/open-ocean-science-platform"
+url: "https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0"
+keywords:
+  - oceanography
+  - seawater
+  - Argo
+  - underwater acoustics
+  - MoonBit
+  - WebAssembly

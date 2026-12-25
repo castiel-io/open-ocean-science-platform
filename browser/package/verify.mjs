@@ -29,6 +29,11 @@ async function checkWorker(file) {
 }
 
 export async function verify(file) {
+  if (typeof window === 'undefined') {
+    const bulk = await import('@castiel-io/tethys/bulk')
+    const argo = await import('@castiel-io/tethys/argo')
+    check(bulk.evaluateBatch === evaluateBatch && bulk.fields === fields && argo.analyze === analyze, 'Subpaths')
+  }
   check(fields.join() === 'ct_c,rho_kg_m3,sigma0_kg_m3,speed_m_s,alpha,beta,depth_m', 'Field order')
   // Regression sample. Agreement across builds does not establish physical accuracy.
   const expected = [9.872263955908611, 1031.305545497865, 26.846367429176098,

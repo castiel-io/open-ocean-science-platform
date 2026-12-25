@@ -24,14 +24,14 @@ The globe leaves the full canvas open. When only waves are moving, use the small
 
 In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
 
-**Offline workbench.** With Node.js 24 and MoonBit installed, run `node browser/platform/build.mjs --download` at the repository root. Open `browser/platform/Tethys.html`. The first build downloads sample observations and pinned lookup tables. You can then switch stations, change launch angles, replay tracks and import your own data offline. [Build instructions, sources and three experiments](browser/platform/README.md)
+**[Download the single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)** and open it in a modern WebGL 2 browser. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](browser/platform/README.md#构建单页).
 
 ### JavaScript package
 
-Download [`@castiel-io/tethys` 0.1.0](https://castiel-io.github.io/open-ocean-science-platform/tethys-0.1.0.tgz) to your project directory and install it from the local file. This zero-dependency package is distributed through the project site and has no npm registry release.
+Use the zero-dependency ES module in Node.js 24+ or a browser. TypeScript declarations are included. Install the versioned [release archive](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz) directly.
 
 ```sh
-npm install ./tethys-0.1.0.tgz
+npm install https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz
 ```
 
 Save these four lines as `sample.mjs` and run `node sample.mjs` with Node.js 24.
@@ -44,6 +44,10 @@ console.log(Object.fromEntries(fields.map((key, i) => [key, values[i]])))
 ```
 
 Each input row holds Absolute Salinity (g/kg), ITS-90 in-situ temperature (°C), sea pressure (dbar) and latitude (°, north positive), in that order. Apply quality control and convert Practical Salinity to Absolute Salinity first. Each row returns Conservative Temperature, in-situ density, potential density anomaly σ₀, sound speed, thermal expansion coefficient, saline contraction coefficient and depth. This sample gives **1,031.31 kg/m³** and **1,505.94 m/s** for density and sound speed. [Package API and build](browser/package/README.md) · [Output units and batch processing](docs/browser.md#多线程批量计算海水物性)
+
+### MoonBit library
+
+The [MoonBit archive](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip) contains 29 importable packages, without the CLI, browser application or datasets. [Use the library in a project](MOON.md) or run `python scripts/check_moon_package.py` in a Git checkout to check the packaged files and execute the example on JS and Wasm GC.
 
 ### Command line
 
@@ -165,5 +169,7 @@ The backends share tests. Independent numerical comparisons use GSW-C and public
 <a id="许可"></a>
 
 ## License
+
+[Version 0.1.0](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0) · [Citation metadata](CITATION.cff). Cite the datasets you use separately.
 
 The source code is licensed under the [Apache License 2.0](LICENSE). Third-party observations, lookup tables and reference materials retain their own terms. See [data and reproducibility](docs/浮标案例与验证.md#数据与复现).

@@ -34,6 +34,13 @@ try {
   const pkg = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
   for (const key of ['dependencies', 'optionalDependencies', 'peerDependencies', 'scripts'])
     assert.equal(pkg[key], undefined)
+  assert.equal(pkg.engines.node, '>=24')
+  assert.equal(pkg.types, pkg.exports['.'].types)
+  for (const [subpath, entry] of Object.entries(pkg.exports)) {
+    assert.ok(files.has(entry.types.slice(2)))
+    assert.ok(files.has(entry.default.slice(2)))
+    assert.ok(entry.types.endsWith('.d.ts'), subpath)
+  }
   const script = join(project, 'verify.mjs')
   copyFileSync(new URL('./verify.mjs', import.meta.url), script)
   const { verify } = await import(pathToFileURL(script))

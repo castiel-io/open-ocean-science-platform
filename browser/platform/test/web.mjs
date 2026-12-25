@@ -20,10 +20,18 @@ function asset(prefix, ext, attr) {
   assert.equal(name, prefix + '-' + hash + '.' + ext)
   return bytes
 }
-asset('app', 'js', 'src')
-asset('earth', 'bin', 'data-url')
+const app = asset('app', 'js', 'src')
+const earth = asset('earth', 'bin', 'data-url')
 const worker = asset('worker', 'js', 'data-url')
 if (process.env.GITHUB_ACTIONS) assert.deepEqual(readdirSync(dir).sort(), names.sort())
+
+const release = readFileSync(join(scratch, 'release', 'Tethys.html'), 'utf8')
+for (const bytes of [app, worker, read('LICENSE.txt')]) {
+  assert.ok(release.includes(bytes.toString().replace(/<\/script/gi, '<\\/script')))
+}
+assert.ok(release.includes(earth.toString('base64')))
+assert.match(release, /id="worker" type="text\/plain" data-atlas="remote"/)
+assert.doesNotMatch(release, /<script src=|data-url=|href="\.\//)
 
 const dispatch = new Function('self', 'fetch', worker + '\nreturn dispatch')({}, () => {
   throw Error('Unexpected network request on startup')

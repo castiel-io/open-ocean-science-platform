@@ -7,11 +7,15 @@
     "type": "git",
     "url": "git+https://github.com/castiel-io/open-ocean-science-platform.git"
   },
+  "homepage": "https://github.com/castiel-io/open-ocean-science-platform",
+  "engines": { "node": ">=24" },
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
+  "types": "./index.d.ts",
   "main": "./index.mjs",
   "exports": {
-    ".": "./index.mjs",
-    "./bulk": "./browser/bulk.mjs",
-    "./argo": "./browser/argo.mjs"
+    ".": { "types": "./index.d.ts", "default": "./index.mjs" },
+    "./bulk": { "types": "./bulk.d.ts", "default": "./browser/bulk.mjs" },
+    "./argo": { "types": "./argo.d.ts", "default": "./browser/argo.mjs" }
   }
 }

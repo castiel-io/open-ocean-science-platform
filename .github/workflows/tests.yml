@@ -52,6 +52,8 @@ jobs:
       - name: Test JavaScript
         if: ${{ !cancelled() && steps.moon.outcome == 'success' }}
         run: moon test --target js --frozen
+      - name: Check MoonBit library archive and consumer
+        run: python3 scripts/check_moon_package.py
       - name: Test browser modules on Node.js 24
         if: ${{ !cancelled() && steps.moon.outcome == 'success' }}
         run: |

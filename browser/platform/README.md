@@ -2,7 +2,7 @@
 
 [▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/) · [返回工程首页](../../README.md) · [浏览器计算接口](../../docs/browser.md) · [地球几何与地形](../../docs/globe.md)
 
-用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。需要断网使用时，可[构建离线单页](#构建单页)。
+用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。也可[下载发行版单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)，离线使用内置实验。发行版和在线版采用相同的示例与数表获取方式。要在完全断网时导入新 Argo 文件、做联合分析或复算断面，请[在本机用原始数表构建](#构建单页)。
 
 ## 在线使用
 
@@ -37,6 +37,8 @@ node browser/platform/build.mjs --download
 ## 构建在线版
 
 在仓库根目录运行 `node browser/platform/build.mjs --web --download`，再运行 `node browser/platform/test/web.mjs`。用 HTTPS 或本机静态服务器提供 `_build/platform/site/` 下的文件。此版本将地形、主程序和计算线程拆成独立资源，路径相对于站点首页。
+
+这一构建同时生成 `_build/platform/release/Tethys.html`。它将在线版示例、计算线程、程序、地形和许可说明合成单页，未内嵌 GSW-C 数表。单独运行 `node browser/platform/release.mjs` 可从同一组站点文件重新生成发行单页。请勿将含原始输入的本机单页作为公开附件。
 
 [自动发布](../../.github/workflows/pages.yml)在 `main` 收到非纯 Markdown 变更时运行，也可以在 [Actions](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/pages.yml) 对 `main` 手动运行。站点校验通过后，自动构建并测试[零依赖 JavaScript 包](../package/README.md)，将通过校验的压缩包放在站点根目录。只发布站点目录。
 

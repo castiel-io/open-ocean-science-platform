@@ -8,6 +8,12 @@
 !/.github/workflows/tests.yml
 !/README.md
 !/README.zh-CN.md
+!/CITATION.cff
+!/.moonignore
+!/MOON.md
+!/scripts/
+/scripts/*
+!/scripts/check_moon_package.py
 !/LICENSE
 !/docs/
 /docs/*
@@ -439,6 +445,10 @@
 !/browser/package/README.md
 !/browser/package/NOTICE
 !/browser/package/index.mjs
+!/browser/package/index.d.ts
+!/browser/package/bulk.d.ts
+!/browser/package/argo.d.ts
+!/browser/package/types.test.mts
 !/browser/package/build.mjs
 !/browser/package/test.mjs
 !/browser/package/verify.mjs
@@ -451,6 +461,7 @@
 !/browser/platform/paths.mjs
 !/browser/platform/public-casts.mjs
 !/browser/platform/web.mjs
+!/browser/platform/release.mjs
 !/browser/platform/preview.png
 !/browser/platform/demo.gif
 !/browser/platform/README.md

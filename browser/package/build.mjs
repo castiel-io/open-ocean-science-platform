@@ -25,7 +25,7 @@ export function sources() {
       throw Error('Review possible nonportable content in ' + path)
     files.set(path, Buffer.from(text))
   }
-  for (const path of ['package.json', 'index.mjs', 'README.md', 'NOTICE']) add(path, 'browser/package/' + path)
+  for (const path of ['package.json', 'index.mjs', 'index.d.ts', 'bulk.d.ts', 'argo.d.ts', 'README.md', 'NOTICE']) add(path, 'browser/package/' + path)
   add('LICENSE')
   for (const name of ['argo', 'bulk', 'bulk-worker', 'cache', 'catalog', 'environment',
     'hydro', 'study', 'surface', 'worker', 'workflow']) add('browser/' + name + '.mjs')

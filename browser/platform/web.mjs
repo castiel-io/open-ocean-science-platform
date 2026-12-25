@@ -6,6 +6,7 @@ import { strict as assert } from 'node:assert'
 import { root, scratch } from './paths.mjs'
 import { remote } from './inputs.mjs'
 import { publicCasts } from './public-casts.mjs'
+import { buildRelease } from './release.mjs'
 
 // Calculate the demo on the build host. Ship only the derived values and
 // anonymized casts. The browser independently checks seven physical fields.
@@ -69,7 +70,8 @@ export function buildWeb({ template, code, workerCode, terrain, sources }) {
     'NOAA and NSIDC: https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/platform/modules/earthlab/SOURCES.md',
     'GSW-C tables are read on demand from TEOS-10. McDougall and Barker (2011), Getting started with TEOS-10 and the Gibbs Seawater (GSW) Oceanographic Toolbox.',
     remote.grid.url.replace('gsw_saar_data.h', 'LICENSE'), '',
-    readFileSync(join(root, 'LICENSE'), 'utf8')
+    readFileSync(join(root, 'browser/package/NOTICE'), 'utf8').replaceAll('\r\n', '\n'),
+    readFileSync(join(root, 'LICENSE'), 'utf8').replaceAll('\r\n', '\n')
   ]
   assets.set('LICENSE.txt', notices.join('\n'))
   assets.set('index.html', html)
@@ -84,4 +86,5 @@ export function buildWeb({ template, code, workerCode, terrain, sources }) {
     writeFileSync(join(dir, file), content)
     console.log(file, Buffer.byteLength(content), 'bytes')
   }
+  buildRelease()
 }
