@@ -28,7 +28,7 @@ with sync_playwright() as p:
         snap('Platform')
         page.set_viewport_size({'width':1920,'height':1080})
         page.wait_for_timeout(380)
-        print('desktop performance',ev(Path('test/bench.js').read_text()),flush=True)
+        print('desktop performance',ev((root/'test/bench.js').read_text()),flush=True)
         click('[data-act=reset]')
         page.set_viewport_size({'width':1440,'height':900})
         page.wait_for_timeout(550)
@@ -48,9 +48,9 @@ with sync_playwright() as p:
         }""")
         assert abs(rate-2)<.001
         def query_states():
-            return ev("""()=>{let problems=[],tested=0,guarded=0;
+            return ev("""async()=>{let problems=[],tested=0,guarded=0;
             for(const m of modes)for(const id of m[3]){
-                changeTopic(id)
+                await changeTopic(id)
                 if(!result||!exportData)problems.push([id,el('source').textContent])
                 if(isLab()){
                     for(const d of isLab().params){

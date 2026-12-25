@@ -17,13 +17,14 @@ const Transect=(()=>{
   const source=l=>methods[l.method]+(l.source_levels.length?' · '+l.source_levels.join('–'):'')
   const id=r=>[r.wmo,r.cycle,r.direction,r.profile].join('/')
   const label=s=>s.wmo+' / '+s.cycle+(s.direction==='D'?' ↓':'')
-  function controls(v){
+  function controls(v,acoustic=false){
     const line=v.surveyLine||'atlantic'
     const menu=Object.entries(presets).map(([k,[title]])=>[k,title])
+    if(acoustic)menu.push(['slope','北冰洋陆坡 · 单站'])
     return dataMenu('surveyLine','测线',[...menu,['custom','自选当前批次']],line)+
       (line==='custom'?inp('fileOrder','文件序号 · 按测线顺序',v.fileOrder??(currentData.builtin?'2,10':'1,2'))+
         '<details><summary>当前文件顺序</summary><div class="hint">'+currentData.names.map((s,i)=>esc(i+1+'　'+s)).join('<br>')+'</div></details>':
-        '<div class="meta">'+presets[line][1].join(' → ')+'</div>')
+        '<div class="meta">'+(line==='slope'?'6904086 → 90°':presets[line][1].join(' → '))+'</div>')
   }
   function request(v){
     const depths=csvNums(v.depths)
@@ -280,10 +281,10 @@ const Transect=(()=>{
           path.push(q.map(n=>n/len))
         }
       }
-      return {v,path,selected:i===r.active,valid:r.sites[i].rows.length>0}
+      return {v,path,km:r.sites[i].distance_km,selected:i===r.active,valid:r.sites[i].rows.length>0}
     })
   }
-  function globe(route,b,pin,dot){
+  function globe(route,b,pin,dot,along){
     const point=([x,v,z])=>(matrix[2]*x+matrix[5]*v+matrix[8]*z)*(6.8+radius)>radius?
       projected(radius*x,radius*(v-1),radius*z):null
     b.beginPath()
@@ -302,6 +303,15 @@ const Transect=(()=>{
       if(!p)continue
       if(!s.valid)dot(p,4,'#abbac6')
       else pin(p,s.selected?'#ffca62':'#74fff2')
+    }
+    if(along!=null){
+      const km=along/1000,i=route.findIndex((s,j)=>j&&s.km>=km)
+      if(i<1)return
+      const a=route[i-1],c=route[i],arc=(c.km-a.km)/GeoFrame.radiusKm
+      const fraction=(km-a.km)/(c.km-a.km)
+      const u=Math.sin((1-fraction)*arc),v=Math.sin(fraction*arc)
+      const p=point(a.v.map((n,k)=>(n*u+c.v[k]*v)/Math.sin(arc)))
+      if(p){dot(p,5,'#ffe17a');dot(p,3,'#fff')}
     }
   }
   return {controls,request,model,current,start,pick,stationMenu,results,feature,attach,geometry,globe,variables}

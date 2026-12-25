@@ -94,6 +94,8 @@ def run(page, url):
     topics = page.evaluate('modes.flatMap(m=>m[3])')
     for topic in topics:
         page.evaluate('id=>changeTopic(id)', topic)
+        if topic == 'propagation':
+            page.wait_for_function("!!result?.propagation && !!exportData", timeout=60000)
         if topic == 'variable':
             page.wait_for_function('!!cfData && !!result')
         english(page, topic)

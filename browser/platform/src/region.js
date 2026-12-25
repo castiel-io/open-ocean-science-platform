@@ -36,7 +36,7 @@ const Region=(()=>{
     if(bound===tile)return true
     if(!tile.area&&!cache.has(tile)){
       cache.set(tile,null)
-      const p=result?.transect?.sites[result.transect.active]||station
+      const p=result?.propagation?.sites[0]||result?.transect?.sites[result.transect.active]||station
       load(tile,p.id+'/'+p.cycle)
     }
     const bytes=tile.area||cache.get(tile)

@@ -119,6 +119,7 @@ const Experiment=(()=>{
     if(coarse&&topic==='terrain')charts.push([sample(latitudeHeights(p))])
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
+      propagation:result?.propagation?OceanPath.checks():undefined,
       line:result?.transect?[jobOutput.origins,result.transect.total,result.transect.front,
         result.transect.sites.map(s=>[s.wmo,s.cycle,s.distance_km,s.levels.filter(l=>l.ct_c!=null).length])]:undefined,
       water:coarse?undefined:exportData.terrainModel?.centerDepthM,raw:a?.raw,charts}
@@ -323,7 +324,7 @@ const Experiment=(()=>{
       more=[]
     }
     check(['variable','series'].includes(v.topic)||!more.length)
-    if(!input&&['variable','catalog','study'].includes(v.topic)&&data.builtin)input=await ask('demoInput')
+    if(!input&&['variable','catalog','study','propagation'].includes(v.topic)&&data.builtin)input=await ask('demoInput')
     const prepared=await prepareDataView(v.topic,doc.options,more,input?.originals??[],data,p,input?.index,input?.files)
     return {data,input,source,p,sound,bed,prepared,line,external}
   }

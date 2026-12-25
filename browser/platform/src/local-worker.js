@@ -207,6 +207,7 @@ async function dispatch(d){
     }
     case 'snapshot':return snapshotRun(d)
     case 'series':return analyzeSeries({series:d.series,files:d.files,detail:true})
+    case 'propagate':return comparePaths(d.input)
     case 'transect':
     case 'study':{
       let files=d.stagedFiles??batch

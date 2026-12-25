@@ -76,6 +76,7 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
         Object.keys(opts).every(k=>opts[k]===last.opts[k]))
       return {options,files:[]}
     }
+    if(topic==='propagation')return {options:OceanPath.capture(),files:[]}
     if(topic==='study'){
       const action=!jobOutput?null:jobOutput.args?.options?'front':'run'
       const options={kind:studyKind,inputs:readStudy({}),action,format:jobOutput?.snapshot?studyFormat:'results'}
@@ -132,6 +133,14 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
       const rows=o.ran?await catalogRows(opts,o.src,data,index):null
       return {...o,opts,rows}
     }
+    if(id==='propagation'){
+      shape(o,['surveyLine','fileOrder','source','angle','range'])
+      check(text(o.surveyLine)&&text(o.fileOrder,512))
+      if(o.surveyLine==='custom'){
+        check(/^[0-9, ]+$/.test(o.fileOrder)&&Array.isArray(studyFiles)&&studyFiles.length===data.names.length)
+      }else check(!o.fileOrder)
+      return OceanPath.prepare(o,data,studyFiles)
+    }
     if(id==='study'){
       shape(o,['kind','inputs','action','format',...(o.kind==='transect'?['cursor']:[])])
       checkStudy(o,data)
@@ -152,7 +161,8 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
     return null
   }
   function applyDataView(id,p){
-    if(id==='variable'){
+    if(id==='propagation')OceanPath.set(p)
+    else if(id==='variable'){
       cfSettings=p.settings;cfData=p.result;variableFile=p.file
     }else if(id==='series')seriesOutput=p
     else if(id==='terrain'){
@@ -169,8 +179,9 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
   function backupDataView(){
     const state={indexData,catalogTrack,catalogSource,catalogView,catalogMode,queryValues,
       variableFile,cfData,cfSettings,seriesOutput,terrainRefs,terrainJob,surfaceData,studyInputs,studyFormat,studyKind,jobOutput}
-    const config=terrainExperiment.current()
+    const config=terrainExperiment.current(),path=OceanPath.backup()
     return ()=>{
+      OceanPath.set(path)
       ;({indexData,catalogTrack,catalogSource,catalogView,catalogMode,queryValues,
         variableFile,cfData,cfSettings,seriesOutput,terrainRefs,terrainJob,surfaceData,studyInputs,studyFormat,studyKind,jobOutput}=state)
       terrainExperiment.apply(config)

@@ -18,6 +18,12 @@
 
 盐度换算使用外部提供的 [GSW-C 数表](../../../docs/argo.md#从温盐压观测计算海水性质)。相关方法见 McDougall 与 Barker（2011），[Getting started with TEOS-10 and the Gibbs Seawater (GSW) Oceanographic Toolbox](https://www.teos-10.org/software.htm)。
 
+## 沿程声学地形
+
+[四段地形](track-bed.json)取自 [NOAA NCEI ETOPO 2022 v1](https://doi.org/10.25921/fd45-gt74) 的 15 角秒表面高程格网。各段按半径 6,371 km 的大圆弧等分，分段数取站距公里数除以 0.45 后向上取整。端点坐标顺序为经度、纬度。对栅格中心的值双线性插值后取负，深度向下为正，单位米，垂直基准 EGM2008。1,535 个节点包括北大西洋的共享端点，保存到 0.001 m 不代表测深精度。计算中把模型零面近似为海面，未修正潮位和不同基准面的偏移。
+
+北冰洋单站陆坡案例另用 [6904086 站位局部网格](../modules/relief/SOURCES.md)，沿正东每 125 m 取一点，覆盖 20 km。自选测线按端点坐标和站距匹配上述四段，反向时倒序读取。其余区段使用下述全球格网，四邻含非水域高程时按海岸处理。粗地形可能漏掉窄小岛礁和陡坡，局部反射角对此敏感。
+
 ## 全球地形
 
 [地球背景纹理](earth.gz)由 NOAA [ETOPO1 基岩模型](https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/ETOPO1_bedrock/ImageServer)双线性降采样后量化。原始模型为 1 角分，含测量、推算及插值数据。冰盖下显示基岩，低于海平面的陆地和冰下盆地也可能呈负值。零米等高线只能粗略表示海岸。近景另见 [ETOPO 2022 站位地形](../modules/relief/SOURCES.md)。

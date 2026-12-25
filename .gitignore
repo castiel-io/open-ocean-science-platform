@@ -474,6 +474,7 @@
 !/browser/platform/data/prepare_earth.py
 !/browser/platform/data/profiles.json
 !/browser/platform/data/transects.json
+!/browser/platform/data/track-bed.json
 !/browser/platform/data/nearby.json
 !/browser/platform/data/README.md
 !/browser/platform/data/tracks.txt
@@ -556,6 +557,13 @@
 !/browser/platform/src/transect.js
 !/browser/platform/src/transect.en.json
 !/browser/platform/src/transect.css
+!/browser/platform/src/propagation.js
+!/browser/platform/src/path-run.js
+!/browser/platform/src/path-water.js
+!/browser/platform/src/path-view.js
+!/browser/platform/src/ocean-path.js
+!/browser/platform/src/ocean-path.css
+!/browser/platform/src/ocean-path.en.json
 !/browser/platform/src/hdf.js
 !/browser/platform/src/grid-worker.js
 !/browser/platform/src/geo-grid.js
@@ -594,6 +602,9 @@
 !/browser/platform/test/combined.mjs
 !/browser/platform/test/transect.mjs
 !/browser/platform/test/transect.py
+!/browser/platform/test/propagation.py
+!/browser/platform/test/propagation.mjs
+!/browser/platform/test/path.mjs
 !/browser/platform/test/hdf.mjs
 !/browser/platform/test/grid.mjs
 !/browser/platform/test/geo-frame.mjs

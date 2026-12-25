@@ -1,14 +1,14 @@
 const modes=[
  ['view','三维海洋','globe',['overview','terrain']],
  ['argo','Argo 剖面','profile',['profile','ts','stability','compare']],
- ['audio','水下声学','sound',['ray','multipath','bottom','channel','coverage']],
+ ['audio','水下声学','sound',['ray','multipath','bottom','channel','coverage','propagation']],
  ['ocean','海洋动力','wave',['waves','tides','currents','drift','hydro','mixing','modes','tsunami','surge','estuary','offshore']],
  ['clim','气候与海冰','temp',['heat','enso','climate','sealevel','seaice']],
  ['eco','生态环境','leaf',['oxygen','carbonate','optics','chlorophyll']],
  ['data','数据中心','data',['quality','catalog','study','series','variable']]
 ]
 const labs=[...earthLabs,...oceanLabs]
-const names={bottom:'斜坡触底',channel:'声道折返与反射',coverage:'垂向声学覆盖',variable:'NetCDF 变量',overview:'地球与水层',terrain:'海底地形',profile:'海水物性',ts:'温盐图',stability:'层结稳定性',compare:'定深对比',ray:'折射声线',multipath:'多径与传播损失',quality:'观测质控',catalog:'浮标目录',study:'联合分析',series:'时序文件',...Object.fromEntries(labs.map(x=>[x.id,x.name]))}
+const names={propagation:'沿程传播',bottom:'斜坡触底',channel:'声道折返与反射',coverage:'垂向声学覆盖',variable:'NetCDF 变量',overview:'地球与水层',terrain:'海底地形',profile:'海水物性',ts:'温盐图',stability:'层结稳定性',compare:'定深对比',ray:'折射声线',multipath:'多径与传播损失',quality:'观测质控',catalog:'浮标目录',study:'联合分析',series:'时序文件',...Object.fromEntries(labs.map(x=>[x.id,x.name]))}
 const fields={t:['保守温度','°C'],s:['绝对盐度','g/kg'],rho:['原位密度','kg/m³'],c:['声速','m/s']}
 const labValues=Object.fromEntries(labs.map(k=>[k.id,Object.fromEntries(k.params.map(p=>[p.key,p.value]))]))
 const numbers=(key,label,unit,min,max,step,value)=>({key,label,unit,min,max,step,value})
@@ -19,7 +19,7 @@ let activeTheme={},pendingCalc=0,notifyTimer,lastDraw=0,changed=false
 const isLab=()=>{const lab=labs.find(x=>x.id===topic);return lab&&(externalLab(topic,lab,labValues[topic])||lab)}
 const advancedSound=()=>['bottom','channel','coverage'].includes(topic)
 const isArrival=()=>topic==='multipath'||topic==='coverage'
-const hasRay=()=>topic==='overview'||mode[0]==='audio'
+const hasRay=()=>topic==='overview'||mode[0]==='audio'&&topic!=='propagation'
 const mobile=matchMedia('(max-width:930px)')
 const locName=p=>p.name||localMap(p)?.region||({'5900400':'南太平洋','6902746':'北大西洋','6902757':'北大西洋','5904468':'南大洋','5904676':'南印度洋','6904086':'北冰洋'})[p.id]||'Argo'
 const coords=p=>Math.abs(p.lat).toFixed(3)+'° '+(p.lat<0?'S':'N')+'　'+Math.abs(p.lon).toFixed(3)+'° '+(p.lon<0?'W':'E')
@@ -48,7 +48,7 @@ function param(def,v){
 function panel(){
   const lab=isLab(),maxZ=station.rows.at(-1).z,minZ=station.rows[0].z
   const line=Transect.current()
-  let html=line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
+  let html=topic==='propagation'?'':line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
     selectList('station',availableSites().map((p,i)=>[i,stationName(p)]),stations.indexOf(station),'切换剖面')+
     '<div class="meta row"><span>'+coords(station)+'</span><span>'+station.rows.length+' 层</span></div></section>'
   if(topic!=='overview'||mode[0]!=='view'){
@@ -59,7 +59,8 @@ function panel(){
     html+=switcher('isolines','水层纹理',scene.isolines)+switcher('bed','局部海床',scene.bed)+'</section>'
   }
   let defs=[],values={}
-  if(hasRay()){
+  if(topic==='propagation')html+=OceanPath.controls()
+  else if(hasRay()){
     const ztop=Math.max(1,Math.ceil(minZ)),zbottom=Math.max(ztop,Math.floor(maxZ))
     values=ac
     defs=advancedSound()?acousticControls(topic,station,ac):[topic==='multipath'?numbers('aperture','发射扇区半角','°',0,90,1):numbers('angle','发射角','°',-10,10,.1),numbers('source','声源深度','m',Math.max(.1,Math.floor(minZ)),Math.ceil(maxZ),maxZ<250 ? .1 : 1),
@@ -100,7 +101,8 @@ function panel(){
   dataBindings()
   for(const k of ['stationOrder','pressureBounds'])if(el(k))el(k).onchange=e=>{values[k]=e.target.value.trim().replaceAll('，',',');if(k==='pressureBounds')panel();calculate()}
   document.body.classList.toggle('sound-file',['bottom','channel'].includes(topic)&&ac.soundSource==='file')
-  el('station').onchange=e=>line?Transect.pick(+e.target.value):chooseStation(+e.target.value)
+  if(topic==='propagation')OceanPath.bind()
+  else el('station').onchange=e=>line?Transect.pick(+e.target.value):chooseStation(+e.target.value)
   el('topic').onchange=e=>changeTopic(e.target.value)
   if(el('field'))el('field').onchange=e=>{field=e.target.value;calculate()}
   if(el('other'))el('other').onchange=e=>{other=+e.target.value;calculate()}
@@ -233,12 +235,13 @@ function changeTopic(id,restoring=false){
   }
   el('controls').scrollTop=0;el('readings').scrollTop=0
   if(id!=='study')el('toast').classList.remove('visible')
+  if(!restoring&&id==='propagation')return OceanPath.start()
   panel();calculate()
   // Variable files select a camera after the asynchronous read identifies the grid.
   if(!restoring&&id!=='catalog'&&id!=='variable')approachTopic()
 }
 function globalChart(){
-  return !!(motion?.fixes||motion?.grid||result?.transect||topic==='variable'&&cfData?.grid)
+  return !!(motion?.fixes||motion?.grid||result?.propagation||result?.transect||topic==='variable'&&cfData?.grid)
 }
 function approachTopic(){
   if(!animation&&targetLevel<.57&&!globalChart())cameraTo(1)
@@ -330,9 +333,11 @@ function foldChart(folded){
 }
 function calculate(){
   scene.cursorTime=null
-  const line=Transect.current(),anchor=line?line.sites[line.active]:station
+  const line=Transect.current(),route=OceanPath.current(),anchor=route?.sites[0]||(line?line.sites[line.active]:station)
+  el('readings').removeAttribute('aria-busy')
+  PathView.attach(null)
   siteLat=anchor.lat*Math.PI/180;siteLon=anchor.lon
-  defaultLat=line?siteLat:clamp(siteLat+.22,-1.52,1.52)
+  defaultLat=line||route?siteLat:clamp(siteLat+.22,-1.52,1.52)
   const lab=isLab(),old=el('readings').scrollTop,wasOpen=$('#readings details')?.open
   highlightBed=-1;bedCursor.set([-1,-1])
   soundDepthScale=advancedSound()?1:stationScale(anchor);soundRange=46790
@@ -342,13 +347,13 @@ function calculate(){
   scene.animateChart=!!lab
   scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
   setTrajectory(null)
-  placeSites(line||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
+  placeSites(line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
   el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
   plots.length=0;result=null;exportData=null
   el('feature').innerHTML=''
   if(el('observationRows'))toggleLayers(false)
   try{
-    configureProfiles(anchor,line?Transect.variables[chartAt]?.[0]||'t':field,!!line)
+    configureProfiles(anchor,route?'c':line?Transect.variables[chartAt]?.[0]||'t':field,!!(line||route))
     if(!advancedSound()&&topic!=='multipath')configureFloor(anchor)
     if(lab){
       sourceText=lab.source
@@ -374,6 +379,7 @@ function calculate(){
       }
       if(['tides','seaice'].includes(topic))for(const c of result.charts)c.gap=1.1
     }else if(mode[0]==='data'||topic==='terrain')result=dataResults()
+    else if(topic==='propagation')result=OceanPath.results()
     else {
       result=profileResults()
       if(station.localCast&&!analysis?.soundRows)sourceText='本地文本剖面 · 未执行 Argo 质控。'+sourceText.replace('Argo 实测 · TEOS-10。','')
@@ -383,11 +389,11 @@ function calculate(){
     const {metrics,charts}=result
     const large=!!lab||['series','variable','study'].includes(topic)||topic==='catalog'&&!!catalogTrack
     if(!charts[chartAt])chartAt=0
-    document.body.classList.toggle('analytic',large&&charts.length>0)
-    scene.animateChart=large&&!line&&charts.length>0
+    document.body.classList.toggle('analytic',!!route||large&&charts.length>0)
+    scene.animateChart=!!route||large&&!line&&charts.length>0
     if(large&&!lab)el('caption').textContent=topic==='catalog'?'Argo · 逐周期定位':topic==='study'?'断面复算 · 本地执行':topic==='variable'?'CF · 原始变量':'本地时序 · 原始记录可导出'
     prepareMotion()
-    if(!lab&&!['study','series','variable','catalog'].includes(topic)&&!(advancedSound()&&analysis?.soundRows)){
+    if(!lab&&!route&&!['study','series','variable','catalog'].includes(topic)&&!(advancedSound()&&analysis?.soundRows)){
       const map=advancedSound()||topic==='multipath'?null:localMap(station)
       const last=station.rows.at(-1).z
       const range='实测水深范围 '+fmt(station.rows[0].z,2)+'–'+fmt(last,2)+' m'
@@ -399,7 +405,10 @@ function calculate(){
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
-    if(line){
+    if(route){
+      PathView.feature(result)
+      PathView.attach(result)
+    }else if(line){
       Transect.feature(line)
       html+=result.lineHead
     }else if(large&&charts.length){
@@ -425,7 +434,7 @@ function calculate(){
       params:lab?labValues[topic]:mode[0]==='data'?{}:{...ac,field,depthCursor},metrics,charts,
       ...(hasRay()?{acoustics:analysis}:{}),...(mode[0]==='argo'?{rows:station.rows}:{}),...(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'?{secondStation:stations[other]}:{}),...result.download}
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
-    if(advancedSound()&&analysis.soundRows||topic==='coverage'||['study','series','variable','catalog'].includes(topic))delete exportData.profile
+    if(route||advancedSound()&&analysis.soundRows||topic==='coverage'||['study','series','variable','catalog'].includes(topic))delete exportData.profile
     if(topic==='hydro'&&labValues.hydro.method==='transect')delete exportData.secondStation
     const usesStation=!lab||(['modes','oxygen','mixing','hydro'].includes(topic)&&labValues[topic].kind==='observed'&&labValues[topic].method!=='transect')
     if(exportData.profile&&nearbySource&&usesStation)exportData.observation=nearbySource
@@ -454,6 +463,7 @@ function syncTimeline(){
   const x=scene.cursorTime??scene.pulse,main=plots.find(p=>p.big)
   el('scrub').value=Math.round(x*1000);setSlider(el('scrub'))
   const v=el('playValue'),t=el('playLabel')
+  if(result?.propagation)return PathView.timeline(t,v,x,result.download.propagation)
   if(main){
     const u=motion?.arrival?arrivalPosition(x):x
     const picked=plots.find(q=>q.hover&&q.point)
@@ -553,6 +563,7 @@ function syncTimeline(){
 window.advance=(dt,now)=>{
   scene.pulse=(scene.pulse+dt/activeDuration())%1
   if(now-lastDraw>45){syncTimeline();lastDraw=now}
+  else if(result?.propagation)PathView.timeline(null,null,scene.pulse,result.download.propagation)
 }
 window.syncPlayer=()=>{
   el('play').innerHTML=ico(scene.playing?'pause':'play')
@@ -577,7 +588,8 @@ window.syncView=()=>{
     navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
   let caption=localCaption
   if(globe){
-    if(result?.transect)caption='金色为所选站 · 青线连接可比较站位'
+    if(result?.propagation)caption=result.propagation.slope?'金色为声源 · 正东 20 km':'金色为声源 · 青线为测线'
+    else if(result?.transect)caption='金色为所选站 · 青线连接可比较站位'
     else if(grid)caption='白线为当前纬度 · 颜色表示变量值'
     else if(scene.oceanBed&&reliefMap&&radius>=40&&(regionReady||radius>=100))
       caption=radius>=100?'局部海床 · ETOPO 2022 · 52 × 44.8 km':'区域海床 · ETOPO 2022 · 2 km 网格'
@@ -593,7 +605,7 @@ window.syncView=()=>{
   const chart=!!result&&el('feature').hasChildNodes()
   const profile=(topic==='profile'||topic==='quality')&&plots.some(p=>p.atDepth)
   const available=chart?(!globe||globalChart()):!globe&&(profile||hasRay()&&scene.rays&&sample.rays.length)
-  const player=!available?'idle':chartFolded?'folded':result?.transect?'static':'science'
+  const player=!available?'idle':chartFolded?'folded':result?.transect||result?.download?.propagation?.variable.points.length<2?'static':'science'
   if(controlsOn===player)return
   controlsOn=player
   el('stage').classList.toggle('folded',chart&&(!available||chartFolded))
@@ -621,7 +633,7 @@ function visibility(l,r){
   }
 }
 function saveJSON(data,prefix){
-  saveBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Tethys-'+prefix+'-'+(result?.transect?.sites[result.transect.active].id||station.id)+'.json')
+  saveBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Tethys-'+prefix+'-'+(result?.propagation?.sites[0].id||result?.transect?.sites[result.transect.active].id||station.id)+'.json')
 }
 function act(k){
   const l=!el('work').classList.contains('hideL'),r=!el('work').classList.contains('hideR')
