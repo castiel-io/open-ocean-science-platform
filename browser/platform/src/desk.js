@@ -551,9 +551,16 @@ window.syncView=()=>{
   const hideOcean=radius>=33||!!grid
   if(el('oceanView').hidden!==hideOcean)el('oceanView').hidden=hideOcean
   if(canSearchGlobe()&&!pinLoad)loadNearbyPins()
-  const help=canSearchGlobe()?'点海域查附近观测　点亮点看剖面':navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
-  const caption=globe?topic==='catalog'?(motion?.fixes?'浮标逐周期定位':'灰点仅定位 · 亮点可选'):
-    grid?'白线为当前纬度 · 颜色表示变量值':scene.oceanBed?'海床地形 · ETOPO1　金色为当前站':'金色为当前站 · 青色为其他站':localCaption
+  const help=canSearchGlobe()?(pinsVisible?'点海域查附近观测　点亮点看剖面':'移入或按住地球查看站位'):
+    navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
+  let caption=localCaption
+  if(globe){
+    if(grid)caption='白线为当前纬度 · 颜色表示变量值'
+    else if(motion?.fixes)caption='浮标逐周期定位'
+    else if(!pinsVisible)caption=scene.oceanBed?'海床地形 · ETOPO1':radius<12?'云层为示意':'海面'
+    else if(topic==='catalog')caption='灰点仅定位 · 亮点可选'
+    else caption=scene.oceanBed?'海床地形 · ETOPO1　金色为当前站':'金色为当前站 · 青色为其他站'
+  }
   if(el('caption').textContent!==Locale.translate(caption))el('caption').textContent=caption
   if(el('help').textContent!==Locale.translate(help))el('help').textContent=help
   const profile=(topic==='profile'||topic==='quality')&&plots.some(p=>p.atDepth)

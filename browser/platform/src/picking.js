@@ -1,6 +1,21 @@
 // The marker shader and the pointer hit test share the same unit vectors.
 // Never project the far hemisphere through the globe.
 let markerEntries,markerAnchor,markerNormals=[],targets=[],focusFlight,hoverPin
+let globePointer=null,keyboardPins=false,pinsVisible=true
+function trackGlobePointer(e){
+  keyboardPins=false
+  globePointer={x:e.offsetX,y:e.offsetY}
+}
+function clearGlobePointer(){
+  globePointer=null
+  if(hoverPin)clearPin()
+}
+function showGlobePins(){
+  if(flight>=.48||reduced.matches||keyboardPins)return true
+  // The canvas also covers space outside the planet. Only reveal pins over
+  // the visible sphere, using the same ray as a nearby observation query.
+  return !!globePointer&&globePoint(globePointer.x,globePointer.y)!==null
+}
 function placeSites(entries){
   if(markerEntries===entries&&markerAnchor===station)return
   markerEntries=entries;markerAnchor=station;markerNormals=[]
@@ -40,6 +55,10 @@ function projectSites(){
     if((matrix[2]*x+matrix[5]*v+matrix[8]*w)*(6.8+radius)<=radius)continue
     const [u,y]=projected(radius*x,radius*(v-1),radius*w)
     if(u>=0&&u<=stageW&&y>=0&&y<=stageH)targets.push({x:u,y,i})
+  }
+  if(hoverPin){
+    const pt=targets.find(t=>t.i===hoverPin.i)
+    if(!pt||Math.hypot(pt.x-hoverPin.x,pt.y-hoverPin.y)>12)clearPin()
   }
 }
 function hitSites(e){

@@ -27,6 +27,7 @@ float relief(vec2 p){return dot(textureLod(bed,p,0.).rg,vec2(1.,1./255.));}
 uniform float R;
 const float PI=3.14159265, CAMERA=6.8;
 const float DEPTH=1.20;
+const vec3 deepWater=vec3(.003,.047,.10);
 #define W (1.30/R)
 #define FRONT (1.12/R)
 #define CY (-R)
@@ -66,7 +67,8 @@ vec3 waveAt(vec3 n){
 vec3 camera(vec3 p){return rot*(p-pivot)+offset;}
 vec4 project(vec3 p){
  vec3 v=camera(p);float w=1.-v.z/CAMERA;
- return vec4((v.xy+shift*w)/extent,-v.z*.18,w);
+ // Keep the near horizon in the depth range even at grazing angles.
+ return vec4((v.xy+shift*w)/extent,-v.z*.026,w);
 }
 float noise(vec2 p){
  vec2 i=floor(p),u=fract(p);
@@ -99,8 +101,19 @@ void main(){
  vec3 col=vec3(.003,.017,.046)+vec3(.003,.034,.055)*h;
  col+=vec3(.003,.08,.15)*exp(-d*5.)*h;
  col+=light*(vec3(.02,.28,.49)*exp(-d*38.)+vec3(.32,.62,.76)*exp(-d*190.));
+
+ vec2 star=gl_FragCoord.xy/6.;
+ float spark=(1.-smoothstep(7.,34.,R))*step(.985,noise(floor(star)*17.3))*exp(-55.*dot(fract(star)-.5,fract(star)-.5));
+ col+=vec3(.54,.77,1.)*spark*smoothstep(.04,.41,d);
+ float dawn=pow(sat(dot(normalize(p-c.xy),vec2(-.8,.6))),18.);
+ col+=vec3(1.,.54,.22)*dawn*(.45*exp(-d*6.)+.95*exp(-d*52.));
+
+ float air=1.-smoothstep(4.,14.,R);
+ col+=air*vec3(.025,.18,.48)*exp(-d*13.)*(.35+.65*light);
+ float localAir=smoothstep(15.,65.,R)*(1.-smoothstep(.0,3.2,d));
+ col=mix(col,vec3(.15,.38,.57)+vec3(.62,.42,.27)*exp(-d*6.),localAir*.88);
  col+=.005*(noise(gl_FragCoord.xy)-.5);
- color=vec4(col,1.);
+ color=vec4(max(col,deepWater*dig),1.);
 }`
 // A periodic directional wind-wave field. Store signed slopes + crest
 // height in one mipmapped texture. This is a surface BRDF input, not a current.
@@ -145,6 +158,7 @@ void main(){
          st.y<=.875?mix(a,FRONT,(st.y-.375)*2.):mix(FRONT,reach,(st.y-.875)*8.);
  n=(shell(theta,phi,R)-vec3(0.,CY,0.))/R;
  vec3 h=waveAt(n);
+ h*=1.-smoothstep(3.1,12.,length(n.xz)*R);
  waveSlope=h.yz;
  vec3 p=n*R+vec3(0.,CY+h.x,0.);
  facing=dot(rot*n,normalize(vec3(0.,0.,CAMERA)-camera(p)));
@@ -163,18 +177,29 @@ vec3 oceanClose(vec3 w,float facing){
  vec2 p=w.xz*318.55;
  vec3 v=normalize(transpose(rot)*(vec3(0.,0.,CAMERA)-offset)-(w-vec3(0.,1.,0.))*R);
  vec3 sunDir=normalize(vec3(-.47,.342,-.89));
- vec2 q=mat2(.975,-.222,.222,.975)*p*1.67;
+ vec2 current=p-vec2(.014,.052)*seaTime;
+ vec2 bend=vec2(noise(current*1.47+31.),noise(current*1.08+17.))-.5;
+ vec2 q=mat2(.975,-.222,.222,.975)*(p+.105*bend)*1.52;
  // Three bands of sub-grid waves. Advect each along its own wind direction.
  // The long-wave slope modulates the shorter ripples as crests pass.
  vec2 drift=vec2(.19,.98)*seaTime;
- vec3 swell=texture(waves,q*.52-drift*.018).rgb-.5;
+ // Filter by both distance and projected pixel footprint at grazing incidence.
+ float spread=max(length(dFdx(p)),length(dFdy(p)));
+ float farSea=smoothstep(3.6,13.,length(p));
+ float blur=max(farSea,smoothstep(.055,.28,spread));
+ float bias=blur*.25;
+ vec3 swell=texture(waves,q*.52-drift*.018,bias).rgb-.5;
  vec2 displaced=q+vec2(swell.z*.029,swell.x*.012)-waveSlope*.036;
- vec3 chop=texture(waves,displaced*2.25-vec2(-.007,.037)*seaTime).rgb-.5;
- vec3 ripple=texture(waves,mat2(.89,-.456,.456,.89)*q*7.8-vec2(.029,.064)*seaTime).rgb-.5;
+ vec3 chop=texture(waves,displaced*2.25-vec2(-.007,.037)*seaTime,bias).rgb-.5;
+ vec3 ripple=texture(waves,mat2(.89,-.456,.456,.89)*q*7.8-vec2(.029,.064)*seaTime,bias).rgb-.5;
  float gust=noise((p-drift*.026)*vec2(1.7,3.2)+.13)*.72+noise((p-drift*.013)*vec2(4.7,9.3))*.28;
  vec2 gradient=swell.xy*.215+chop.xy*.22+ripple.xy*.27;
- gradient*=.68+gust*.62;
+ vec2 crossing=texture(waves,mat2(.68,-.733,.733,.68)*q*.77-vec2(.022,.012)*seaTime,bias).rg-.5;
+ gradient=gradient*.88+crossing*.134;
+ gradient*=.60+gust*.85;
  gradient-=waveSlope*.86;
+ gradient*=1.-.21*blur;
+ gust=mix(gust,.5,.25*blur);
  vec3 N=normalize(w+vec3(gradient.x,0.,gradient.y));
  float ndv=sat(dot(N,v));
  float fresnel=.0204+.9796*pow(1.-ndv,5.);
@@ -182,7 +207,7 @@ vec3 oceanClose(vec3 w,float facing){
  vec3 skyCol=mix(vec3(.38,.61,.79),vec3(.036,.19,.39),smoothstep(.0,.82,reflected.y));
  float haze=pow(sat(dot(reflected,sunDir)),16.);
  skyCol+=vec3(.49,.63,.70)*haze;
- float glitter=pow(sat(dot(reflected,sunDir)),1250.);
+ float glitter=pow(sat(dot(reflected,sunDir)),mix(1250.,150.,blur))*(1.-.92*blur);
  float direct=pow(sat(dot(reflected,sunDir)),125.);
  vec3 body=mix(vec3(.003,.033,.089),vec3(.006,.172,.254),sat(.36+swell.z*.58+chop.z*.30+gradient.y*1.1));
  body+=vec3(.004,.031,.029)*gust;
@@ -192,13 +217,49 @@ vec3 oceanClose(vec3 w,float facing){
  ocean=mix(ocean,vec3(.59,.82,.85),white*.73);
  // Distance haze is a grazing-angle effect. A radial tint centered on the
  // station would leave a dark bullseye in a straight-down regional view.
- ocean*=mix(1.,mix(.63,1.,smoothstep(-1.,.6,-p.y)),dig);
  ocean=mix(ocean,vec3(.28,.47,.59),.35*smoothstep(1.8,8.,length(p))*(1.-smoothstep(.30,.78,facing)));
  float d=max(abs(p.x)-1.30,-p.y-1.12);
  ocean+=dig*vec3(.14,.39,.44)*exp(-abs(d)*290.);
+
  ocean+=dig*vec3(.027,.078,.09)*exp(-abs(d)*44.);
- return ocean;
+ float veil=pow(sat(dot(reflect(-v,w),sunDir)),9.);
+ float fire=pow(sat(dot(reflected,sunDir)),38.);
+ float lace=smoothstep(.07,.46,swell.z*.74+chop.z*.38+gradient.y*1.6);
+ vec3 blue=vec3(.002,.022,.063)+vec3(.0,.154,.235)*sat(.27+gradient.y*1.85+swell.z*.72+gust*.22);
+ blue+=vec3(.003,.136,.146)*lace*(.22+gust)*(.75+.55*bend.y);
+ vec3 reflectionSky=mix(vec3(.035,.24,.41),vec3(.19,.52,.75),pow(1.-sat(reflected.y),4.));
+ reflectionSky=mix(reflectionSky,vec3(1.15,.575,.285),haze*.74);
+ vec3 lit=blue*(1.-fresnel)+reflectionSky*sqrt(fresnel)*.93;
+ lit+=vec3(1.,.64,.29)*(.56*direct+1.74*glitter+.14*fire);
+ lit+=vec3(.99,.43,.14)*veil*(.09+.16*haze)+vec3(.48,.86,.91)*white;
+ lit+=vec3(.14,.074,.045)*pow(1.-sat(facing),4.);
+ // Keep the water lit behind the cut. Use a soft knee for bright glints
+ // so the gold reflection retains detail without dimming the entire surface.
+ float opening=smoothstep(.03,.84,dig);
+ lit+=vec3(0.,.029,.087)*opening*(1.-haze)*(1.-fresnel);
+ float peak=max(lit.r,max(lit.g,lit.b));
+ float excess=max(0.,peak-.82);
+ lit*=1.-opening*excess*excess/(max(peak,.82)*(.45+excess));
+ float lip=exp(-abs(d)*68.)*smoothstep(.04,.6,dig);
+ return mix(ocean,lit,.94)+lip*vec3(.09,.26,.28);
 }
+#ifdef FULL_SPHERE
+// Procedural cloud shading only. The scientific grid uses its own texture.
+float vapor(vec3 p){
+ float z=floor(p.z),t=fract(p.z);
+ vec2 u=p.xy+z*vec2(37.,19.);
+ return mix(noise(u),noise(u+vec2(37.,19.)),t*t*(3.-2.*t));
+}
+float cloudDensity(vec3 q){
+ vec3 p=q*vec3(5.,8.,5.);
+ float a=vapor(p*.52);
+ p+=vec3(1.6*a,1.65*vapor(p*.63+32.),1.4*a);
+ p+=.42*vec3(vapor(p*2.),vapor(p*2.+8.),vapor(p*2.+17.));
+ float f=0.,amp=.43;
+ for(int j=0;j<6;j++){ f+=amp*vapor(p);amp*=.59;p=p.yzx*2.13+11.; }
+ return f;
+}
+#endif
 float elev(vec2 uv,float lod){return textureLod(earth,uv,lod).r*255.;}
 void main(){
 #ifdef FULL_SPHERE
@@ -220,12 +281,13 @@ void main(){
  vec3 w=normalize(n);
 #endif
  float morph=smoothstep(5.,33.,R);
- if(dig>0.&&w.z*R>mix(24.,1.12,smoothstep(.0,.46,dig)))discard;
  if(morph>=1.){
    vec2 p=w.xz*R;
    float nearSide=smoothstep(.12,.75,-p.x*rot[2][0]);
    float frontFade=smoothstep(.42-.92*nearSide,1.12-.80*nearSide,p.y);
-   float alpha=1.-frontFade*smoothstep(.0,.46,dig);
+   float retreat=smoothstep(.005,.69,dig);
+   float feather=smoothstep(-.23,1.4,p.y+.09*waveSlope.x);
+   float alpha=1.-mix(feather,frontFade,retreat)*retreat;
    color=vec4(oceanClose(w,facing),alpha);
    return;
  }
@@ -276,7 +338,27 @@ void main(){
  land*=.77+.63*shade;
  vec3 col=mix(ocean,land,smoothstep(159.,161.,h));
  col+=oceanBed?vec3(.065,.089,.074)*gauss((h-159.)/2.3):vec3(.022,.038,.039)*gauss((h-159.)/.95);
- col*=.46+.63*sqrt(daylight);
+
+ float sunlight=smoothstep(-.34,.91,dot(normal,normalize(vec3(-.84,.56,.45))));
+ col*=mix(vec3(.14,.24,.45),vec3(1.32,1.25,1.10),sunlight);
+ col+=vec3(.01,.21,.21)*smoothstep(131.,159.,h)*(1.-smoothstep(159.,161.,h))*sunlight;
+ col+=vec3(.03,.29,.61)*pow(1.-sat(facing),2.4)*sunlight;
+ col+=vec3(.97,.56,.24)*pow(gloss,3.)*(1.-smoothstep(159.,161.,h))*.41;
+
+#ifdef FULL_SPHERE
+ if(R<12. && !oceanBed && geoSelection.y<=0.){
+   float longitude=site.y*PI/180.;
+   vec3 globe=vec3(g.x*cos(longitude)+g.z*sin(longitude),g.y,g.z*cos(longitude)-g.x*sin(longitude));
+   float density=cloudDensity(globe);
+   float cloud=smoothstep(.49,.65,density)*(1.-smoothstep(4.,12.,R));
+   float sun=sat(dot(normal,normalize(vec3(-.86,.55,.5))));
+   float relief=clamp((dFdy(density)-dFdx(density))*1.55,-.13,.14);
+   vec3 cloudColor=mix(vec3(.15,.25,.43),vec3(1.,.97,.89),sqrt(sun))+relief;
+   col*=1.-.24*smoothstep(.44,.56,density)*(1.-smoothstep(4.,12.,R));
+   col=mix(col,cloudColor,.88*cloud);
+   col+=vec3(.055,.24,.49)*pow(1.-sat(facing),1.6)*(.35+.65*sun);
+ }
+#endif
  float limb=1.-sat(facing);
  col=mix(col,vec3(.064,.322,.59),pow(limb,3.)*(.47+.4*daylight));
  col+=vec3(.11,.37,.58)*pow(limb,10.)*(.45+.55*daylight);
@@ -331,29 +413,33 @@ void main(){
  float iso=1.-smoothstep(.004,max(.025,fwidth(bands)*25.),line);
  float glow=exp(-line*13.);
  float c=sin(bands*520.)*.021+sin(bands*219.)*.03;
- vec3 col=heat(t)*(.69+c+.21*wisps+.125*beam);
+ vec3 col=heat(t)*(.845+c+.055*wisps+.024*beam);
 
  col+=mix(vec3(.034,.18,.27),vec3(.37,.265,.135),t)*flags.y*(.5*glow+iso*.57)*exp(-z*1.45);
- col+=vec3(.064,.22,.28)*max(0.,beam-.44)*exp(-d*2.);
+ col+=vec3(.009,.035,.046)*max(0.,beam-.44)*exp(-d*2.);
  col+=vec3(.02,.10,.14)*gauss((d-.52)*4.)*smoothstep(.1,.75,x);
  col+=vec3(.08,.092,.08)*wisps*exp(-d*4.);
  col=mix(col,vec3(.005,.053,.125),smoothstep(.49,1.,d)*.85);
- if(measured&&obs.g<.99){
-   col=vec3(.006,.042,.101)+vec3(.003,.042,.056)*(wisps+.16*beam);
-   col*=1.-.48*smoothstep(.42,1.,d);
- }
+ // The observation mask must stay distinct from even the coldest level.
+ // No heat-map colour or interpolated bands across a missing interval.
+ bool gap=measured&&obs.g<.99;
+ if(gap)col=mix(vec3(.012,.096,.165),deepWater,smoothstep(.3,1.,d));
  if(compare)col+=vec3(.51,.81,.86)*gauss((x-.5)*430.);
- col+=vec3(.19,.29,.35)*exp(-d*60.);
- col+=vec3(.6,.85,.88)*exp(-d*530.);
+ col+=vec3(.06,.13,.15)*exp(-d*39.);
+ col+=vec3(.15,.23,.25)*exp(-d*530.);
  col*=.83+.17*smoothstep(0.,.11,min(x,1.-x));
  col*=1.-.4*exp(-abs(min(x,1.-x))*92.);
  float side=smoothstep(0.,.012,wing);
- float shadow=mix(.26,.23,step(.5,x));
+ float shadow=mix(.21,.18,step(.5,x));
  col*=1.-shadow*side;
- col*=.64+.36*smoothstep(.005,.16,min(abs(x),abs(1.-x)));
+ col*=.80+.20*smoothstep(.005,.14,min(abs(x),abs(1.-x))+wing);
  col*=1.-.36*smoothstep(.32,.94,wing);
  col+=vec3(.04,.085,.12)*exp(-wing*7.)*side;
- col*=1.-.64*smoothstep(.69,.91,d);
+
+ float shaftAxis=(x-.22-.13*d)/(1.+d*.42);
+ float shaft=noise(vec2(shaftAxis*38.,3.))+.52*noise(vec2(shaftAxis*96.,1.));
+ col+=vec3(.002,.021,.029)*(.19+max(0.,shaft-.56))*exp(-d*2.1)*smoothstep(.08,.31,d)*flags.y;
+ if(!gap)col*=1.-.24*smoothstep(.69,.91,d);
  col+=.009*(noise(gl_FragCoord.xy)-.5);
  if(modeBand.z>0.){
    float phase=2.*PI*((x-.5)*modeBand.z-playhead);
@@ -362,7 +448,7 @@ void main(){
    col=mix(col,vec3(.86,1.,1.),line*(1.-side)*step(.99,obs.g));
  }
  if(traceAnim.z>=0.)col+=vec3(.78,.87,.52)*gauss((d-traceAnim.z)*420.);
- col=mix(col,vec3(.003,.017,.046),smoothstep(.659,1.,wing));
+ col=mix(col,deepWater,smoothstep(.659,1.,wing));
  color=vec4(col,1.);
 }`
 
@@ -434,7 +520,7 @@ void main(){
    col=vec3(.013,.075,.135)+vec3(.025,.097,.107)*line;
    col*=smoothstep(0.,.18,1.-uv.y)*smoothstep(0.,.12,min(uv.x,1.-uv.x));
  }
- col+=vec3(.025,.093,.115)*max(0.,s-.42)*exp(-uv.y*2.0)*(1.-uv.y)*smoothstep(.0,.09,min(uv.x,1.-uv.x));
+ col+=vec3(.005,.018,.022)*max(0.,s-.42)*exp(-uv.y*2.0)*(1.-uv.y)*smoothstep(.0,.09,min(uv.x,1.-uv.x));
  color=vec4(col,smoothstep(.015,.39,dig));
 }`
 const bakeLighting=`
@@ -455,10 +541,12 @@ vec3 regional(vec2 p){
  float t=sat(1.-(z-seabed.y)/max(180.,seabed.z-seabed.y));
  vec3 tint=mix(vec3(.006,.059,.142),vec3(.042,.275,.412),smoothstep(.0,.65,t));
  tint=mix(tint,vec3(.31,.66,.698),smoothstep(.60,1.,t));
- vec3 rgb=tint*(.22+.84*key+.14*bounce)*(.69+.58*reliefShade);
+ vec3 rgb=tint*(.36+.86*key+.22*bounce)*(.77+.50*reliefShade);
  rgb+=vec3(.055,.145,.161)*pow(key,5.);
+ // Fill the shadow side without flattening the measured slopes or contours.
+ rgb=pow(rgb,vec3(1.06,.91,.87))+vec3(.002,.024,.047)*(1.-key);
  float sides=smoothstep(0.,.11,min(uv.x,1.-uv.x))*smoothstep(.0,.19,1.-uv.y);
- return mix(vec3(.003,.017,.046),rgb,sides*(.64+.36*smoothstep(.0,.12,uv.y)));
+ return mix(deepWater,rgb,sides*(.74+.26*smoothstep(.0,.12,uv.y)));
 }
 void main(){
  if(seabed.x==1.){color=vec4(regional(uv),1.);return;}
@@ -480,13 +568,13 @@ void main(){
  float h0=sat((h-.12)*1.23);
  vec3 a=mix(vec3(.025,.149,.254),vec3(.22,.51,.57),smoothstep(.06,.68,h0));
  a=mix(a,vec3(.64,.71,.68),smoothstep(.37,.81,h0));
- vec3 col=a*(.34+lit*.87)*occ+vec3(.01,.034,.063);
+ vec3 col=a*(.43+lit*.87)*occ+vec3(.01,.058,.092);
  col+=vec3(.023,.092,.126)*pow(lit,3.)*occ;
  col+=vec3(.07,.08,.06)*pow(max(0.,dot(normal,normalize(light+vec3(0.,.36,.94)))),12.)*h0;
  col+=vec3(.005,.055,.11)*exp(-uv.y*3.);
  col=mix(vec3(.003,.04,.10),col,smoothstep(0.,.22,uv.y)*.84+.16);
  float fade=smoothstep(.0,.235,1.-uv.y)*smoothstep(.0,.148,min(uv.x,1.-uv.x));
- col=mix(vec3(.003,.017,.046),col,fade);
+ col=mix(deepWater,col,fade);
  color=vec4(col,1.);
 }`
 const rayVS=`
@@ -511,13 +599,13 @@ const rayFS=`
 in vec2 val;in float along;in float pathKind;out vec4 color;
 void main(){
  float d=val.x;
- float intensity=gauss(d*1.9)*.13+gauss(d*6.)*.32+gauss(d*14.)*.7;
+ float intensity=gauss(d*2.8)*.032+gauss(d*6.)*.24+gauss(d*14.)*.7;
  float pulse=gauss((along-traceAnim.x)*56.);
  vec3 tint=pathKind<.5?vec3(.035,.81,.94):pathKind<1.5?vec3(.065,.51,.91):
            pathKind<2.5?vec3(1.,.51,.09):pathKind<3.5?vec3(.71,.32,.98):vec3(.29,.88,.49);
  float head=gauss(d*3.2)*gauss((along-traceAnim.x)*164.);
- intensity*=.66+.28*smoothstep(-.02,.02,traceAnim.x-along)+2.1*pulse;
- color=vec4((tint*intensity+vec3(.36)*gauss(d*22.)+vec3(.86)*head)*val.y,1.);
+ intensity*=.66+.28*smoothstep(-.02,.02,traceAnim.x-along)+.48*pulse;
+ color=vec4((tint*intensity+vec3(.36)*gauss(d*22.)+vec3(.21)*head)*val.y,1.);
 }`
 const dotVS=`
 layout(location=0)in vec3 pos;layout(location=1)in vec2 attr;
@@ -545,7 +633,7 @@ void main(){
  float r=length(gl_PointCoord-.5)*2.;
  if(r>=1.)discard;
  vec3 c;
- if(kind==1.)c=vec3(.42,1.,1.)*(gauss(r*2.)*.24+gauss(r*6.)*.99+gauss(r*12.)*2.);
+ if(kind==1.)c=vec3(.42,1.,1.)*(gauss(r*3.)*.035+gauss(r*8.)*.45+gauss(r*13.)*.8);
  else if(kind==2.)c=vec3(1.,.76,.20)*(gauss(r*2.)*.28+gauss(r*7.)*2.+gauss((r-.57)*31.)*.85);
  else if(kind==6.)c=vec3(.31,.37,.43)*gauss(r*2.);
  else if(kind==3.)c=vec3(.18,.92,.98)*(.7*gauss(r*2.)+gauss(r*6.)+gauss((r-.47)*16.)*.55);

@@ -83,6 +83,9 @@ def playback(page):
 
 def ocean_view(page):
     page.wait_for_function('level === 0 && !viewDirty')
+    # Freeze the longitude while comparing projections across both base maps.
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function('reduced.matches && !viewDirty && !canSpin()')
     surface, bed = [page.locator('[data-act=' + k + ']') for k in ('surface', 'seabed')]
     expect(surface).to_have_attribute('aria-pressed', 'true')
     local_bed = page.get_by_role('checkbox', name='局部海床')
@@ -101,7 +104,39 @@ def ocean_view(page):
         expect(local_bed).not_to_be_checked()
     local_bed.check()
     expect(surface).to_have_attribute('aria-pressed', 'true')
+    page.emulate_media(reduced_motion='no-preference')
+    page.wait_for_function('canSpin() && !viewDirty')
     print('Surface and seafloor retain camera and markers', flush=True)
+
+
+def rotation(page):
+    mouse = page.mouse
+    rect = page.locator('canvas').first.bounding_box()
+    x, y = rect['x'] + rect['width'] / 2, rect['y'] + rect['height'] / 2
+    mouse.move(rect['x'] + 12, y)
+    page.wait_for_function("!pinsVisible && label.style.opacity === '0' && targets.length")
+    page.locator('canvas').first.press('Enter')
+    expect(page.locator('#nearForm')).to_be_visible()
+    page.keyboard.press('Escape')
+    page.wait_for_function('pinsVisible && document.activeElement === canvas')
+    lat = page.evaluate('globeLat')
+    mouse.move(x, y)
+    page.wait_for_function("pinsVisible && label.style.opacity === '1'")
+    before = page.evaluate('globeYaw')
+    mouse.down()
+    page.wait_for_function('a => globeYaw > a + .002 && canSpin()', arg=before, timeout=1500)
+    assert page.evaluate('globeLat') == lat
+    mouse.move(x + 24, y)
+    page.wait_for_function('!canSpin() && !viewDirty')
+    held = page.evaluate('globeYaw')
+    page.wait_for_timeout(150)
+    assert page.evaluate('globeYaw') == held
+    mouse.up()
+    page.wait_for_function('a => canSpin() && globeYaw > a', arg=held, timeout=600)
+    mouse.move(1, 1)
+    page.wait_for_function("!pinsVisible && label.style.opacity === '0'")
+    page.click('[data-act=reset]')
+    print('Eastward rotation, pointer reveal, drag pause and release passed', flush=True)
 
 
 def globe(page):
@@ -109,6 +144,7 @@ def globe(page):
     select('#station', '1')
     click('[data-act=globe]')
     ocean_view(page)
+    rotation(page)
     x, y = marker(page, 9)
     mouse.down()
     mouse.move(x + 47, y + 26, steps=10)

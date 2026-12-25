@@ -12,20 +12,31 @@ from languages import english
 def globe(page, touch=False):
     page.click('[data-act=globe]')
     page.wait_for_function('canSearchGlobe() && !viewDirty && extraPins.length > 0')
-    x, y, lon, lat = page.evaluate("""() => {
+    x, y = page.evaluate("""() => {
         const r = canvas.getBoundingClientRect()
         for(const dx of [0,42,-42,82,-82]){
             const x = Math.floor(r.left+r.width/2)+dx, y = Math.floor(r.top+r.height/2)
             if(targets.every(t=>Math.hypot(t.x+r.left-x,t.y+r.top-y)>28)){
-                const p=globePoint(x-r.left,y-r.top)
-                return [x,y,p.lon,p.lat]
+                return [x,y]
             }
         }
     }""")
+    # The globe can rotate between choosing a screen pixel and releasing it.
+    # Check the selected position on the actual release frame.
+    point = page.evaluate_handle("""() => {
+        const hit={}
+        canvas.addEventListener('pointerup',e=>{
+            const r=canvas.getBoundingClientRect()
+            Object.assign(hit,globePoint(e.clientX-r.left,e.clientY-r.top))
+        },{capture:true,once:true})
+        return hit
+    }""")
     (page.touchscreen.tap if touch else page.mouse.click)(x, y)
+    hit = point.json_value()
+    point.dispose()
     page.wait_for_selector('#nearForm', timeout=5000)
-    assert abs(float(page.input_value('#nearLon'))-lon)<.01
-    assert abs(float(page.input_value('#nearLat'))-lat)<.01
+    assert abs(float(page.input_value('#nearLon'))-hit['lon'])<.00001
+    assert abs(float(page.input_value('#nearLat'))-hit['lat'])<.00001
 
 
 def query(page, lon=180, lat=0, radius=100):

@@ -187,6 +187,19 @@ let skyP,fullP,globeP,lidP,waterP,floorP,rayP,dotP,sphere,wall,mesh,lines,dots
 // the float, keeping the sphere center on the optical axis throughout orbit.
 let siteLon=-133.408,siteLat=-32.436*Math.PI/180,defaultLat=siteLat+.22
 let globeYaw=0,globeLat=defaultLat
+let spinLast=null,earthDrag=null
+function canSpin(){
+  return flight<.48 && level===targetLevel && !animation && !focusFlight &&
+    earthDrag===null && !reduced.matches && !document.hidden
+}
+function turnEarth(now){
+  const dt=spinLast===null?0:clamp(now-spinLast,0,100)
+  spinLast=now
+  // One eastward turn in four minutes, independent of wave and chart playback.
+  // Only wrap at full orbit: view() scales yaw during the approach.
+  globeYaw+=dt*2*Math.PI/240000
+  if(flight<=.05&&globeYaw>Math.PI)globeYaw-=2*Math.PI
+}
 function view(){
   radius=2.05*Math.pow(localRadius/2.05,flight)
   const tilt=smooth((flight-.52)/.48)
@@ -255,10 +268,11 @@ function render(now=performance.now(),updateUI=true){
     lastWaveTime=now
   }else lastWaveTime=null
   gl.viewport(0,0,w,h)
-  gl.clearColor(.003,.017,.046,1)
+  // Match the exposed edges of the section, including views without a sky pass.
+  gl.clearColor(.003,.017+.030*dig,.046+.054*dig,1)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null)
-  if(flight<.995||extent[1]>2.){use(skyP);gl.drawArrays(gl.TRIANGLES,0,3)}
+  if(flight<.995||extent[1]>2.||pitch<.38){use(skyP);gl.drawArrays(gl.TRIANGLES,0,3)}
   const distant=radius<=35
   if(distant){
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -268,8 +282,8 @@ function render(now=performance.now(),updateUI=true){
     gl.disable(gl.BLEND)
   }else GeoGrid.hide()
   gl.enable(gl.DEPTH_TEST)
-  if(!dig&&!distant){use(globeP);sphere()}
-  if(dig>0){use(waterP);wall()}
+  if(dig<=.004&&!distant){use(globeP);sphere()}
+  if(dig>.004){use(waterP);wall()}
   if(!distant&&dig<.39){
     use(lidP);mesh()
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -280,30 +294,41 @@ function render(now=performance.now(),updateUI=true){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false)
   if(dig>.68&&scene.rays&&sample.rays.length){use(rayP);lines()}
   if(trackLine&&dig>.68){use(routeP);trackLine()}
-  use(dotP);dots()
-  if(isArrival()&&scene.rays&&dig>.68)receiverPoint()
-  if(trackLine&&dig>.68)tipPoint()
-  if(sitePoints&&flight<.52)sitePoints()
-  if(dig){
+  const pins=showGlobePins()
+  if(pins){
+    use(dotP);dots()
+    if(sitePoints&&flight<.52)sitePoints()
+    if(isArrival()&&scene.rays&&dig>.68)receiverPoint()
+    if(trackLine&&dig>.68)tipPoint()
+  }
+  if(dig>.004){
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
     use(globeP);sphere()
   }
   gl.depthMask(true);gl.disable(gl.BLEND)
   drawMotion()
-  if(!updateUI)return
+  if(!updateUI&&flight>=.52)return
+  // Hit testing follows the visible frame, even before the first touch.
   projectSites()
   const q=1-offset[2]/6.8
   const px=((offset[0]/q+shift[0])/extent[0]+1)*stageW*.5
   const py=(1-(offset[1]/q+shift[1])/extent[1])*stageH*.5
   const visible=matrix[5]*(6.8-offset[2])-matrix[3]*offset[0]-matrix[4]*offset[1]>0
-  const show=visible&&dig<=.01&&py>=55&&py<stageH-40&&px>=0&&px<=stageW-174
+  const show=pins&&visible&&dig<=.01&&py>=55&&py<stageH-40&&px>=0&&px<=stageW-174
   if(show)label.style.transform='translate('+(px+33)+'px,'+(py-31)+'px)'
-  label.style.opacity=show?'1':'0'
+  const opacity=show?'1':'0'
+  if(label.style.opacity!==opacity)label.style.opacity=opacity
+  if(!updateUI&&pins===pinsVisible)return
+  pinsVisible=pins
   document.body.classList.toggle('local',dig>.01)
   window.syncView?.()
   // Anchor the depth scale on the side wall at the same cross-track coordinate as the source.
   const side=yaw>0?1:-1
   const drawScale=dig>.985&&Math.abs(yaw)>.17&&pitch<.91&&stageW>700
+  if(!drawScale){
+    for(const e of depths)if(!e.hidden)e.hidden=true
+    return
+  }
   for(let i=0;i<depths.length;i++){
     const tick=i*depthTick()
     const e=depths[i],r=localRadius-.00025*tick*soundDepthScale
@@ -315,7 +340,7 @@ function render(now=performance.now(),updateUI=true){
     const d=1-(matrix[2]*x+matrix[5]*y+matrix[8]*z)/6.8
     const sx=stageW*.5*(1+((matrix[0]*x+matrix[6]*z)/d+shift[0])/extent[0])
     const sy=stageH*.5*(1-((matrix[1]*x+matrix[4]*y+matrix[7]*z)/d+shift[1])/extent[1])
-    e.hidden=!drawScale||tick>depthOnWall(side)+.0001||sy<70||sy>stageH-74||sx<92||sx>stageW-92
+    e.hidden=tick>depthOnWall(side)+.0001||sy<70||sy>stageH-74||sx<92||sx>stageW-92
     if(!e.hidden){
       e.className=side<0?'depth left':'depth right'
       e.style.transform='translate('+sx+'px,'+sy+'px) translate('+(side<0?'-100%':'0')+',-50%)'
@@ -328,18 +353,19 @@ const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 // During the regional part a wheel changes the optics, not the depth factor.
 function setLevel(l){
   level=clamp(l,0,1.90)
-  if(level>=.78){flight=1;dig=1;zoom=level;return}
+  if(level>=1){flight=1;dig=1;zoom=level;return}
   flight=smooth(level/.57)
-  dig=smooth((level-.57)/.21)
-  zoom=.655+.125*flight
+  dig=smooth((level-.58)/.32)
+  const k=clamp((level-.54)/.46,0,1)
+  zoom=.655+.125*flight+.22*k*k*(.91+.09*k)
 }
 function reveal(){
   if(reduced.matches){render();document.body.dataset.settled='1';return}
   let start=0
   function tick(now){
     if(!start)start=now
-    const t=(now-start)/5300
-    setLevel(.57*smooth((t-.08)/.49)+.21*smooth((t-.57)/.27)+.22*smooth((t-.84)/.16))
+    const t=(now-start)/6300
+    setLevel(.52*smooth((t-.06)/.46)+.48*smooth((t-.37)/.63))
     render(now)
     if(t<1)animation=requestAnimationFrame(tick)
     else {animation=0;document.body.dataset.settled='1';schedule()}
@@ -358,24 +384,28 @@ function finishReveal(){
 // While the camera is still the HTML scale and labels need no updates.
 let lastFrame=null,slow=0,viewDirty=false,nextWave=0
 function schedule(){
-  if(!animation&&!renderPending&&!document.hidden&&!gl.isContextLost()&&(viewDirty||level!==targetLevel||moving()))
+  if(!animation&&!renderPending&&!document.hidden&&!gl.isContextLost()&&(viewDirty||level!==targetLevel||moving()||canSpin()))
     renderPending=requestAnimationFrame(drawFrame)
 }
 function drawFrame(now){
   renderPending=0
   if(document.hidden||gl.isContextLost())return
+  const spinning=canSpin()
+  if(!spinning)spinLast=null
   if(focusFlight)centerPicked(now)
   else if(level!==targetLevel){
     const dt=lastFrame===null||now-lastFrame>60?16.67:clamp(now-lastFrame,1,34)
     const delta=targetLevel-level
     const turn=Math.hypot(globeYaw,globeLat-siteLat)
-    const speed=level<.30 ? .90/(1+1.55*turn) : level<.57 ? .40 : 1.65
+    const speed=level<.30 ? .90/(1+1.55*turn) :
+      .40-.19*smooth((level-.36)/.18)+.34*smooth((level-.82)/.18)+1.1*smooth((level-1)/.3)
     const limit=speed*dt*.001
-    const step=clamp(delta*(1-Math.exp(-dt/48)),-limit,limit)
+    const step=clamp(delta*(1-Math.exp(-dt/105)),-limit,limit)
     setLevel(Math.abs(delta)<.0005?targetLevel:level+step)
     viewDirty=true
   }
   if(viewDirty||now>=nextWave-1){
+    if(spinning)turnEarth(now)
     if(viewDirty&&lastFrame!==null&&level===targetLevel){
       const dt=now-lastFrame
       if(dt>23&&dt<120)slow++
@@ -383,7 +413,7 @@ function drawFrame(now){
       if(slow>=3&&scale>.68){scale=Math.max(.66,scale*.81);slow=0}
     }
     // Once the distant globe is at rest, only advance the HTML chart cursor.
-    if(!viewDirty&&radius<=5&&scene.animateChart){
+    if(!viewDirty&&!spinning&&radius<=5&&scene.animateChart){
       if(lastWaveTime!==null)window.advance?.(clamp(now-lastWaveTime,0,80)*.001*scene.speed,now)
       lastWaveTime=now
       drawMotion()
@@ -407,12 +437,21 @@ function redraw(){
 function suspendSurface(){
   if(renderPending)cancelAnimationFrame(renderPending)
   renderPending=0
-  lastFrame=lastWaveTime=null
+  lastFrame=lastWaveTime=spinLast=null
   nextWave=0
 }
 function interact(){
   let pinch=0,tap=null
   const active=new Map()
+  function release(e){
+    if(!active.delete(e.pointerId))return
+    if(e.pointerType==='touch'||e.type!=='pointerup')clearGlobePointer()
+    if(earthDrag===e.pointerId){
+      earthDrag=null
+      spinLast=performance.now()
+      schedule()
+    }
+  }
   function reset(){
     targetLevel=1;setLevel(1);yaw=-.30;pitch=.415
     globeYaw=0;globeLat=defaultLat;redraw()
@@ -440,11 +479,13 @@ function interact(){
   }
   canvas.onpointerdown=e=>{
     finishReveal();interruptFocus()
+    trackGlobePointer(e)
     tap=!active.size&&e.button===0&&(targets.length||canSearchGlobe())?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
     active.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId)
     if(active.size===2)pinch=distance()
   }
   canvas.onpointermove=e=>{
+    trackGlobePointer(e)
     if(!active.has(e.pointerId)){if(!active.size)hoverSite(e);return}
     if(tap){
       if(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<(e.pointerType==='touch'?8:4))return
@@ -456,17 +497,24 @@ function interact(){
     else if(flight<.52){
       // One pixel of drag near the center moves the visible surface one pixel.
       // Longitude circles contract at high latitudes. Limit the gain at the poles.
+      if(e.clientX!==x||e.clientY!==y)earthDrag=e.pointerId
       const gain=2*extent[1]/(stageH*radius)
       orbit((e.clientX-x)*gain/Math.max(.42,Math.cos(globeLat)),(e.clientY-y)*gain)
     }else orbit((e.clientX-x)/stageW*1.9,(e.clientY-y)/stageH*1.24)
   }
-  canvas.onpointerleave=clearPin
+  canvas.onpointerenter=trackGlobePointer
+  canvas.onpointerleave=clearGlobePointer
+  // Keyboard focus can persist after a drag. The next pointer event takes over.
+  canvas.onfocus=()=>{keyboardPins=canvas.matches(':focus-visible')}
+  canvas.onblur=()=>{keyboardPins=false}
+  canvas.onkeydown=()=>{keyboardPins=true}
+  window.addEventListener('blur',clearGlobePointer)
   canvas.onlostpointercapture=canvas.onpointercancel=e=>{
-    active.delete(e.pointerId)
+    release(e)
     if(tap?.id===e.pointerId)tap=null
   }
   canvas.onpointerup=e=>{
-    active.delete(e.pointerId)
+    release(e)
     if(tap?.id!==e.pointerId)return
     tap=null
     const hits=hitSites(e)
