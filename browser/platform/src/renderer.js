@@ -600,7 +600,7 @@ async function start(){
   const [waveP,reliefP,lightP,...rest]=programs.map(ready)
   ;[skyP,fullP,globeP,lidP,waterP,floorP,rayP,dotP,routeP]=rest
   bake(waveP,2,1024,1024);bake(reliefP,4,2048,1024);initSceneData(lightP)
-  sphere=grid(768,384,true);wall=grid(768,8);mesh=grid(384,192)
+  sphere=grid(surfaceColumns,surfaceRows,true);wall=grid(768,8);mesh=grid(384,192)
   receiverPoint=geometry([0,0,0,49,5],[3,2],gl.POINTS)
   lines=traces();dots=markers();tipPoint=geometry([0,0,0,45,4],[3,2],gl.POINTS)
   scene.source=sample.rays[0]?.points[0][1]||1000

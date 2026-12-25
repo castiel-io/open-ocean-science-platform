@@ -47,23 +47,42 @@ vec3 floorPoint(vec2 uv){
 // The surface mesh, opaque cap and three exposed water edges must sample
 // exactly the same displacement. x = elevation, yz = horizontal derivatives.
 // Wave sizes and rates are visual cues, independent of the measured profile.
-vec3 waveMode(vec2 p,vec2 k,float amp,float phase){
+vec3 waveMode(vec2 p,vec2 cell,vec2 k,float amp,float phase){
+ // Fade the second harmonic first, then the fundamental before a mesh
+ // interval spans half a wavelength. Use the same weights for height and slope.
+ vec2 stepPhase=abs(k)*cell;
+ float span=max(stepPhase.x,stepPhase.y);
+ float sharp=.12*(1.-smoothstep(.65,1.55,span));
+ amp*=1.-smoothstep(1.20,3.10,span);
  float a=dot(k,p)+phase-.165*sqrt(length(k))*seaTime;
  float s=sin(a);
- return amp*vec3(s+.12*(s*s-.5),k*cos(a)*(1.+.24*s));
+ return amp*vec3(s+sharp*(s*s-.5),k*cos(a)*(1.+2.*sharp*s));
 }
-vec3 waveAt(vec3 n){
+vec3 waveAt(vec3 n,vec2 cell){
  if(R<35.)return vec3(0.);
- vec2 p=n.xz*318.55/waveSettings.y;
- vec3 h=waveMode(p,vec2( 4.3,12.8),.00265,1.26)
-       +waveMode(p,vec2(-2.9,17.7),.00188,4.30)
-       +waveMode(p,vec2(10.1,18.2),.00155,2.66)
-       +waveMode(p,vec2(-16.8,9.8),.00110,2.28)
-       +waveMode(p,vec2( 5.2,30.7),.00085,5.61)
-       +waveMode(p,vec2(-11.7,37.1),.00061,3.51)
-       +waveMode(p,vec2(22.8,32.6),.00048,1.81);
+ float frequency=318.55/waveSettings.y;
+ vec2 p=n.xz*frequency;
+ // Let long crests turn with the swell instead of crossing the entire
+ // viewport in parallel rows. Carry the bend through to the surface normal.
+ const vec2 a=vec2(3.4,-1.7),b=vec2(-6.1,-2.3);
+ vec2 phase=vec2(dot(a,p),dot(b,p))+vec2(.12,-.17)*seaTime;
+ vec2 bend=vec2(.085,.037);
+ p.y+=dot(bend,sin(phase));
+ vec2 d=bend*cos(phase);
+ vec2 gradient=a*d.x+b*d.y;
+ cell*=frequency;
+ cell.y+=dot(abs(gradient),cell);
+ vec3 h=waveMode(p,cell,vec2( 4.3,12.8),.00265,1.26)
+       +waveMode(p,cell,vec2(-2.9,17.7),.00188,4.30)
+       +waveMode(p,cell,vec2(10.1,18.2),.00155,2.66)
+       +waveMode(p,cell,vec2(-16.8,9.8),.00110,2.28)
+       +waveMode(p,cell,vec2( 5.2,30.7),.00085,5.61)
+       +waveMode(p,cell,vec2(-11.7,37.1),.00061,3.51)
+       +waveMode(p,cell,vec2(22.8,32.6),.00048,1.81);
+ h.yz+=h.z*gradient;
  return h*waveSettings.x*smoothstep(35.,145.,R);
 }
+vec3 waveAt(vec3 n){return waveAt(n,vec2(0.));}
 vec3 camera(vec3 p){return rot*(p-pivot)+offset;}
 vec4 project(vec3 p){
  vec3 v=camera(p);float w=1.-v.z/CAMERA;
@@ -144,6 +163,7 @@ void main(){
  }
  color=vec4(slope*.58+.5,.5+height*.69,1.);
 }`
+const surfaceColumns=768,surfaceRows=384
 const globeVS=`
 layout(location=0)in vec2 st;
 out vec3 n;out float facing;out vec2 waveSlope;
@@ -155,15 +175,23 @@ void main(){
  float b=max(0.,abs(u)*2.-1.);
  float reach=min(1.570796,mix(23.,66.,smoothstep(2.,3.6,extent.y))/R);
  // Keep the same boundary vertices but resolve crests near the cut more densely.
- float concentrate=smoothstep(10.,85.,R);
- b=mix(b,b*(.055+.945*b),concentrate);
- float theta=angle+sign(u)*b*(reach-W);
+ float concentrate=.945*smoothstep(10.,85.,R);
  float back=max(0.,1.-st.y/.375);
- back=mix(back,back*(.055+.945*back),concentrate);
+ float front=max(0.,(st.y-.875)*8.);
+ // Differentiate the quadratic spacing on each patch. Keep zero at the
+ // shared rim so the cap, walls and surface use exactly the same wave.
+ const vec2 grid=vec2(${surfaceColumns}.,${surfaceRows}.);
+ vec2 cell=(1.+concentrate*(2.*vec2(b,back+front)-1.))/grid;
+ cell.x*=b>0. ? (reach-W)/.25 : 0.;
+ cell.y*=(reach-FRONT)*(back>0. ? 1./.375 : front>0. ? 1./.125 : 0.);
+ b=mix(b,b*b,concentrate);
+ float theta=angle+sign(u)*b*(reach-W);
+ back=mix(back,back*back,concentrate);
+ front=mix(front,front*front,concentrate);
  float phi=st.y<=.375?mix(a,-reach,back):
-         st.y<=.875?mix(a,FRONT,(st.y-.375)*2.):mix(FRONT,reach,(st.y-.875)*8.);
+         st.y<=.875?mix(a,FRONT,(st.y-.375)*2.):mix(FRONT,reach,front);
  n=(shell(theta,phi,R)-vec3(0.,CY,0.))/R;
- vec3 h=waveAt(n);
+ vec3 h=waveAt(n,cell);
  h*=1.-smoothstep(3.1,12.,length(n.xz)*R);
  waveSlope=h.yz;
  vec3 p=n*R+vec3(0.,CY+h.x,0.);
@@ -188,10 +216,13 @@ vec3 oceanClose(vec3 w,float facing){
  const mat2 crossWind=mat2(.7934,-.6088,.6088,.7934);
  vec2 current=p-vec2(.008,.029)*seaTime;
  vec2 bend=vec2(noise(current*1.36+13.7),noise(current*.89+19.3))-.5;
- vec2 q=wind*(p+.116*bend), r=crossWind*(p-.102*bend.yx);
+ vec2 q=wind*(p+.19*bend), r=crossWind*(p-.16*bend.yx);
  float spread=max(length(dFdx(p)),length(dFdy(p)));
  float blur=max(smoothstep(3.6,13.,length(p)),smoothstep(.042,.20,spread));
- float bias=.32*blur;
+ // At oblique angles a pixel spans several short ripples. Soften the
+ // wind-aligned reflection and retain the crossing texture in that footprint.
+ float unresolved=smoothstep(.005,.026,spread);
+ float bias=.32*blur+.30*unresolved;
  vec3 swell=texture(waves,q*.69+wind*waveSlope*.104-vec2(.004,.034)*seaTime,bias).rgb-.5;
  vec3 crossSea=texture(waves,r*1.23-vec2(-.004,.052)*seaTime+.41,bias).rgb-.5;
  vec2 drift=vec2(.006,.091)*seaTime;
@@ -199,8 +230,8 @@ vec3 oceanClose(vec3 w,float facing){
  vec3 ripple=texture(waves,r*6.4-vec2(.012,.130)*seaTime+.064*crossSea.xy,bias).rgb-.5;
  float gust=noise(wind*current*vec2(1.6,3.3)+.13);
  float roughness=.34+1.05*gust;
- vec2 slope=waveSlope+(swell.xy*.154+chop.xy*(.178*roughness))*wind
-                     +(crossSea.xy*.12+ripple.xy*(.152*roughness))*crossWind;
+ vec2 slope=waveSlope*(1.-.46*unresolved)+(swell.xy*.154+chop.xy*(.178*roughness))*wind
+                     +(crossSea.xy*(.12+.046*unresolved)+ripple.xy*(.152*roughness))*crossWind;
  slope*=1.-.62*blur;
  vec3 N=normalize(w-vec3(slope.x,0.,slope.y));
  float ndv=sat(dot(N,v));
@@ -212,7 +243,10 @@ vec3 oceanClose(vec3 w,float facing){
  float y=reflected.y;
  float horizon=pow(1.-sat(abs(y)),4.);
  vec3 sky=mix(vec3(.042,.194,.427),vec3(.32,.66,.954),horizon);
- float band=gauss((y-.083)/(.046+.092*blur));
+ // Conserve the horizon band's integral when its reflection falls below a pixel.
+ float width=.046+.092*blur;
+ float filtered=width+.069*unresolved;
+ float band=gauss((y-.083)/filtered)*(width/filtered);
  sky+=vec3(.54,.48,.34)*band*(1.-blur)*smoothstep(.07,.33,facing);
  vec3 environment=mix(vec3(.047,.271,.512),sky,smoothstep(-.22,.0,y));
  float crestHeight=.82*swell.z+.59*crossSea.z+.33*chop.z;
