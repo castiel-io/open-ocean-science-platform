@@ -344,20 +344,21 @@ void main(){
  // Lighting stays in view space as the map turns under it.
  vec3 normal=rot*w;
  vec3 light=normalize(vec3(-.66,.56,.88));
- vec3 eye=normalize(vec3(0.,0.,CAMERA)-camera(w*R+vec3(0.,CY,0.)));
  float daylight=sat(dot(normal,light));
- float gloss=pow(sat(dot(normal,normalize(eye+light))),25.);
+ float gloss=0.;
  float shade=dot(normalize(vec3(slope*.086,1.)),normalize(vec3(.7,.86,.57)));
  vec3 ocean;
  if(oceanBed){
+   // Matte relief: depth tint and slope shading, with no reflected sun.
    float shelf=smoothstep(20.,150.,h);
    ocean=mix(vec3(.007,.065,.177),vec3(.013,.232,.427),shelf);
    ocean+=vec3(.01,.159,.138)*smoothstep(112.,158.,h);
    ocean+=vec3(.05,.118,.07)*smoothstep(146.,161.,h);
    ocean*=.89+.23*shade;
-   ocean+=vec3(.082,.149,.182)*gloss;
  }else{
    // Broad open-water reflection. Only shallow coasts tint the surface.
+   vec3 eye=normalize(vec3(0.,0.,CAMERA)-camera(w*R+vec3(0.,CY,0.)));
+   gloss=pow(sat(dot(normal,normalize(eye+light))),25.);
    float tropics=1.-smoothstep(.16,.92,abs(g.y));
    ocean=mix(vec3(.024,.096,.193),vec3(.012,.143,.302),tropics);
    ocean+=vec3(.006,.033,.062)*daylight;
@@ -583,7 +584,6 @@ vec3 regional(vec2 p){
  vec3 tint=mix(vec3(.006,.059,.142),vec3(.042,.275,.412),smoothstep(.0,.65,t));
  tint=mix(tint,vec3(.31,.66,.698),smoothstep(.60,1.,t));
  vec3 rgb=tint*(.36+.86*key+.22*bounce)*(.77+.50*reliefShade);
- rgb+=vec3(.055,.145,.161)*pow(key,5.);
  // Fill the shadow side without flattening the measured slopes or contours.
  rgb=pow(rgb,vec3(1.06,.91,.87))+vec3(.002,.024,.047)*(1.-key);
  float sides=smoothstep(0.,.11,min(uv.x,1.-uv.x))*smoothstep(.0,.19,1.-uv.y);
@@ -610,8 +610,6 @@ void main(){
  vec3 a=mix(vec3(.025,.149,.254),vec3(.22,.51,.57),smoothstep(.06,.68,h0));
  a=mix(a,vec3(.64,.71,.68),smoothstep(.37,.81,h0));
  vec3 col=a*(.43+lit*.87)*occ+vec3(.01,.058,.092);
- col+=vec3(.023,.092,.126)*pow(lit,3.)*occ;
- col+=vec3(.07,.08,.06)*pow(max(0.,dot(normal,normalize(light+vec3(0.,.36,.94)))),12.)*h0;
  col+=vec3(.005,.055,.11)*exp(-uv.y*3.);
  col=mix(vec3(.003,.04,.10),col,smoothstep(0.,.22,uv.y)*.84+.16);
  float fade=smoothstep(.0,.235,1.-uv.y)*smoothstep(.0,.148,min(uv.x,1.-uv.x));
