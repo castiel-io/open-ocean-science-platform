@@ -42,6 +42,8 @@ jobs:
           chmod +x "$sdk"/bin/* "$sdk/bin/internal/tcc"
           export PATH="$sdk/bin:$PATH"
           export MOON_HOME="$sdk" MOON_TOOLCHAIN_ROOT="$sdk"
+          # moon package runs a separate check on the default Wasm target.
+          moon -C "$sdk/lib/core" bundle --warn-list -a --target wasm --frozen
           moon -C "$sdk/lib/core" bundle --warn-list -a --target wasm-gc --frozen
           moon -C "$sdk/lib/core" bundle --warn-list -a --target js --frozen
           echo "$sdk/bin" >> "$GITHUB_PATH"
