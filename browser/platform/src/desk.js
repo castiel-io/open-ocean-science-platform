@@ -54,8 +54,8 @@ function panel(){
     html+='<section>'+heading(mode[2],mode[1])+selectList('topic',mode[3].map(k=>[k,names[k]]),topic,'分析主题')+'</section>'
   }
   if(topic==='overview'||mode[0]==='argo'){
-    html+='<section>'+heading('layers','水体图层')+selectList('field',Object.keys(fields).map(k=>[k,fields[k][0]+'　'+fields[k][1]]),field,'水体图层')
-    html+=switcher('isolines','水层纹理',scene.isolines)+switcher('bed','海底地形',scene.bed)+'</section>'
+    html+='<section>'+heading('layers','剖面图层')+selectList('field',Object.keys(fields).map(k=>[k,fields[k][0]+'　'+fields[k][1]]),field,'剖面变量')
+    html+=switcher('isolines','水层纹理',scene.isolines)+switcher('bed','局部海床',scene.bed)+'</section>'
   }
   let defs=[],values={}
   if(hasRay()){

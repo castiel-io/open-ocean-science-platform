@@ -260,7 +260,7 @@ void main(){
    float tropics=1.-smoothstep(.16,.92,abs(g.y));
    ocean=mix(vec3(.024,.096,.193),vec3(.012,.143,.302),tropics);
    ocean+=vec3(.006,.033,.062)*daylight;
-   ocean+=vec3(.013,.198,.164)*smoothstep(149.,160.,h);
+   ocean+=vec3(.014,.163,.153)*smoothstep(156.,160.,h);
    // Break up the reflection with soft wind bands in Earth coordinates.
    vec2 band=vec2(g.x+.57*g.z,g.y+.09*g.z);
    float wind=noise(band*vec2(9.,26.))*.62+noise(band*vec2(23.,79.))*.38-.5;
@@ -275,7 +275,7 @@ void main(){
  land=mix(land,vec3(.817,.871,.905),smoothstep(216.,249.,h));
  land*=.77+.63*shade;
  vec3 col=mix(ocean,land,smoothstep(159.,161.,h));
- col+=vec3(.065,.089,.074)*gauss((h-159.)/2.3);
+ col+=oceanBed?vec3(.065,.089,.074)*gauss((h-159.)/2.3):vec3(.022,.038,.039)*gauss((h-159.)/.95);
  col*=.46+.63*sqrt(daylight);
  float limb=1.-sat(facing);
  col=mix(col,vec3(.064,.322,.59),pow(limb,3.)*(.47+.4*daylight));

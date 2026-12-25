@@ -85,6 +85,9 @@ def ocean_view(page):
     page.wait_for_function('level === 0 && !viewDirty')
     surface, bed = [page.locator('[data-act=' + k + ']') for k in ('surface', 'seabed')]
     expect(surface).to_have_attribute('aria-pressed', 'true')
+    local_bed = page.get_by_role('checkbox', name='局部海床')
+    local_bed.uncheck()
+    expect(surface).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('.transport')).to_be_hidden()
     expect(page.locator('#play')).to_be_hidden()
     assert page.evaluate("el('viewport').clientHeight === el('center').clientHeight")
@@ -95,6 +98,9 @@ def ocean_view(page):
         page.wait_for_function('bed => !viewDirty && gl.getUniform(fullP.p,fullP.oceanBed) === bed', arg=relief)
         expect(button).to_have_attribute('aria-pressed', 'true')
         assert page.evaluate(view) == original
+        expect(local_bed).not_to_be_checked()
+    local_bed.check()
+    expect(surface).to_have_attribute('aria-pressed', 'true')
     print('Surface and seafloor retain camera and markers', flush=True)
 
 
