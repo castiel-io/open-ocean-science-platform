@@ -176,7 +176,6 @@ out vec4 color;
 vec3 oceanClose(vec3 w,float facing){
  vec2 p=w.xz*318.55;
  vec3 v=normalize(transpose(rot)*(vec3(0.,0.,CAMERA)-offset)-(w-vec3(0.,1.,0.))*R);
- vec3 sunDir=normalize(vec3(-.47,.342,-.89));
  vec2 current=p-vec2(.014,.052)*seaTime;
  vec2 bend=vec2(noise(current*1.47+31.),noise(current*1.08+17.))-.5;
  vec2 q=mat2(.975,-.222,.222,.975)*(p+.105*bend)*1.52;
@@ -204,44 +203,29 @@ vec3 oceanClose(vec3 w,float facing){
  float ndv=sat(dot(N,v));
  float fresnel=.0204+.9796*pow(1.-ndv,5.);
  vec3 reflected=reflect(-v,N);
- vec3 skyCol=mix(vec3(.38,.61,.79),vec3(.036,.19,.39),smoothstep(.0,.82,reflected.y));
- float haze=pow(sat(dot(reflected,sunDir)),16.);
- skyCol+=vec3(.49,.63,.70)*haze;
- float glitter=pow(sat(dot(reflected,sunDir)),mix(1250.,150.,blur))*(1.-.92*blur);
- float direct=pow(sat(dot(reflected,sunDir)),125.);
- vec3 body=mix(vec3(.003,.033,.089),vec3(.006,.172,.254),sat(.36+swell.z*.58+chop.z*.30+gradient.y*1.1));
- body+=vec3(.004,.031,.029)*gust;
- vec3 ocean=body*(1.-fresnel)+skyCol*sqrt(fresnel)*.78;
- ocean+=vec3(.73,.87,.93)*(glitter*1.08+.23*direct);
- float white=smoothstep(.48,.72,swell.z+chop.z*.81+ripple.z*.65)*smoothstep(.38,.91,gust);
- ocean=mix(ocean,vec3(.59,.82,.85),white*.73);
- // Distance haze is a grazing-angle effect. A radial tint centered on the
- // station would leave a dark bullseye in a straight-down regional view.
- ocean=mix(ocean,vec3(.28,.47,.59),.35*smoothstep(1.8,8.,length(p))*(1.-smoothstep(.30,.78,facing)));
- float d=max(abs(p.x)-1.30,-p.y-1.12);
- ocean+=dig*vec3(.14,.39,.44)*exp(-abs(d)*290.);
-
- ocean+=dig*vec3(.027,.078,.09)*exp(-abs(d)*44.);
- float veil=pow(sat(dot(reflect(-v,w),sunDir)),9.);
- float fire=pow(sat(dot(reflected,sunDir)),38.);
+ // Use the same water and sky on both sides of the surface-to-section transition.
+ // A low viewing angle reveals the brighter blue horizon between the crests.
  float lace=smoothstep(.07,.46,swell.z*.74+chop.z*.38+gradient.y*1.6);
- vec3 blue=vec3(.002,.022,.063)+vec3(.0,.154,.235)*sat(.27+gradient.y*1.85+swell.z*.72+gust*.22);
- blue+=vec3(.003,.136,.146)*lace*(.22+gust)*(.75+.55*bend.y);
- vec3 reflectionSky=mix(vec3(.035,.24,.41),vec3(.19,.52,.75),pow(1.-sat(reflected.y),4.));
- reflectionSky=mix(reflectionSky,vec3(1.15,.575,.285),haze*.74);
- vec3 lit=blue*(1.-fresnel)+reflectionSky*sqrt(fresnel)*.93;
- lit+=vec3(1.,.64,.29)*(.56*direct+1.74*glitter+.14*fire);
- lit+=vec3(.99,.43,.14)*veil*(.09+.16*haze)+vec3(.48,.86,.91)*white;
- lit+=vec3(.14,.074,.045)*pow(1.-sat(facing),4.);
- // Keep the water lit behind the cut. Use a soft knee for bright glints
- // so the gold reflection retains detail without dimming the entire surface.
- float opening=smoothstep(.03,.84,dig);
- lit+=vec3(0.,.029,.087)*opening*(1.-haze)*(1.-fresnel);
- float peak=max(lit.r,max(lit.g,lit.b));
- float excess=max(0.,peak-.82);
- lit*=1.-opening*excess*excess/(max(peak,.82)*(.45+excess));
+ vec3 body=mix(vec3(.003,.046,.118),vec3(.006,.212,.371),sat(.27+gradient.y*1.85+swell.z*.72+gust*.22));
+ body+=vec3(.003,.136,.146)*lace*(.22+gust)*(.75+.55*bend.y);
+ vec3 sky=mix(vec3(.034,.213,.435),vec3(.33,.65,.93),pow(1.-sat(reflected.y),4.));
+ vec3 lit=body*(1.-fresnel)+sky*sqrt(fresnel)*.91;
+ lit+=vec3(.09,.145,.175)*pow(1.-sat(facing),4.);
+ float white=smoothstep(.48,.72,swell.z+chop.z*.81+ripple.z*.65)*smoothstep(.38,.91,gust);
+ lit=mix(lit,vec3(.63,.89,.99),white*.79);
+
+ // Only the sunward view can catch warm glints. Individual wave normals
+ // select the glints, with the same footprint filter as the wave slopes.
+ const vec3 sunDir=normalize(vec3(.55,.42,-.84));
+ float toward=smoothstep(.93,.994,(rot*vec3(-sunDir.x,sunDir.y,-sunDir.z)).z);
+ if(toward>0.){
+   float glint=pow(sat(dot(reflected,sunDir)),mix(1500.,300.,blur));
+   float crest=smoothstep(-.03,.27,swell.z+.54*chop.z+.32*ripple.z);
+   lit=mix(lit,vec3(1.,.89,.71),toward*glint*crest*(1.-.9*blur));
+ }
+ float d=max(abs(p.x)-1.30,-p.y-1.12);
  float lip=exp(-abs(d)*68.)*smoothstep(.04,.6,dig);
- return mix(ocean,lit,.94)+lip*vec3(.09,.26,.28);
+ return lit+lip*vec3(.09,.26,.28);
 }
 #ifdef FULL_SPHERE
 // Procedural cloud shading only. The scientific grid uses its own texture.
