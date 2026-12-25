@@ -24,7 +24,7 @@ Switch from **Surface** to **Seafloor** to see bathymetry. The workbench include
 
 **Try the date line.** Click an unmarked part of the globe, enter longitude `180`, latitude `0` and radius `100` km, then select **5903565 / 1**. This July 2011 cast has 906 usable levels down to 1,794.16 m. Export the profile to keep the query point, distance, source and checksums. The site searches a global Argo index snapshot by area. Index-only records link to the original files at Argo GDAC. Their depth coverage and compatibility are unknown until import. The v0.1.0 download does not include this search.
 
-The globe leaves the full canvas open. When only waves are moving, use the small button beside the camera reset to pause them. To try the demo above, open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
+Open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. Pausing or changing the speed of the replay leaves the waves moving at their own pace. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
 
 In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
 

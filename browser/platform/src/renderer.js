@@ -196,7 +196,7 @@ let globeYaw=0,globeLat=defaultLat
 let spinLast=null,earthDrag=null
 function canSpin(){
   return flight<.48 && level===targetLevel && !animation && !focusFlight &&
-    earthDrag===null && !reduced.matches && !document.hidden
+    earthDrag===null && !reduceMotion && !document.hidden
 }
 function turnEarth(now){
   const dt=spinLast===null?0:clamp(now-spinLast,0,100)
@@ -229,10 +229,25 @@ function view(){
   extent.set([h*aspect,h])
   shift.set([.04*Math.sin(yaw)*tilt,(.30+extra*.46-.27*Math.max(0,pitch-.47)*dig)*tilt])
 }
-let seaTime=0, lastWaveTime=null
+let seaTime=0,lastMotionTime=null
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+// Sample once on startup and on change. Polling matches from a frame callback
+// can consume a preference change before Chromium dispatches the event.
+let reduceMotion
+function wavesMoving(){return radius>5&&!reduceMotion}
+function replaying(){return scene.playing&&controlsOn==='science'}
 function moving(){
-  return scene.playing && (radius>5||scene.animateChart) && !document.hidden && !gl.isContextLost()
+  return (wavesMoving()||replaying())&&!document.hidden&&!gl.isContextLost()
+}
+// Both animations share a frame, but the timeline controls only the replay.
+function advanceMotion(now){
+  if(!moving()){lastMotionTime=null;return}
+  if(lastMotionTime!==null){
+    const dt=clamp(now-lastMotionTime,0,80)*.001
+    if(wavesMoving())seaTime+=dt*scene.waveSpeed
+    if(replaying())window.advance?.(dt*scene.speed,now)
+  }
+  lastMotionTime=now
 }
 function use(u){
   gl.useProgram(u.p)
@@ -265,14 +280,7 @@ function render(now=performance.now(),updateUI=true){
   const w=Math.round(stageW*ratio),h=Math.round(stageH*ratio)
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   view()
-  if(moving()){
-    if(lastWaveTime!==null){
-      const dt=clamp(now-lastWaveTime,0,80)*.001*scene.speed
-      seaTime+=dt*scene.waveSpeed
-      window.advance?.(dt,now)
-    }
-    lastWaveTime=now
-  }else lastWaveTime=null
+  advanceMotion(now)
   gl.viewport(0,0,w,h)
   // Match the exposed edges of the section, including views without a sky pass.
   gl.clearColor(.003,.017+.030*dig,.046+.054*dig,1)
@@ -366,7 +374,7 @@ function setLevel(l){
   zoom=.655+.125*flight+.22*k*k*(.91+.09*k)
 }
 function reveal(){
-  if(reduced.matches){render();document.body.dataset.settled='1';return}
+  if(reduceMotion){render();document.body.dataset.settled='1';return}
   let start=0
   function tick(now){
     if(!start)start=now
@@ -420,8 +428,7 @@ function drawFrame(now){
     }
     // Once the distant globe is at rest, only advance the HTML chart cursor.
     if(!viewDirty&&!spinning&&radius<=5&&scene.animateChart){
-      if(lastWaveTime!==null)window.advance?.(clamp(now-lastWaveTime,0,80)*.001*scene.speed,now)
-      lastWaveTime=now
+      advanceMotion(now)
       drawMotion()
     }else render(now,viewDirty)
     viewDirty=false
@@ -443,7 +450,7 @@ function redraw(){
 function suspendSurface(){
   if(renderPending)cancelAnimationFrame(renderPending)
   renderPending=0
-  lastFrame=lastWaveTime=spinLast=null
+  lastFrame=lastMotionTime=spinLast=null
   nextWave=0
 }
 function interact(){
@@ -560,9 +567,10 @@ function interact(){
     suspendSurface()
     if(!document.hidden)redraw()
   })
-  reduced.addEventListener('change',()=>{
-    if(reduced.matches)finishReveal()
-    scene.playing=!reduced.matches
+  reduced.addEventListener('change',e=>{
+    reduceMotion=e.matches
+    if(reduceMotion)finishReveal()
+    scene.playing=!reduceMotion
     window.syncPlayer?.()
     suspendSurface()
     redraw()
@@ -604,7 +612,8 @@ async function start(){
   receiverPoint=geometry([0,0,0,49,5],[3,2],gl.POINTS)
   lines=traces();dots=markers();tipPoint=geometry([0,0,0,45,4],[3,2],gl.POINTS)
   scene.source=sample.rays[0]?.points[0][1]||1000
-  scene.playing=!reduced.matches
+  reduceMotion=reduced.matches
+  scene.playing=!reduceMotion
   reveal()
   if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL draw failed')
   message.hidden=true;document.body.dataset.ready='1'

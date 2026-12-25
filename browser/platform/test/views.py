@@ -34,13 +34,19 @@ with sync_playwright() as p:
         page.wait_for_timeout(550)
         click('#play')
         hold=ev('[seaTime,scene.pulse]')
-        page.wait_for_timeout(170)
-        assert hold==ev('[seaTime,scene.pulse]')
+        page.wait_for_function('t => seaTime > t + .15', arg=hold[0])
+        assert ev('scene.pulse')==hold[1]
         click('#play')
-        page.wait_for_timeout(250)
-        assert ev('seaTime')>hold[0]
+        page.wait_for_function('x => scene.pulse !== x', arg=hold[1])
         click('[data-act=rate]')
         assert ev('scene.speed')==2
+        rate=ev("""async()=>{
+          const start=seaTime, pulse=scene.pulse
+          await new Promise(resolve=>setTimeout(resolve,250))
+          const replay=((scene.pulse-pulse+1)%1)*activeDuration()
+          return replay/(seaTime-start)
+        }""")
+        assert abs(rate-2)<.001
         def query_states():
             return ev("""()=>{let problems=[],tested=0,guarded=0;
             for(const m of modes)for(const id of m[3]){

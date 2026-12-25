@@ -534,7 +534,7 @@ window.advance=(dt,now)=>{
 }
 window.syncPlayer=()=>{
   el('play').innerHTML=ico(scene.playing?'pause':'play')
-  const action=(scene.playing?'暂停':'播放')+(controlsOn==='waves'?'海浪动画':'')
+  const action=scene.playing?'暂停回放':'继续回放'
   el('play').setAttribute('aria-label',action)
   el('play').title=action
 }
@@ -565,13 +565,9 @@ window.syncView=()=>{
   if(el('help').textContent!==Locale.translate(help))el('help').textContent=help
   const profile=(topic==='profile'||topic==='quality')&&plots.some(p=>p.atDepth)
   const science=scene.animateChart||!globe&&(profile||hasRay()&&scene.rays&&sample.rays.length)
-  const player=science?'science':radius>5?'waves':'idle'
+  const player=science?'science':'idle'
   if(controlsOn===player)return
   controlsOn=player
-  const play=el('play'),bar=$('.transport')
-  if(player==='waves'){
-    if(play.parentNode===bar)$('[data-act=reset]').before(play)
-  }else if(play.parentNode!==bar)bar.prepend(play)
   el('center').dataset.player=player
   syncPlayer()
   syncTimeline()
@@ -579,7 +575,7 @@ window.syncView=()=>{
 function cameraTo(dst){
   finishReveal();interruptFocus()
   targetLevel=dst
-  if(reduced.matches)setLevel(dst)
+  if(reduceMotion)setLevel(dst)
   redraw()
 }
 function visibility(l,r){
@@ -616,9 +612,9 @@ function act(k){
       panel();calculate();break
     }
     case 'play':
-      finishReveal();scene.playing=!scene.playing;lastWaveTime=null;syncPlayer();redraw();break
+      finishReveal();scene.playing=!scene.playing;syncPlayer();redraw();break
     case 'replay':
-      finishReveal();scene.pulse=0;seaTime=0;lastWaveTime=null;scene.playing=true;syncTimeline();syncPlayer();redraw();break
+      finishReveal();scene.pulse=0;scene.playing=true;syncTimeline();syncPlayer();redraw();break
     case 'rate':
       scene.speed=scene.speed===2?.5:scene.speed*2;el('rate').textContent=scene.speed+'×';break
     default:doDataAction(k)
@@ -653,7 +649,7 @@ window.initDesk=pendingData=>{
   })
   el('scrub').oninput=e=>{
     finishReveal();scene.playing=false;scene.pulse=Number(e.target.value)/1000
-    seaTime=scene.pulse*activeDuration();syncTimeline();syncPlayer();redraw()
+    syncTimeline();syncPlayer();redraw()
   }
   function syncCamera(){
     const cut=document.body.classList.contains('local')

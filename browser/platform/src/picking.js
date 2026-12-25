@@ -11,7 +11,7 @@ function clearGlobePointer(){
   if(hoverPin)clearPin()
 }
 function showGlobePins(){
-  if(flight>=.48||reduced.matches||keyboardPins)return true
+  if(flight>=.48||reduceMotion||keyboardPins)return true
   // The canvas also covers space outside the planet. Only reveal pins over
   // the visible sphere, using the same ray as a nearby observation query.
   return !!globePointer&&globePoint(globePointer.x,globePointer.y)!==null
@@ -98,7 +98,7 @@ function flyToStation(i,source=null){
   if(away<.001)return
   const oldCenter=siteLon*Math.PI/180-globeYaw*away
   const oldLat=siteLat+(globeLat-siteLat)*away
-  scene.pulse=0;seaTime=0
+  scene.pulse=0
   chooseStation(i,!['overview','profile','terrain','ts','stability','compare','ray','multipath','quality'].includes(topic),source)
   const delta=siteLon*Math.PI/180-oldCenter
   globeYaw=Math.atan2(Math.sin(delta),Math.cos(delta))/away
@@ -106,7 +106,7 @@ function flyToStation(i,source=null){
   if(mobile.matches)visibility(false,false)
   el('readings').scrollTop=0
   cameraTo(1)
-  if(reduced.matches){globeYaw=0;globeLat=siteLat;return}
+  if(reduceMotion){globeYaw=0;globeLat=siteLat;return}
   const span=Math.hypot(globeYaw,globeLat-siteLat)*away
   if(span>.001)focusFlight={start:performance.now(),lon:globeYaw,lat:globeLat,ms:240+Math.min(680,span*375)}
 }

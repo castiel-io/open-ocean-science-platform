@@ -89,8 +89,6 @@ body:not([data-ready]) .tag{display:none}
 #play{border-radius:50%;background:var(--a);color:#052031;width:29px;height:29px;flex:none}
 #play:hover{background:#adfff2}#play svg{width:15px;height:15px}
 #playLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:28%}
-.toolbar #play{width:33px;height:33px;border-radius:7px;background:#081825da;border:1px solid #badff42f;color:var(--a)}
-.toolbar #play:hover{background:#193a4a}
 #playValue{color:#b7cbdc;min-width:5.5em;text-align:right;font-size:12px}
 #rate{background:var(--soft);border-radius:5px;padding:3px 7px;font-weight:600;min-width:40px}
 footer{border-top:1px solid var(--line);font-size:11px;color:#8faabd;white-space:nowrap;gap:18px}
