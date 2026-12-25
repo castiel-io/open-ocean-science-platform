@@ -58,18 +58,21 @@ vec3 waveMode(vec2 p,vec2 cell,vec2 k,float amp,float phase){
  float s=sin(a);
  return amp*vec3(s+sharp*(s*s-.5),k*cos(a)*(1.+2.*sharp*s));
 }
-vec3 waveAt(vec3 n,vec2 cell){
+vec3 waveAt(vec3 n,vec2 cell,vec2 edge){
  if(R<35.)return vec3(0.);
  float frequency=318.55/waveSettings.y;
- vec2 p=n.xz*frequency;
- // Let long crests turn with the swell instead of crossing the entire
- // viewport in parallel rows. Carry the bend through to the surface normal.
+ vec2 p=n.xz*318.55/waveSettings.y;
+ // Bend long crests on the outer patches. The displacement and its
+ // derivative vanish at the cut, preserving the original profile boundary.
+ float t=min(dot(edge,edge),1.);
+ float weight=t*(2.-t);
  const vec2 a=vec2(3.4,-1.7),b=vec2(-6.1,-2.3);
  vec2 phase=vec2(dot(a,p),dot(b,p))+vec2(.12,-.17)*seaTime;
- vec2 bend=vec2(.085,.037);
- p.y+=dot(bend,sin(phase));
+ const vec2 bend=vec2(.085,.037);
+ float offsetY=dot(bend,sin(phase));
+ p.y+=weight*offsetY;
  vec2 d=bend*cos(phase);
- vec2 gradient=a*d.x+b*d.y;
+ vec2 gradient=weight*(a*d.x+b*d.y)+4.*(1.-t)*edge*(R/frequency)*offsetY;
  cell*=frequency;
  cell.y+=dot(abs(gradient),cell);
  vec3 h=waveMode(p,cell,vec2( 4.3,12.8),.00265,1.26)
@@ -82,7 +85,7 @@ vec3 waveAt(vec3 n,vec2 cell){
  h.yz+=h.z*gradient;
  return h*waveSettings.x*smoothstep(35.,145.,R);
 }
-vec3 waveAt(vec3 n){return waveAt(n,vec2(0.));}
+vec3 waveAt(vec3 n){return waveAt(n,vec2(0.),vec2(0.));}
 vec3 camera(vec3 p){return rot*(p-pivot)+offset;}
 vec4 project(vec3 p){
  vec3 v=camera(p);float w=1.-v.z/CAMERA;
@@ -191,7 +194,8 @@ void main(){
  float phi=st.y<=.375?mix(a,-reach,back):
          st.y<=.875?mix(a,FRONT,(st.y-.375)*2.):mix(FRONT,reach,front);
  n=(shell(theta,phi,R)-vec3(0.,CY,0.))/R;
- vec3 h=waveAt(n,cell);
+ vec2 edge=sign(n.xz)*max(abs(n.xz)*R-vec2(1.30,1.12),0.);
+ vec3 h=waveAt(n,cell,edge);
  h*=1.-smoothstep(3.1,12.,length(n.xz)*R);
  waveSlope=h.yz;
  vec3 p=n*R+vec3(0.,CY+h.x,0.);
