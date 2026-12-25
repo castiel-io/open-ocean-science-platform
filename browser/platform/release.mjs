@@ -24,7 +24,7 @@ export function buildRelease() {
   const license = read('LICENSE.txt').toString()
   assert.ok(worker.includes('"prepared":') && worker.includes('const headers={"remote":'))
   assert.ok(license.includes('Argo GDAC') && license.includes('Apache License'))
-  const html = template.replace(/<link rel="preload"[^>]*>\n?/g, '')
+  const html = template.replace(/ data-nearby="[a-f0-9]{64}"/, '').replace(/<link rel="preload"[^>]*>\n?/g, '')
     .replace('<link rel="license" href="./LICENSE.txt">', () =>
       '<script id="license" type="text/plain">' + escape(license) + '</script>')
     .replace(/ data-url="\.\/earth-[a-f0-9]+\.bin">/, () => '>' + earth)

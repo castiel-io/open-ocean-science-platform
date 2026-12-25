@@ -12,11 +12,14 @@
 moon run cmd/catalog --target js --release -- --wmo=5900400 --box=-135,-34,-132,-31 ar_index_global_prof.txt.gz
 moon run cmd/catalog --target js --release -- --start=2026-12-01 --end=2026-12-23 --box=170,-10,-170,10 --limit=200 ar_index_global_prof.txt.gz
 moon run cmd/catalog --target js --release -- --near=-179,0,600 --limit=0 ar_index_global_prof.txt.gz
+moon run cmd/catalog --target js --release -- --near=180,0,100 --order=distance --limit=10 ar_index_global_prof.txt.gz
 ```
 
 [查询](../catalog/scan.mbt)取各条件的交集。经纬框依次为西、南、东、北，西界大于东界时跨越 180° 经线。半径按经度、纬度、公里输入。还可用 `--cycle` 选周期、`--direction=A` 选上升或 `--direction=D` 选下沉。`--start`、`--end` 限定观测时间，`--changed-from`、`--changed-to` 限定文件更新时间，均按 UTC、含端点，接受 YYYY-MM-DD 或 YYYYMMDDhhmmss。
 
-首行 `catalog` 给出扫描、命中和实际返回条数。其余 `entry` 按观测时间从早到晚排列，同刻保持原顺序，缺时间的排最后。默认返回最早 100 条，`--limit` 可取 0–100000，0 仅统计。缺位置或坐标越界的条目不参与空间检索。经度超过 180° 且不超过 360° 时会换算并标记 `wrapped`。
+首行 `catalog` 给出扫描、命中和实际返回条数。默认的 `--order=time` 按观测时间从早到晚排列，同刻保持原顺序，缺时间的排最后。`--limit` 默认 100，可取 0–100000，0 仅统计。缺位置或坐标越界的条目不参与空间检索。经度超过 180° 且不超过 360° 时会换算并标记 `wrapped`。
+
+要找最近的站位，请同时给出 `--near` 和 `--order=distance`。先检查全部筛选条件，按半径 6,371 km 的球面大圆距离从近到远取前几条。等距时观测较新的优先，缺时间的排在同距离最后，再按文件路径的 ASCII 顺序和原始次序排列。半径含边界，±180° 等价。距离查询的首行还给出 `order` 和 `truncated`，后者表示 `matched` 大于 `returned`。浏览器流式查询、内存网格和分块缓存的参数一致，例如 `{near: "180,0,100", order: "distance", limit: 10}`。
 
 `file` 是相对 GDAC 的 `dac/` 目录的路径，`mode` 取自文件名前缀。目录只定位文件，时间、位置和各层的质量需要用原始剖面核查。查询不会下载观测文件。
 
@@ -44,7 +47,7 @@ Worker 打开缓存后发送 `{id, cache: "update", changes: {upsert, remove}}`�
 moon run cmd/catalog --target js --release -- --track --wmo=5900400 ar_index_global_prof.txt.gz
 ```
 
-[轨迹](../catalog/track.mbt)一次只看一枚浮标的一个方向，默认上升，下降用 `--direction=D`。浏览器流式扫描、网格和分块缓存都可用 `{track: 1, wmo: "5900400"}` 查询。可叠加时间或空间筛选，编号是否重复以筛选后命中的记录为准。不接受 `limit`，超过十万条时拒绝整条轨迹。
+[轨迹](../catalog/track.mbt)一次只看一枚浮标的一个方向，默认上升，下降用 `--direction=D`。浏览器流式扫描、网格和分块缓存都可用 `{track: 1, wmo: "5900400"}` 查询。可叠加时间或空间筛选，编号是否重复以筛选后命中的记录为准。不接受 `limit` 和 `order`，超过十万条时拒绝整条轨迹。
 
 逐点的 `fix` 包含目录条目、地心米坐标和跨 180° 连续的经度。仅连接时间递增、周期编号相邻且唯一的有效点，缺位置、缺时间、重复编号、同刻和周期跳号均断开。最后一行 `track` 汇总有效点、段数和各段球面距离之和。位移除以秒数仅表示两次定位之间的平均位移速率，无法反映水下实际路线或直接测得的海流。位置和时间质量仍须查原始观测。
 

@@ -21,37 +21,43 @@ pub struct ResultSet {
   matched : Int32
   rows : Array[Entry]
   track : Bool
+  nearest : Bool
 }
 
 ///|
-priv struct Candidate {
+/// The heap root is the worst retained hit. A time query leaves km and
+/// path constant, so ties retain input order even when scanning tiles.
+priv struct Rank {
+  km : Double
   stamp : Double
+  path : String
   sequence : Int32
+} derive(Eq, Compare)
+
+///|
+priv struct Candidate {
+  rank : Rank
   item : Entry
 }
 
 ///|
 impl Eq for Candidate with fn equal(a, b) {
-  a.stamp == b.stamp && a.sequence == b.sequence
+  a.rank == b.rank
 }
 
 ///|
 impl Compare for Candidate with fn compare(a, b) {
-  let order = a.stamp.compare(b.stamp)
-  if order != 0 {
-    order
-  } else {
-    a.sequence.compare(b.sequence)
-  }
+  Compare::compare(a.rank, b.rank)
 }
 
 ///|
-/// One pass over an uncompressed GDAC core profile index. Only the earliest
+/// One pass over an uncompressed GDAC core profile index. Only the best
 /// limit hits and one partial line survive between calls. The input needs
 /// the eight-column header. Ocean, profiler type and institution are skipped.
 pub struct Scanner {
   priv bounds : @profiles.Box?
   priv area : @profiles.Near?
+  priv visits_area : ((Int32) -> Bool)?
   priv id : Bytes?
   priv cycle : Int32?
   priv descending : Bool?
@@ -60,6 +66,7 @@ pub struct Scanner {
   priv lower : Double?
   priv upper : Double?
   priv limit : Int32
+  priv nearest : Bool
   priv queue : @priority_queue.PriorityQueue[Candidate]
   priv pending : @buffer.Buffer
   priv commas : FixedArray[Int32]
@@ -75,6 +82,7 @@ pub struct Scanner {
 ///|
 /// All filters intersect. Dates are inclusive UTC observation dates
 /// (YYYY-MM-DD or YYYYMMDDhhmmss). A zero limit just counts matches.
+/// Order by time (earliest first), or by distance to a required near point.
 pub fn Scanner::new(
   box~ : @profiles.Box? = None,
   near~ : @profiles.Near? = None,
@@ -86,8 +94,14 @@ pub fn Scanner::new(
   start~ : String? = None,
   end~ : String? = None,
   limit~ : Int32 = 100,
+  order~ : String = "time",
 ) -> Scanner raise {
   guard limit >= 0 && limit <= 100000 else { fail("limit outside 0..100000") }
+  let nearest = match order {
+    "time" => false
+    "distance" if near is Some(_) => true
+    _ => fail("expected time order or distance order with near")
+  }
   if box is Some(b) && !b.contains(b.west, b.south) {
     fail("invalid box")
   }
@@ -117,6 +131,7 @@ pub fn Scanner::new(
   {
     bounds: box,
     area: near,
+    visits_area: near.map(n => n.cell_filter()),
     id,
     cycle,
     descending,
@@ -125,6 +140,7 @@ pub fn Scanner::new(
     lower,
     upper,
     limit,
+    nearest,
     queue: @priority_queue.PriorityQueue([]),
     pending: @buffer.Buffer(),
     commas: FixedArray::make(7, 0),
@@ -272,17 +288,31 @@ fn Scanner::row(
   if self.limit == 0 {
     return
   }
-  // Tile order can differ from file order, even for a tied timestamp.
   let sequence = if ordinal == 0 { self.scanned } else { ordinal }
-  if self.queue.length() == self.limit {
-    if self.queue.peek() is Some(last) &&
-      (stamp > last.stamp || (stamp == last.stamp && sequence >= last.sequence)) {
+  let km = if self.nearest { distance_km.unwrap() } else { 0.0 }
+  // Reject worse distances or times before decoding strings. A missing time
+  // sorts after every valid time, including in descending timestamp order.
+  let time = if self.nearest && dated { -stamp } else { stamp }
+  let full = self.queue.length() == self.limit
+  if full &&
+    self.queue.peek() is Some(last) &&
+    (km > last.rank.km || (km == last.rank.km && time > last.rank.stamp)) {
+    return
+  }
+  let path = if self.nearest { @utf8.decode(file) } else { "" }
+  let rank : Rank = { km, stamp: time, path, sequence, }
+  if full {
+    if self.queue.peek() is Some(last) && rank >= last.rank {
       return
     }
     ignore(self.queue.pop())
   }
   let item : Entry = {
-    file: @utf8.decode(file),
+    file: if self.nearest {
+      path
+    } else {
+      @utf8.decode(file)
+    },
     wmo: @utf8.decode(key.wmo),
     cycle: key.cycle,
     mode: if key.delayed {
@@ -314,7 +344,7 @@ fn Scanner::row(
     wrapped,
     distance_km,
   }
-  self.queue.push({ stamp, sequence, item, })
+  self.queue.push({ rank, item, })
 }
 
 ///|
@@ -351,8 +381,8 @@ pub fn Scanner::push(self : Scanner, chunk : Bytes) -> Unit raise {
 }
 
 ///|
-/// Finish once. Order by observation time, then input order, with undated
-/// records last. matched includes hits beyond the output limit.
+/// Finish once. Distance ties use newest observation, then ASCII file path.
+/// matched includes hits beyond the output limit.
 pub fn Scanner::finish(self : Scanner) -> ResultSet raise {
   guard !self.closed else { fail("index scanner closed") }
   self.closed = true
@@ -368,5 +398,11 @@ pub fn Scanner::finish(self : Scanner) -> ResultSet raise {
   guard !self.track || self.matched == rows.length() else {
     fail("Track exceeds record limit.")
   }
-  { scanned: self.scanned, matched: self.matched, rows, track: self.track, }
+  {
+    scanned: self.scanned,
+    matched: self.matched,
+    rows,
+    track: self.track,
+    nearest: self.nearest,
+  }
 }

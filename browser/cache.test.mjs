@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { buildCache, openCache } from "./cache.mjs";
-import { search } from "./catalog.mjs";
+import { buildGrid, search } from "./catalog.mjs";
 
 const header = "file,date,latitude,longitude,ocean,profiler_type,institution,date_update";
 const text = [
@@ -97,4 +97,26 @@ test("track records and segment breaks agree in the stream and cache", async () 
   assert.equal(rows[1].unwrapped_lon, 181);
   assert.equal(rows.at(-1).links, 1);
   await assert.rejects(cache.query({...options, limit: 1}));
+});
+
+test("nearest queries rank before truncation across streams, grids and cached spans", async () => {
+  const index = new Blob([gzipSync(text)]);
+  const cache = await openCache(await buildCache(index));
+  const grid = await buildGrid(index);
+  const options = {near: "-179,1,300", order: "distance", limit: 1};
+  const rows = await search({index, options});
+  assert.deepEqual(rows[0], {kind: "catalog", scanned: 3, matched: 3, returned: 1,
+    order: "distance", truncated: true});
+  assert.equal(rows[1].distance_km, 0);
+  assert.equal(rows[1].cycle, 2);
+  assert.deepEqual(grid.query(options), rows);
+  assert.deepEqual(await cache.query(options), rows);
+  const [zero] = await cache.query({...options, limit: 0});
+  assert.deepEqual(zero, {...rows[0], returned: 0});
+  const [empty] = grid.query({...options, near: "0,0,0"});
+  assert.equal(empty.matched, 0);
+  assert.equal(empty.truncated, false);
+  assert.throws(() => grid.query({order: "distance"}));
+  await assert.rejects(cache.query({...options, order: "typo"}));
+  await assert.rejects(search({index, options: {...options, track: 1, wmo: "12345"}}));
 });

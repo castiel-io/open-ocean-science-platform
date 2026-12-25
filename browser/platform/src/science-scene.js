@@ -41,7 +41,12 @@ const bedCursor=new Float32Array([-1,-1,0])
 const scaleByTile=new WeakMap()
 function stationScale(p){
   const tile=localMap(p)
-  if(!tile)return 1
+  if(!tile){
+    // With no measured relief, fit shallow casts inside the illustrative cut.
+    // Keep the original depths for the axes, physics and exported levels.
+    const depth=p.rows.at(-1).z
+    return p.origin?.entry.bundle&&topic!=='multipath'&&depth>0?clamp(2500/depth,1,120):1
+  }
   if(!scaleByTile.has(tile)){
     let max=0
     for(const z of tile.z)max=Math.max(max,z)
@@ -82,7 +87,7 @@ function configureFloor(){
 }
 function configureProfiles(){
   const second=(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'&&labValues.hydro.method!=='transect')&&stations[other]!==station?stations[other]:null
-  profileMode=second?2:mode[0]==='argo'||topic==='quality'||topic==='terrain'||['modes','oxygen','mixing'].includes(topic)&&labValues[topic]?.kind==='observed'?1:0
+  profileMode=second?2:topic==='overview'||topic==='ray'||mode[0]==='argo'||topic==='quality'||topic==='terrain'||['modes','oxygen','mixing'].includes(topic)&&labValues[topic]?.kind==='observed'?1:0
   const compareLegend=el('pairLabel')
   compareLegend.hidden=!second
   if(second)compareLegend.innerHTML=[station,second].map((p,i)=>'<span>'+(i?'右':'左')+' · '+(p.localCast?esc(p.name):esc(p.id)+' / '+p.cycle+(p.profile?' #'+p.profile:''))+'</span>').join('')

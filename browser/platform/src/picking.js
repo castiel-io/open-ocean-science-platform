@@ -13,7 +13,7 @@ function placeSites(entries){
     if(i>=0)markerNormals.push({x,v,w,i})
     if(v<1-1e-12)pts.push(x,v,w,i>=0?25:10,i>=0?3:6)
   }
-  if(entries===stations)entries.forEach(normal)
+  if(entries===stations)sitePins().forEach(normal)
   else if(entries){
     const shown=new Set()
     for(const p of entries){
@@ -66,21 +66,21 @@ function hoverSite(e){
   if(!hit){if(hoverPin)clearPin();return}
   if(hoverPin?.i===hit.i&&hoverPin.count===hits.length)return
   hoverPin={...hit,count:hits.length}
-  const tip=el('stationHint'),s=stations[hit.i]
+  const tip=el('stationHint'),s=sitePins()[hit.i]
   canvas.style.cursor='pointer'
   tip.hidden=false
-  tip.textContent=stationName(s)+'　'+s.rows.length+' 层'+(hits.length>1?' · 附近 '+hits.length+' 条剖面':'')
+  tip.textContent=stationName(s)+'　'+(s.levels??s.rows.length)+' 层'+(hits.length>1?' · 附近 '+hits.length+' 条剖面':'')
   tip.style.left=clamp(hit.x-tip.offsetWidth/2,6,Math.max(6,stageW-tip.offsetWidth-6))+'px'
   tip.style.top=(hit.y<95?hit.y+20:hit.y-tip.offsetHeight-17)+'px'
 }
-function flyToStation(i){
-  if(!stations[i]||flight>=.52)return
+function flyToStation(i,source=null){
+  if(!availableSites()[i]||flight>=.52)return
   const away=1-smooth((flight-.05)/.47)
   if(away<.001)return
   const oldCenter=siteLon*Math.PI/180-globeYaw*away
   const oldLat=siteLat+(globeLat-siteLat)*away
   scene.pulse=0;seaTime=0
-  chooseStation(i,!['overview','profile','terrain','ts','stability','compare','ray','multipath','quality'].includes(topic))
+  chooseStation(i,!['overview','profile','terrain','ts','stability','compare','ray','multipath','quality'].includes(topic),source)
   const delta=siteLon*Math.PI/180-oldCenter
   globeYaw=Math.atan2(Math.sin(delta),Math.cos(delta))/away
   globeLat=siteLat+(oldLat-siteLat)/away
@@ -101,8 +101,9 @@ function centerPicked(now){
 let pickDelay
 function dismissChoices(){
   clearTimeout(pickDelay)
+  cancelNearby()
   const box=el('stationChoices')
-  if(!box.hidden){box.hidden=true;box.replaceChildren()}
+  if(!box.hidden){box.hidden=true;box.classList.remove('nearby');box.style.maxHeight='';box.reposition=null;box.replaceChildren()}
 }
 function interruptFocus(){
   dismissChoices()
@@ -113,14 +114,14 @@ function pickSite(hits,e){
   clearPin()
   // A second press cancels the pending single click before a double-click reset.
   if(hits.length===1){
-    pickDelay=setTimeout(()=>flyToStation(hits[0].i),e.pointerType==='touch'?0:200)
+    pickDelay=setTimeout(()=>selectPin(hits[0].i),e.pointerType==='touch'?0:200)
     return
   }
   const box=el('stationChoices'),hit=hits[0]
   box.innerHTML='<div class="row"><h3>选择剖面 · '+hits.length+' 条</h3><button type="button" class="square" data-act="dismiss-sites" aria-label="关闭剖面列表">'+ico('close')+'</button></div>'+
     hits.map(({i})=>{
-      const p=stations[i]
-      return '<button type="button" data-pick="'+i+'">'+esc(stationName(p))+'<small>'+esc(p.date)+'　'+p.rows.length+' 层 · '+fmt(p.rows[0].z,1)+'–'+fmt(p.rows.at(-1).z,1)+' m</small></button>'
+      const p=sitePins()[i]
+      return '<button type="button" data-pick="'+i+'">'+esc(stationName(p))+'<small>'+esc(p.date)+'　'+(p.levels??p.rows.length)+' 层 · '+fmt(p.top_m??p.rows[0].z,1)+'–'+fmt(p.bottom_m??p.rows.at(-1).z,1)+' m</small></button>'
     }).join('')
   box.hidden=false
   box.style.left=clamp(hit.x-box.offsetWidth/2,6,Math.max(6,stageW-box.offsetWidth-6))+'px'

@@ -109,9 +109,9 @@ fn Scanner::visits(self : Scanner, index : Int32) -> Bool {
   if index == UNLOCATED {
     return self.bounds is None && self.area is None
   }
-  let west = (index % 72 * 5 - 180).to_double()
-  let south = (index / 72 * 5 - 90).to_double()
   if self.bounds is Some(b) {
+    let west = (index % 72 * 5 - 180).to_double()
+    let south = (index / 72 * 5 - 90).to_double()
     // Cells own their west and south edges. The north pole is the only
     // closed upper edge. Both signs of 180 degrees belong to column zero.
     if b.north < south || (south < 85 && b.south >= south + 5) {
@@ -126,17 +126,10 @@ fn Scanner::visits(self : Scanner, index : Int32) -> Bool {
       return false
     }
   }
-  if self.area is Some(area) {
-    // Along a straight path in latitude and longitude, the longitude
-    // contribution to length scales by cos(latitude), at most one.
-    // Thus even the corner lies within sqrt(2)*2.5 equatorial degrees
-    // of the centre, less than 394 km on this sphere.
-    let distance = area.distance_km(west + 2.5, south + 2.5).unwrap()
-    if distance > area.radius_km + 394 {
-      return false
-    }
+  match self.visits_area {
+    Some(visits) => visits(index)
+    None => true
   }
-  true
 }
 
 ///|

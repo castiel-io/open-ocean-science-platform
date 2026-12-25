@@ -2,7 +2,7 @@
 
 [▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/) · [返回工程首页](../../README.md) · [浏览器计算接口](../../docs/browser.md) · [地球几何与地形](../../docs/globe.md)
 
-用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。也可[下载发行版单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)，离线使用内置实验。发行版和在线版采用相同的示例与数表获取方式。要在完全断网时导入新 Argo 文件、做联合分析或复算断面，请[在本机用原始数表构建](#构建单页)。
+用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。也可[下载发行版单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)，离线使用内置实验。v0.1.0 保留最初的示例及按需数表，不含在线版的附近观测检索。要在完全断网时导入新 Argo 文件、做联合分析或复算断面，请[在本机用原始数表构建](#构建单页)。
 
 ## 在线使用
 
@@ -13,6 +13,14 @@
 3. 滚轮缩放，双击复位。点「收起主图」可让出三维视野，点「展开主图」恢复。两侧面板可以分别收起，也可以点「收起两侧面板」看大图。
 
 `Esc` 优先关闭剖面列表或逐层观测表，其次收起窄屏侧栏或主图。桌面端主图和两侧面板都收起时，按 `Esc` 可恢复两侧面板。
+
+### 附近观测
+
+点击或轻触地球上没有光点的地方，也可让画布获得焦点后按回车查询画面中心。坐标以度为单位，西经和南纬为负。可改坐标或半径（0.1–1,000 km），按「查询」。先列可直接打开的剖面，再列全球目录中最近 50 条内其余记录。两组都按距离递增。目录按发布时的快照查询，日期显示为 UTC。分片未取全时会提示计数不完整。原始文件链接指向实时更新的 GDAC，版本可能变化。
+
+试查经度 180、纬度 0、半径 100 km，打开 5903565 第 1 周期。浮标位于东经 179.989°、南纬 0.003°，距查询点约 1.27 km。导出海水物性结果时，`rows` 保留 906 个有效层，`observation` 保存查询、距离、目录身份和文件摘要。浮标档案只在选中后下载。扩展剖面作为独立批次打开。选择原组站位可切回原批次。两组不自动合并成断面。
+
+首次进入地球视角按需获取[扩展清单](data/nearby.json)对应的站位信息。选点查询只下载覆盖该范围的目录分片。站点能从所请求的分片推知大致区域，查询坐标在浏览器中处理。用本版本自行构建的单页只查当前观测组。没有本地地形网格的扩展站位使用示意海床，浅水剖面纵向放大，缺层和观测上下界以外暗显。
 
 浅水剖面若最深观测不足 250 m，且最低声速落在最后一层，工作台在有内部观测层时将声源预设在观测范围约三分之一处。可拖动「声源深度」查看其他层。折射声线到达观测边界或缺测层时停止，图中水平距离来自计算结果。
 
@@ -38,9 +46,20 @@ node browser/platform/build.mjs --download
 
 在仓库根目录运行 `node browser/platform/build.mjs --web --download`，再运行 `node browser/platform/test/web.mjs`。用 HTTPS 或本机静态服务器提供 `_build/platform/site/` 下的文件。此版本将地形、主程序和计算线程拆成独立资源，路径相对于站点首页。
 
+要启用全球检索，继续执行下列命令。`index.gz` 是 [GDAC 全球核心剖面目录](https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz) 的本地副本。分片、匹配清单和站点须使用同一次构建。扩展原件默认与内置文件同目录，可通过 `TETHYS_NEARBY_INPUT` 指定单独目录。
+
+```sh
+node browser/platform/nearby-index.mjs index.gz _build/platform/site browser/platform/data/nearby.json
+node browser/platform/test/nearby-index.mjs index.gz _build/platform/site
+node browser/platform/nearby-casts.mjs --download
+node browser/platform/test/nearby-casts.mjs
+```
+
+启动本机静态服务器后，可用现有 Playwright 环境运行 `python browser/platform/test/nearby.py http://localhost:8000/ --faults`，将地址替换为实际站点。故障检查在测试浏览器内模拟缺片、文件损坏和请求取消。
+
 这一构建同时生成 `_build/platform/release/Tethys.html`。它将在线版示例、计算线程、程序、地形和许可说明合成单页，未内嵌 GSW-C 数表。单独运行 `node browser/platform/release.mjs` 可从同一组站点文件重新生成发行单页。请勿将含原始输入的本机单页作为公开附件。
 
-[自动发布](../../.github/workflows/pages.yml)在 `main` 收到非纯 Markdown 变更时运行，也可以在 [Actions](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/pages.yml) 对 `main` 手动运行。站点校验通过后，自动构建并测试[零依赖 JavaScript 包](../package/README.md)，将通过校验的压缩包放在站点根目录。只发布站点目录。
+[自动发布](../../.github/workflows/pages.yml)在 `main` 收到非纯 Markdown 变更时运行，也可以在 [Actions](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/pages.yml) 对 `main` 手动运行。站点校验通过后，构建并测试当前源码的[零依赖 JavaScript 包](../package/README.md)。站点原有的 `tethys-0.1.0.tgz` 下载地址提供经摘要校验的 [v0.1.0 发行原件](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0)。只发布站点目录。
 
 ## 先试三个实验
 

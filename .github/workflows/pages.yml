@@ -54,11 +54,24 @@ jobs:
           node browser/platform/test/combined.mjs
           node browser/platform/test/hdf.mjs --argo _build/platform/inputs/D5900400_001.nc
           node browser/platform/test/grid.mjs
+      - name: Build and check regional Argo downloads
+        run: |
+          set -euo pipefail
+          index="$RUNNER_TEMP/ar_index_global_prof.txt.gz"
+          site="_build/platform/site"
+          curl --fail --retry 3 --max-time 180 --max-filesize 104857600 -o "$index" https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz
+          node browser/platform/nearby-index.mjs "$index" "$site" browser/platform/data/nearby.json
+          node browser/platform/test/nearby-index.mjs "$index" "$site"
+          node browser/platform/nearby-casts.mjs --download
+          node browser/platform/test/nearby-casts.mjs
       - name: Package and test the JavaScript API
         run: |
           node browser/package/build.mjs
           node browser/package/test.mjs --argo _build/platform/inputs/D5900400_001.nc
-          cp _build/platform/tethys-0.1.0.tgz _build/platform/site/
+          # Keep the existing download URL byte-identical to the signed-off release.
+          archive="_build/platform/site/tethys-0.1.0.tgz"
+          curl -fsSL --retry 3 'https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz' -o "$archive"
+          echo "57add1c4df2c8b8301d8598ce8a73eedc061e15349f862aba4e45c419a73359d  $archive" | sha256sum -c -
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _build/platform/site

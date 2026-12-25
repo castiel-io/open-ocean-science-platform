@@ -21,9 +21,9 @@ const advancedSound=()=>['bottom','channel','coverage'].includes(topic)
 const isArrival=()=>topic==='multipath'||topic==='coverage'
 const hasRay=()=>topic==='overview'||mode[0]==='audio'
 const mobile=matchMedia('(max-width:930px)')
-const locName=p=>p.name||localMap(p)?.region||({'5900400':'南太平洋','6902746':'北大西洋','6902757':'北大西洋','5904468':'南大洋','5904676':'南印度洋','6904086':'北冰洋'})[p.id]||('Argo '+p.id)
+const locName=p=>p.name||localMap(p)?.region||({'5900400':'南太平洋','6902746':'北大西洋','6902757':'北大西洋','5904468':'南大洋','5904676':'南印度洋','6904086':'北冰洋'})[p.id]||'Argo'
 const coords=p=>Math.abs(p.lat).toFixed(3)+'° '+(p.lat<0?'S':'N')+'　'+Math.abs(p.lon).toFixed(3)+'° '+(p.lon<0?'W':'E')
-const stationName=p=>p.localCast?p.name:locName(p)+' · '+p.id+' / '+p.cycle+(p.profile?' #'+p.profile:'')
+const stationName=p=>p.localCast?p.name:locName(p)+(locName(p)==='Argo'?' ':' · ')+p.id+' / '+p.cycle+(p.profile?' #'+p.profile:'')
 const heading=(i,t)=>'<h2>'+ico(i)+esc(t)+'</h2>'
 const option=(v,t,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(t)+'</option>'
 const datatitle=(id,val)=>'<div class="row"><span>'+esc(id)+'</span><span>'+esc(val)+'</span></div>'
@@ -48,7 +48,7 @@ function param(def,v){
 function panel(){
   const lab=isLab(),maxZ=station.rows.at(-1).z,minZ=station.rows[0].z
   let html='<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
-    selectList('station',stations.map((p,i)=>[i,stationName(p)]),stations.indexOf(station),'切换剖面')+
+    selectList('station',availableSites().map((p,i)=>[i,stationName(p)]),stations.indexOf(station),'切换剖面')+
     '<div class="meta row"><span>'+coords(station)+'</span><span>'+station.rows.length+' 层</span></div></section>'
   if(topic!=='overview'||mode[0]!=='view'){
     html+='<section>'+heading(mode[2],mode[1])+selectList('topic',mode[3].map(k=>[k,names[k]]),topic,'分析主题')+'</section>'
@@ -187,8 +187,15 @@ function stationDefaults(p){
   }
   return a
 }
-function chooseStation(i,overview=false){
+function chooseStation(i,overview=false,source=null){
   interruptFocus()
+  if(previousBatch&&i>=stations.length){
+    i-=stations.length
+    ask('activate')
+    loadBatch(previousBatch,false,true)
+    previousBatch=null
+  }
+  nearbySource=source||stations[i]?.origin||null
   scene.pulse=0
   station=stations[i]||stations[0];other=i?0:Math.min(1,stations.length-1)
   if(!overview)selectNeighbour()
@@ -198,7 +205,8 @@ function chooseStation(i,overview=false){
   globeYaw=0;globeLat=defaultLat
   depthCursor=clamp(100,station.rows[0].z,station.rows.at(-1).z)
   scene.focus=-1;surfaceData=terrainJob=null
-  if(overview)changeTopic('overview')
+  if(source)changeTopic('profile')
+  else if(overview)changeTopic('overview')
   else{panel();calculate()}
 }
 function changeTopic(id){
@@ -361,6 +369,14 @@ function calculate(){
     scene.animateChart=large&&charts.length>0
     if(large&&!lab)el('caption').textContent=topic==='catalog'?'Argo · 逐周期定位':topic==='study'?'断面复算 · 本地执行':topic==='variable'?'CF · 原始变量':'本地时序 · 原始记录可导出'
     prepareMotion()
+    if(!lab&&!['study','series','variable','catalog'].includes(topic)&&!(advancedSound()&&analysis?.soundRows)){
+      const map=advancedSound()||topic==='multipath'?null:localMap(station)
+      const last=station.rows.at(-1).z
+      const range='实测水深范围 '+fmt(station.rows[0].z,2)+'–'+fmt(last,2)+' m'
+      const floor=map?map.z[map.z.length>>1]:null
+      sourceText=(nearbySource?(nearbySource.entry.file?'Argo GDAC · ':'本地观测 · ')+fmt(nearbySource.distance_km,2)+' km · ':'')+range+
+        (floor>last?' · 模型海床 '+fmt(floor,2)+' m':'')+'。'+sourceText
+    }
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
@@ -388,6 +404,8 @@ function calculate(){
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
     if(advancedSound()&&analysis.soundRows||topic==='coverage'||['study','series','variable','catalog'].includes(topic))delete exportData.profile
     if(topic==='hydro'&&labValues.hydro.method==='transect')delete exportData.secondStation
+    const usesStation=!lab||(['modes','oxygen','mixing','hydro'].includes(topic)&&labValues[topic].kind==='observed'&&labValues[topic].method!=='transect')
+    if(exportData.profile&&nearbySource&&usesStation)exportData.observation=nearbySource
   }catch(e){
     if(advancedSound()){soundDepthScale=1;soundRange=46790;sample.rays=[];configureFloor()}
     clearMotion()
@@ -532,7 +550,8 @@ window.syncView=()=>{
   const grid=topic==='variable'&&cfData?.grid
   const hideOcean=radius>=33||!!grid
   if(el('oceanView').hidden!==hideOcean)el('oceanView').hidden=hideOcean
-  const help=globe&&targets.length?'点击亮点看剖面　拖动旋转':navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
+  if(canSearchGlobe()&&!pinLoad)loadNearbyPins()
+  const help=canSearchGlobe()?'点海域查附近观测　点亮点看剖面':navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
   const caption=globe?topic==='catalog'?(motion?.fixes?'浮标逐周期定位':'灰点仅定位 · 亮点可选'):
     grid?'白线为当前纬度 · 颜色表示变量值':scene.oceanBed?'海床地形 · ETOPO1　金色为当前站':'金色为当前站 · 青色为其他站':localCaption
   if(el('caption').textContent!==Locale.translate(caption))el('caption').textContent=caption
@@ -602,7 +621,7 @@ window.initDesk=pendingData=>{
   for(const item of document.querySelectorAll('[data-icon]'))item.outerHTML=ico(item.dataset.icon)
   $('nav').innerHTML=modes.map(([id,n,i])=>'<button data-tab="'+id+'">'+ico(i)+n+'</button>').join('')
   document.addEventListener('pointerdown',e=>{
-    if(!e.target.closest('#stationChoices'))dismissChoices()
+    if(!e.target.closest('#stationChoices,.language'))dismissChoices()
   },true)
   function outsidePanel(e){
     if(!mobile.matches||e.target.closest('.toolbar')||el('work').matches('.hideL.hideR'))return
@@ -616,7 +635,7 @@ window.initDesk=pendingData=>{
     if(!button)return
     const {tab,act:k,focus,station:s}=button.dataset
     if(button.dataset.pick!==undefined){
-      flyToStation(+button.dataset.pick);canvas.focus()
+      selectPin(+button.dataset.pick);canvas.focus()
     }else if(tab){
       const next=modes.find(g=>g[0]===tab)
       changeTopic(activeTheme[tab]||next[3][0])

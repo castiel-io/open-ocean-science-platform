@@ -29,12 +29,12 @@ const online = web ? await import('./web.mjs') : null
 const workerCode = packWorker(web ? await online.webInputs(sources) : sources)
 const engines = modules.map(n => read('modules/' + n + '/bundle.js'))
 const views = ['terrain-tools/terrain-tools', 'series-view/series-view', 'extra/external', 'extra/cast-engine', 'extra/cast', 'extra/acoustic']
-const scripts = ['geo-grid', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'combined', 'data-ui']
+const scripts = ['geo-grid', 'shaders', 'renderer', 'science-scene', 'charts', 'desk', 'explore', 'motion', 'picking', 'nearby', 'combined', 'data-ui']
 // Translate the initial shell before the larger computation bundle loads.
 const messages = id => JSON.parse(read('src/' + id + '.en.json'))
 const shell = messages('ui')
 const features = Object.create(null)
-for (const group of ['data', 'ocean', 'science']) {
+for (const group of ['data', 'ocean', 'science', 'nearby']) {
   for (const [zh, en] of Object.entries(messages(group))) {
     if (Object.hasOwn(shell, zh) || Object.hasOwn(features, zh)) throw Error('Duplicate translation: ' + zh)
     features[zh] = en

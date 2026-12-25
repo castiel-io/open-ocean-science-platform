@@ -65,11 +65,11 @@ function redact(data) {
   }
 }
 
-export function publicCasts(demo) {
-  if (demo.names.length !== profiles.length || demo.files.length !== profiles.length) {
+export function publicCasts(demo, manifest = profiles) {
+  if (demo.names.length !== manifest.length || demo.files.length !== manifest.length) {
     throw Error('Unexpected Argo demo count')
   }
-  const files = profiles.map(({path, sha256}, i) => {
+  const files = manifest.map(({path, sha256}, i) => {
     const data = Buffer.from(demo.files[i], 'base64')
     if (demo.names[i] !== basename(path) || createHash('sha256').update(data).digest('hex') !== sha256) {
       throw Error('Unexpected Argo demo at index ' + i)

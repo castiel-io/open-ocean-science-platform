@@ -19,7 +19,7 @@ export const remote = Object.fromEntries(tables.map(([key, name, sha256]) =>
     sha256
   }]))
 
-async function readInput(dir, name, url, hash, download) {
+export async function readInput(dir, name, url, hash, download) {
   const path = join(dir, name)
   const missing = !existsSync(path)
   if (missing && !download) throw Error('Missing ' + name + '. See browser/platform/README.md or build with --download.')

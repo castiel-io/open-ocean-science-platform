@@ -34,7 +34,12 @@ const getFileHint=k=>({
   'coast-line':'CSV 表头为 distance_m,depth_m 或 range_m,depth_m，水深必须连续有效。',
   'terrain-ref':'海岸线 .shp 或本站 ETOPO1 十点采样 .json，任选一份或各一份，顺序不限。'
 })[k]||externalHint(k)||seriesHint(k)
-function loadBatch(data,initial=false){
+function loadBatch(data,initial=false,defer=false){
+  if(!defer){
+    dismissChoices()
+    if(previousBatch&&data.localCast)ask('activate')
+    previousBatch=nearbySource=null
+  }
   currentData=data
   if(catalogSource==='current')indexData=catalogTrack=null
   if(!initial){++lastJob;++cfVersion;cfData=null;studyInputs={};cfSettings={file:'0',name:'TEMP_ADJUSTED',unit:'',row:0};surfaceData=null;studyFormat='results'}
@@ -47,6 +52,7 @@ function loadBatch(data,initial=false){
     panel();calculate()
   }else{
     jobOutput=terrainJob=null
+    if(defer)return
     if(data.profiles.length)chooseStation(0)
     else {chooseStation(0);notify('没有通过质控的可用剖面。三维场景保留内置站点。')}
     changeTopic(data.profiles.length?'profile':'quality')
@@ -54,7 +60,7 @@ function loadBatch(data,initial=false){
 }
 async function openData(files,type){
   if(busy||!files.length)return
-  busy=true;el('pick').disabled=true
+  dismissChoices();busy=true;el('pick').disabled=true
   const dialog=el('files')
   el('importMsg').textContent='正在本机读取并校验文件…'
   try{

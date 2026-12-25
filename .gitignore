@@ -456,6 +456,8 @@
 !/browser/platform/
 /browser/platform/*
 !/browser/platform/build.mjs
+!/browser/platform/nearby-index.mjs
+!/browser/platform/nearby-casts.mjs
 !/browser/platform/inputs.mjs
 !/browser/platform/pack-worker.mjs
 !/browser/platform/paths.mjs
@@ -471,6 +473,7 @@
 !/browser/platform/data/pack-earth.mjs
 !/browser/platform/data/prepare_earth.py
 !/browser/platform/data/profiles.json
+!/browser/platform/data/nearby.json
 !/browser/platform/data/README.md
 !/browser/platform/data/tracks.txt
 !/browser/platform/modules/
@@ -542,6 +545,9 @@
 !/browser/platform/src/grid-worker.js
 !/browser/platform/src/geo-grid.js
 !/browser/platform/src/picking.js
+!/browser/platform/src/nearby.js
+!/browser/platform/src/nearby-index-worker.js
+!/browser/platform/src/nearby.en.json
 !/browser/platform/src/data-ui.js
 !/browser/platform/src/desk.js
 !/browser/platform/src/locale.js
@@ -569,4 +575,7 @@
 !/browser/platform/test/hdf.mjs
 !/browser/platform/test/grid.mjs
 !/browser/platform/test/globe.py
+!/browser/platform/test/nearby-index.mjs
+!/browser/platform/test/nearby-casts.mjs
+!/browser/platform/test/nearby.py
 !/browser/platform/test/languages.py

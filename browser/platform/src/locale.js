@@ -31,7 +31,7 @@ const Locale=(()=>{
     // Readouts, compound units and messages interpolate numbers and names.
     // Match full phrases first, keeping all digits, signs and precision.
     if(/^\d{4}\s*年$/.test(raw))return raw.slice(0,4)
-    const text=value.replace(/第\s*(\d+)\s*个采样层的原始层号无效。/g,'Sample $1 has an invalid original level number.')
+    const text=value.replace(/^1 条剖面　整批复核/,'1 profile · Verified').replace(/第\s*(\d+)\s*个采样层的原始层号无效。/g,'Sample $1 has an invalid original level number.')
       .replace(/第\s*(\d+)\s*行/g,'Row $1. ')
       .replace(/· 第 (\d+) \/ (\d+) 层/g,'· Layer $1 / $2')
     let out='',i=0

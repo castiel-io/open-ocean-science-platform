@@ -1,0 +1,82 @@
+[
+  {
+    "path": "aoml/5903565/profiles/D5903565_001.nc",
+    "sha256": "05e948ac3e8e4e5a2325046b721a4e0ec231ff8db1fe206146af5bcda4a3a5c9"
+  },
+  {
+    "path": "aoml/5904865/profiles/D5904865_001.nc",
+    "sha256": "cd09590043f8bd93fc43cd491fbe21fb778b179882f87e820cc0caca5cb94b6b"
+  },
+  {
+    "path": "kma/2901796/profiles/D2901796_004.nc",
+    "sha256": "7077593f6107ab28693ef3e1d42d331b6c42b75bb6de220b6c8022db8f670acf"
+  },
+  {
+    "path": "aoml/5905672/profiles/D5905672_129.nc",
+    "sha256": "70ce83102836da96df28bfbf9c620fbe7566ba9935db7999586bb7e910d731f0"
+  },
+  {
+    "path": "aoml/5905120/profiles/D5905120_261.nc",
+    "sha256": "4ac311330aa5b4304c7415569698be271938b73ff442df7f76e31cfbb5cba98d"
+  },
+  {
+    "path": "aoml/5902220/profiles/D5902220_202.nc",
+    "sha256": "3f2307d6e3b73b38e1de7477ca56acc5a0a08ca5b7d5657f62b795d8e0214b5e"
+  },
+  {
+    "path": "aoml/4901474/profiles/D4901474_071.nc",
+    "sha256": "72b0e761ee293f1ca5056e78c85ae9bc7c70700ebbd4ecf153eed0dbb95a93a1"
+  },
+  {
+    "path": "csiro/2901851/profiles/D2901851_047.nc",
+    "sha256": "fb52e049e4714cd2152f9da1eb36534fdafc60a85f669ee1f4d3ec0cd0167b25"
+  },
+  {
+    "path": "jma/2900954/profiles/D2900954_036.nc",
+    "sha256": "0d779790454cebb9d37734b5fc0ee1e21cc99516e84e8815391afe1bad383eb5"
+  },
+  {
+    "path": "coriolis/69056/profiles/D69056_089.nc",
+    "sha256": "5d542f137b57fea5e3c0c64ef28504db2488a69be0c7fd7e86ce19e6b3efff4e"
+  },
+  {
+    "path": "csio/2902777/profiles/D2902777_001.nc",
+    "sha256": "28ea349552f8872abad13affc748b9ba006b58f6c49e5d30a627afcfaf92c11e"
+  },
+  {
+    "path": "bodc/1901859/profiles/D1901859_029.nc",
+    "sha256": "cc601f57a4c43910e8a7cb0304641cda3be87118dd0fd2e576a1b6cbf6223634"
+  },
+  {
+    "path": "aoml/5901092/profiles/D5901092_062.nc",
+    "sha256": "b00c1c68fbe686b8988f9e5d8ac306ee9928e8b44205dd62873fb3308b462d37"
+  },
+  {
+    "path": "coriolis/6900284/profiles/D6900284_095.nc",
+    "sha256": "2362e4c53faee25840c642572e9db785b92bd0090294f455624b90a1163884fa"
+  },
+  {
+    "path": "aoml/5906334/profiles/D5906334_039.nc",
+    "sha256": "09b23f77c474e38be8f917757c2b7ab75f6e9fc07b026d6139df24dcbda03d29"
+  },
+  {
+    "path": "jma/4900952/profiles/D4900952_000.nc",
+    "sha256": "601e6f3507a3e95be94015e22b912979775b25f2ec6a85fe26f73da0b1693263"
+  },
+  {
+    "path": "coriolis/6900335/profiles/D6900335_122.nc",
+    "sha256": "32f1e7d5a8e473ed0d796235b6c20c2eae7b375853b68136ec932c8f70d712cf"
+  },
+  {
+    "path": "incois/2901306/profiles/D2901306_060.nc",
+    "sha256": "8d6818e9458a6b926e882fb040ec121441aabe3d1e91a9e0843b97c5fa8ba309"
+  },
+  {
+    "path": "aoml/3900743/profiles/D3900743_140.nc",
+    "sha256": "213e98bfb0eb3e359e3a54a160a939541c7d4c7045a85ca975534fefaca82c59"
+  },
+  {
+    "path": "aoml/3901176/profiles/D3901176_024.nc",
+    "sha256": "d9d803ce768386558820b65444336c2fc9782b0dc6d9eb117a659a40ccf89919"
+  }
+]

@@ -31,6 +31,7 @@ function catalogOptions(){
     delete opts.limit;opts.track=1
     if(!opts.wmo)throw Error('请填入一个浮标编号。')
   }
+  if(opts.near&&!opts.track)opts.order='distance'
   return opts
 }
 function trackQuery(rows){
@@ -42,17 +43,38 @@ function trackQuery(rows){
 async function searchDirectory(){
   const opts=catalogOptions(),src=catalogSource
   const key=++lastJob
-  if(currentData?.localCast&&src==='current'){
-    if(opts.track||opts.start||opts.end||opts['changed-from']||opts['changed-to']||opts.direction)throw Error('时间、方向或轨迹筛选需要原始目录。')
-    let list=stations.filter(m=>(!opts.wmo||m.id===opts.wmo)&&(!opts.cycle||m.cycle===+opts.cycle))
-    if(opts.near)list=ProfileEngine.near(...csvNums(opts.near),list).map(p=>p.profile)
-    if(opts.box){
-      const [west,south,east,north]=csvNums(opts.box)
-      list=list.filter(p=>p.lat>=south&&p.lat<=north&&(west<east?p.lon>=west&&p.lon<=east:p.lon>=west||p.lon<=east))
+  let rows
+  if((currentData?.localCast||currentData?.localIndex)&&src==='current'){
+    if(opts.track||opts['changed-from']||opts['changed-to']||currentData.localCast&&(opts.start||opts.end||opts.direction))
+      throw Error('时间、方向或轨迹筛选需要原始目录。')
+    const invalid=()=>{throw Error('取值范围无效')}
+    const limit=opts.limit??'100'
+    if(!/^\d{1,9}$/.test(limit)||+limit>100000||opts.cycle&&!/^\d{1,5}$/.test(opts.cycle))invalid()
+    for(const date of [opts.start,opts.end])if(date){
+      const time=Date.parse(date)
+      if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==date)invalid()
     }
-    indexData=[{builtin:true,matched:list.length,scanned:stations.length},...list.slice(0,+(opts.limit||100))];catalogTrack=null;return
-  }
-  const rows=await ask('search',{src,options:opts})
+    if(opts.start&&opts.end&&opts.end<opts.start)invalid()
+    let list=currentData.profiles.filter(m=>(!opts.wmo||m.id===opts.wmo)&&(!opts.cycle||m.cycle===+opts.cycle)&&
+      (!opts.direction||m.direction===opts.direction)&&(!opts.start||m.date>=opts.start)&&(!opts.end||m.date<=opts.end))
+    if(opts.near){
+      const args=csvNums(opts.near)
+      if(args.length!==3||Math.abs(args[0])>180||Math.abs(args[1])>90||args[2]<0)invalid()
+      list=ProfileEngine.near(...args,list)
+      .map(({profile,distanceKm})=>({...profile,distance_km:distanceKm}))
+      .sort((a,b)=>a.distance_km-b.distance_km||b.juld-a.juld||String(a.key).localeCompare(String(b.key)))
+    }else list.sort((a,b)=>a.juld-b.juld)
+    if(opts.box){
+      const bounds=csvNums(opts.box),[west,south,east,north]=bounds
+      if(bounds.length!==4||Math.abs(west)>180||Math.abs(east)>180||south< -90||north>90||south>north)invalid()
+      list=list.filter(p=>p.lat>=south&&p.lat<=north&&(
+        Math.abs(p.lon)===180&&(Math.abs(west)===180||Math.abs(east)===180)||
+        (west<=east?p.lon>=west&&p.lon<=east:p.lon>=west||p.lon<=east)))
+    }
+    const hits=list.slice(0,+limit)
+    rows=[{matched:list.length,scanned:currentData.profiles.length,returned:hits.length,
+      truncated:list.length>hits.length,order:opts.order||'time'},...hits]
+  }else rows=await ask('search',{src,options:opts})
   if(key!==lastJob||topic!=='catalog')return
   catalogTrack=null
   indexData=opts.track?trackQuery(rows):rows
@@ -87,7 +109,9 @@ function catalogResults(out,base){
     if(points.length)out.charts=[{title:'浮标轨迹 · '+fixes[0].entry.wmo,xy:true,geoTrack:true,xUnit:'经度 °',yUnit:'纬度 °',series:[{name:'定位',points}]}]
     if(speed.length)out.charts.push({title:'周期平均位移速率',geoSpeed:true,xUnit:'周期',yUnit:'m/s',series:[{name:'位移速率',points:speed}]})
   }
-  out.extra=table(['浮标编号','周期','纬度','经度'],entries.slice(0,300).map(p=>[p.wmo||p.id,p.cycle,fmt(p.lat),fmt(p.lon)]))
+  const byDistance=entries.some(p=>Number.isFinite(p.distance_km))
+  out.extra=table(['浮标编号','周期','纬度','经度',...(byDistance?['距离 km']:[])],
+    entries.slice(0,300).map(p=>[p.wmo||p.id,p.cycle,fmt(p.lat),fmt(p.lon),...(byDistance?[fmt(p.distance_km,3)]:[])]))
   if(entries.length>300)sourceText+=' 表内显示前 300 条，完整结果可导出。'
   return out
 }

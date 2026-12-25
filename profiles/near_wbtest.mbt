@@ -33,6 +33,14 @@ test "zero radius at a pole and on both representations of the antimeridian" {
   assert_eq(db.search(near("83,90,0")).map(x => x.index), [3, 4])
   assert_eq(db.search(near("-5,-90,0")).map(x => x.index), [5])
   assert_eq(db.search(near("0,0,21000")).length(), 6)
+  let east = near("180,0,5")
+  let west = near("-180,0,5")
+  assert_eq(
+    east.distance_km(179.989, -0.003),
+    west.distance_km(179.989, -0.003),
+  )
+  let across = near("179.989,-0.003,5")
+  assert_eq(across.distance_km(-180, 0), across.distance_km(180, 0))
 }
 
 ///|
@@ -99,9 +107,15 @@ test "indexed search agrees with a scan at high latitude and on grid edges" {
     }
   }
   let db = SpatialIndex::new(ps)
+  let tiny = near("142.6,11.2,0.1").cell_filter()
+  assert_false(tiny(-1))
+  assert_false(tiny(36 * 72))
+  assert_true(tiny(20 * 72 + 64))
+  assert_false(tiny(19 * 72 + 64))
   for
     raw in [
       "178.5,77,1500", "-65,89,120", "-177,-80,900", "0,0,0", "-20,45,600", "165,60,10000",
+      "179.999999,5,0.1", "-180,-45,0", "180,0,100", "-155,5,20016",
     ] {
     let a = near(raw)
     let selected = db.search(a)

@@ -83,8 +83,9 @@ async function verify(rows){
   }finally{if(pool)await pool.close()}
   return {checked,worst,wasm:!!wasm,fields:7,parallel:workers>1,workers,chunks}
 }
-async function analyzeData(files,prepared,originalsIn=files){
-  const result=prepared?JSON.parse(await (await unpack(prepared)).text()):await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
+let previousInput
+async function analyzeData(files,prepared,originalsIn=files,entry=null){
+  const result=entry?prepared:prepared?JSON.parse(await (await unpack(prepared)).text()):await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
   const check=await verify(result)
   const profiles=[],lookup=new Map(),quality=[],deltas=[]
   for(const r of result){
@@ -98,25 +99,59 @@ async function analyzeData(files,prepared,originalsIn=files){
       lookup.get(key)?.rows.push({z:r.depth_m,t:r.ct_c,s:r.sa_g_kg,rho:r.rho_kg_m3,c:r.speed_m_s,p:r.p_dbar,level:r.level,sigma:r.sigma0_kg_m3,alpha:r.alpha,beta:r.beta,t90:r.t90_c,sp:r.sp})
     }else if(r.kind==='delta')deltas.push(r)
   }
-  batch=files;originalFiles=originalsIn
-  lastStudy=null
   const originals=new Map(trackText.split('\n').map(line=>[line.split(',')[0].split('/').pop(),line]))
+  let localIndex=false
   const lines=['file,date,latitude,longitude,ocean,profiler_type,institution,date_update']
   for(const p of profiles){
     if(p.profile||!Number.isFinite(p.juld))continue
     const stamp=new Date(Date.UTC(1950,0,1)+Math.round(86400*p.juld)*1000).toISOString().replace(/\D/g,'').slice(0,14)
     const file=p.mode+p.id+'_'+String(p.cycle).padStart(3,'0')+(p.direction==='D'?'D':'')+'.nc'
+    if(entry){
+      lines.push(entry.file+','+entry.observed+','+entry.lat+','+entry.lon+','+entry.ocean+','+entry.profiler_type+','+entry.institution+','+entry.updated)
+      continue
+    }
     const line=originals.get(file),parts=line?.split(',')
-    lines.push(parts&&Math.abs(+parts[2]-p.lat)<.00051&&Math.abs(+parts[3]-p.lon)<.00051?line:'local/'+p.id+'/profiles/'+file+','+stamp+','+p.lat.toFixed(3)+','+p.lon.toFixed(3)+',P,0000,XX,')
+    if(parts&&Math.abs(+parts[2]-p.lat)<.00051&&Math.abs(+parts[3]-p.lon)<.00051&&parts[1]===stamp)lines.push(line)
+    else localIndex=true
   }
-  activeFiles=new Blob([lines.join('\n')+'\n'])
-  return {profiles,quality,deltas,check,names:files.map(f=>f.name),rejected:result.filter(x=>x.kind==='rejected')}
+  const index=new Blob([lines.join('\n')+'\n'])
+  const data={profiles,quality,deltas,check,localIndex,names:files.map(f=>f.name),rejected:result.filter(x=>x.kind==='rejected')}
+  if(entry)return {data,input:{files,index}}
+  batch=files;originalFiles=originalsIn;activeFiles=index;lastStudy=previousInput=null
+  return data
 }
 async function dispatch(d){
   if(!ready)ready=initialize()
   const backend=await ready
   switch(d.action){
-    case 'init':return {backend,builtin:true,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])),demo.prepared)}
+    case 'nearby':{
+      // Validate in isolation. Only a still-current selection may change the
+      // inputs used by fileAt, batch studies, snapshots and catalog queries.
+      const {bytes,entry}=d
+      if(await fingerprint(bytes)!==entry.bundle)throw Error('digest')
+      const blob=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      const {file,rows}=await new Response(blob).json()
+      const raw=decode(file)
+      if(await fingerprint(raw)!==entry.public_sha256)throw Error('file')
+      const files=[new File([raw],entry.file.split('/').pop())]
+      const checked=await analyzeData(files,rows,files,entry)
+      const {profiles,quality,check}=checked.data,p=profiles[0]
+      if(profiles.length!==1||quality.length!==1||!matchesStation(entry,p)||p.position_qc!==1||
+        p.time_qc!==1||check.checked!==entry.levels||p.accepted!==entry.levels||
+        p.rows[0].z!==entry.top_m||p.rows.at(-1).z!==entry.bottom_m)throw Error('profile')
+      return checked
+    }
+    case 'activate':{
+      if(d.input){
+        previousInput??={batch,originalFiles,activeFiles,lastStudy}
+        batch=originalFiles=d.input.files;activeFiles=d.input.index;lastStudy=null
+      }else if(previousInput){
+        ;({batch,originalFiles,activeFiles,lastStudy}=previousInput)
+        previousInput=null
+      }
+      return true
+    }
+    case 'init':return {backend,builtin:true,origins:demo.origins,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])),demo.prepared)}
     case 'fileAt':return originalFiles[d.index||0]
     case 'hdf':{
       const bytes=new Uint8Array(await d.file.arrayBuffer())

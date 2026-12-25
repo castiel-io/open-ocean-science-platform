@@ -32,7 +32,7 @@ for (const bytes of [app, worker, read('LICENSE.txt')]) {
 }
 assert.ok(release.includes(earth.toString('base64')))
 assert.match(release, /id="worker" type="text\/plain" data-atlas="remote"/)
-assert.doesNotMatch(release, /<script src=|data-url=|href="\.\//)
+assert.doesNotMatch(release, /<script src=|data-nearby=|data-url=|href="\.\//)
 
 const dispatch = new Function('self', 'fetch', worker + '\nreturn dispatch')({}, () => {
   throw Error('Unexpected network request on startup')

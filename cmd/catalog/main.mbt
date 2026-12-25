@@ -36,7 +36,7 @@ fn run() -> Unit raise {
       @argparse.FlagArg(
         "track",
         long="track",
-        about="Connect consecutive cycles of one WMO and direction (default A). Omit --limit.",
+        about="Connect consecutive cycles of one WMO and direction (default A). Omit --limit and --order.",
       ),
     ],
     positionals=[
@@ -85,9 +85,14 @@ fn run() -> Unit raise {
         about="Last update UTC day or timestamp",
       ),
       @argparse.OptionArg(
+        "order",
+        long="order",
+        about="time (earliest first, default) or distance (nearest first, requires --near)",
+      ),
+      @argparse.OptionArg(
         "limit",
         long="limit",
-        about="Earliest entries to emit (0 to 100000, default 100)",
+        about="Maximum entries to emit after filtering and ranking (0 to 100000, default 100)",
       ),
     ],
   ).parse()

@@ -6,7 +6,7 @@
 
 [![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.1.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
-**[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**, then click a glowing dot to explore an Argo profile. Available in English and Simplified Chinese. No installation required.
+**[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**. Click the ocean to search nearby Argo observations, or a marker to open a profile. Available in English and Simplified Chinese. No installation required.
 
 Tethys brings the ocean into your browser. Use measured temperature and salinity profiles to trace acoustic rays in 3D, then reproduce the calculation from the command line. The MoonBit core targets JavaScript, WebAssembly GC and native code.
 
@@ -20,7 +20,9 @@ Tethys brings the ocean into your browser. Use measured temperature and salinity
 
 **[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **Import data** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
 
-Switch from **Surface** to **Seafloor** to see bathymetry. Choose from 31 Argo profiles at 29 locations. When markers overlap, select a profile by date and depth range, or use the **Station** selector on the left.
+Switch from **Surface** to **Seafloor** to see bathymetry. The workbench includes 31 profiles at 29 sites. The website offers [20 more profiles](browser/platform/data/nearby.json) on demand. Select a marker by date and depth if several overlap.
+
+**Try the date line.** Click an unmarked part of the globe, enter longitude `180`, latitude `0` and radius `100` km, then select **5903565 / 1**. This July 2011 cast has 906 usable levels down to 1,794.16 m. Export the profile to keep the query point, distance, source and checksums. The site searches a global Argo index snapshot by area. Index-only records link to the original files at Argo GDAC. Their depth coverage and compatibility are unknown until import. The v0.1.0 download does not include this search.
 
 The globe leaves the full canvas open. When only waves are moving, use the small button beside the camera reset to pause them. To try the demo above, open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
 
@@ -160,14 +162,14 @@ The browser processes these files locally. To run from a source checkout, build 
 
 Five seawater properties were compared with GSW-C across [1,734 quality-controlled levels and 98 reference samples](docs/浮标案例与验证.md#从浮标文件到海水物理量). All [1,844 seasonal classifications](docs/series.md#连续几个季节才标记暖段) computed from the published ONI and RONI indices matched the NOAA historical tables used for the comparison.
 
-The table records a run from a clean source export with MoonBit 0.10.17 and Node.js 24. The Tests badge at the top shows the latest automated status.
+The table records tests with MoonBit 0.10.17 and Node.js 24. The Tests badge at the top shows the latest automated status.
 
 | Runtime | Passed | Reproduce |
 |---|---:|---|
-| WebAssembly GC | 338 / 338 | `moon test --target wasm-gc` |
-| JavaScript | 340 / 340 | `moon test --target js` |
-| Windows native | 338 / 338 | `moon test --target native` |
-| Browser modules under Node.js | 53 / 53 | [Build and run module tests](docs/browser.md#在浏览器本地计算) |
+| WebAssembly GC | 339 / 339 | `moon test --target wasm-gc` |
+| JavaScript | 341 / 341 | `moon test --target js` |
+| Windows native | 339 / 339 | `moon test --target native` |
+| Browser modules under Node.js | 54 / 54 | [Build and run module tests](docs/browser.md#在浏览器本地计算) |
 
 The backends share tests. Independent numerical comparisons use GSW-C and public observations. See [Argo examples and validation](docs/浮标案例与验证.md) and the module guides for sample sets, limitations and errors.
 

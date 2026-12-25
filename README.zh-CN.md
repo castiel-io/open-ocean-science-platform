@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.1.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
-**[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点击海上的光点，进入浮标观测的水层。支持简体中文和英文，无需安装。
+**[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点海域查附近观测，点光点打开实测剖面。支持简体中文和英文，无需安装。
 
 **把整片海洋装进浏览器。** 用实测温盐剖面在三维水体中追踪声线，再用命令行复算同一组观测。Tethys 的 MoonBit 内核支持 JavaScript、WebAssembly GC 和原生编译。
 
@@ -16,7 +16,9 @@
 
 **在线工作台**　[打开三维地球](https://castiel-io.github.io/open-ocean-science-platform/)，默认跟随浏览器首选语言。中文环境显示简体中文，其他语言环境显示英文。点「导入数据」旁的语言选择器，可选「自动」、中文或 English。浏览器允许本地存储时会记住手动选择。
 
-远景默认显示自然海面。用「海面 / 海床」切换到海底地形。29 个站位提供 31 条 Argo 剖面。光点重叠时可按日期和深度范围选择，也可在左侧「观测站位」切换。
+远景默认显示自然海面。用「海面 / 海床」切换到海底地形。内置 29 个站位的 31 条 Argo 剖面。在线版另有 [20 条可按需打开的剖面](browser/platform/data/nearby.json)。光点重叠时可按日期和深度范围选择。
+
+**试试日界线。** 点地球上没有光点的位置，输入经度 `180`、纬度 `0`、半径 `100` km，查询后选择 **5903565 / 1**。这条 2011 年 7 月的观测有 906 个有效层，最深 1,794.16 m。导出结果会保留查询点、距离、来源和文件摘要。在线版按区域检索全球 Argo 目录快照。仅有目录信息的记录可从 Argo GDAC 下载原件，深度和兼容性须导入后核实。v0.1.0 单页未包含这项检索。
 
 普通地球视角隐藏播放条。只有海浪在动时，点复位旁的小按钮即可暂停或继续。像上图那样进入「水下声学 → 折射声线」，调整发射角，拖动回放进度条，观察声线如何随水层声速变化而弯曲。水深按可读比例显示，声线按所选模型的边界计算，不会自动沿三维海床反射。
 
@@ -150,14 +152,14 @@ const rows = await analyze({ files, levels: true })
 
 **数值验证**　五项海水物理量已与 GSW-C 逐项比对，覆盖 [1,734 层有效观测和 98 个标准样本](docs/浮标案例与验证.md#从浮标文件到海水物理量)。依据 ONI 和 RONI 复算的 [1,844 项冷暖季分类](docs/series.md#连续几个季节才标记暖段)均与 NOAA 历史表一致。
 
-下表为使用 MoonBit 0.10.17 和 Node.js 24，从独立导出的源码运行的测试记录。最新自动测试状态见页首 Tests 徽章。
+下表为使用 MoonBit 0.10.17 和 Node.js 24 的测试记录。最新自动测试状态见页首 Tests 徽章。
 
 | 运行环境 | 通过 | 复验命令 |
 |---|---:|---|
-| WebAssembly GC | 338 / 338 | `moon test --target wasm-gc` |
-| JavaScript | 340 / 340 | `moon test --target js` |
-| Windows 原生 | 338 / 338 | `moon test --target native` |
-| Node.js 浏览器模块 | 53 / 53 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
+| WebAssembly GC | 339 / 339 | `moon test --target wasm-gc` |
+| JavaScript | 341 / 341 | `moon test --target js` |
+| Windows 原生 | 339 / 339 | `moon test --target native` |
+| Node.js 浏览器模块 | 54 / 54 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
 
 各后端包含共用测试。独立数值对照使用 GSW-C 和公开海洋观测，具体样本、适用条件及误差见[浮标案例与验证](docs/浮标案例与验证.md)和各模块指南。
 

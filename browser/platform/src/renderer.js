@@ -440,7 +440,7 @@ function interact(){
   }
   canvas.onpointerdown=e=>{
     finishReveal();interruptFocus()
-    tap=!active.size&&e.button===0&&targets.length?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+    tap=!active.size&&e.button===0&&(targets.length||canSearchGlobe())?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
     active.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId)
     if(active.size===2)pinch=distance()
   }
@@ -471,11 +471,18 @@ function interact(){
     tap=null
     const hits=hitSites(e)
     if(hits.length)pickSite(hits,e)
+    else if(canSearchGlobe()){
+      const rect=canvas.getBoundingClientRect()
+      queueNearby(e.clientX-rect.left,e.clientY-rect.top)
+    }
   }
   canvas.addEventListener('wheel',e=>{e.preventDefault();finishReveal();interruptFocus();magnify(Math.exp(-e.deltaY*(e.deltaMode ? .04 : .001)))},{passive:false})
   canvas.ondblclick=()=>{interruptFocus();reset()}
   window.onkeydown=e=>{
-    if(e.target.closest('input,select,textarea,button,dialog')||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.target===canvas&&e.key==='Enter'&&canSearchGlobe()){
+      e.preventDefault();interruptFocus();queueNearby(stageW/2,stageH/2);return
+    }
+    if(e.target.closest('input,select,textarea,button,dialog,a,#stationChoices')||e.ctrlKey||e.metaKey||e.altKey)return
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','0','+','=','-'].includes(e.key))return
     e.preventDefault()
     finishReveal();interruptFocus()
@@ -491,6 +498,7 @@ function interact(){
   }
   new ResizeObserver(()=>{
     stageW=Math.max(stage.clientWidth,1);stageH=Math.max(stage.clientHeight,1)
+    el('stationChoices').reposition?.()
     redraw()
   }).observe(stage)
   window.onresize=redraw

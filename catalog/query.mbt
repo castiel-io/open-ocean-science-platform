@@ -6,6 +6,7 @@ pub fn from_options(options : Map[String, String]) -> Scanner raise {
     match key {
       "box"
       | "near"
+      | "order"
       | "wmo"
       | "cycle"
       | "direction"
@@ -33,13 +34,16 @@ pub fn from_options(options : Map[String, String]) -> Scanner raise {
   }
   let track = match options.get("track") {
     None => false
-    Some("1") if options.contains("wmo") && !options.contains("limit") => true
+    Some("1") if options.contains("wmo") &&
+      !options.contains("limit") &&
+      !options.contains("order") => true
     _ =>
-      fail("Track queries require track=1 and one WMO, without a result limit.")
+      fail("Track queries require track=1 and one WMO, without limit or order.")
   }
   let scanner = Scanner::new(
     box~,
     near~,
+    order=options.get("order").unwrap_or("time"),
     wmo=options.get("wmo"),
     cycle=integer("cycle"),
     direction=if track && !options.contains("direction") {
@@ -92,13 +96,17 @@ pub fn ResultSet::report(self : ResultSet, emit : (String) -> Unit) -> Unit {
   if self.track {
     return self.report_track(emit)
   }
-  let summary : Json = {
+  let summary : Map[String, Json] = {
     "kind": "catalog",
     "scanned": Json(self.scanned),
     "matched": Json(self.matched),
     "returned": Json(self.rows.length()),
   }
-  emit(summary.stringify())
+  if self.nearest {
+    summary["order"] = Json("distance")
+    summary["truncated"] = Json(self.matched > self.rows.length())
+  }
+  emit(Json::object(summary).stringify())
   for r in self.rows {
     emit(entry(r).stringify())
   }

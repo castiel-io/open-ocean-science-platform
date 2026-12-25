@@ -207,6 +207,24 @@ body:not(.local) #pairLabel{display:none}
 #stationChoices [data-pick]{display:block;width:100%;text-align:left;padding:9px;border-top:1px solid #ffffff18;overflow-wrap:anywhere;white-space:normal}
 #stationChoices [data-pick]:is(:hover,:focus-visible){background:#155064;color:white}
 #stationChoices small{display:block;margin-top:4px;color:#accad9}
+#stationChoices.nearby{width:365px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:12px}
+#stationChoices.nearby[hidden]{display:none}
+#nearForm{display:grid;grid-template-columns:1fr 1fr .9fr auto;gap:6px;align-items:end}
+#nearForm label{min-width:0;color:#a5c6d5;font-size:11px}
+#nearForm input{width:100%;min-width:0;display:block;padding:5px 3px;border-radius:5px;appearance:textfield;color:var(--ink);background:#071625;border:1px solid #325069;font-size:13px}
+#nearForm input::-webkit-inner-spin-button{appearance:none}
+#nearForm button{background:#154758;border:1px solid #246275;border-radius:6px;color:#85f4eb;padding:5px 9px;min-height:32px}
+#nearMsg:empty{display:none}
+#nearMsg,.nearWarn{color:#fcd09c}
+#nearScroll{max-height:342px;min-height:110px;overflow:auto;overscroll-behavior:contain}
+#nearList,#nearReady{color:#accad9}
+#nearList a,#nearReady button{width:100%;display:block;border-top:1px solid #234055;padding:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--ink);text-decoration:none}
+#nearList a{display:flex;justify-content:space-between;align-items:center}
+#nearList a span:last-child,#nearReady strong{color:var(--a)}
+#nearList small,#nearReady small{font-size:11.5px;margin:1px 0}
+#nearList a:is(:hover,:focus-visible),#nearReady button:is(:hover,:focus-visible){outline-offset:-2px;background:#154758}
+.nearTitle{padding:6px 0;color:#8ad9ed;font-weight:600}
+@media(max-width:420px){#nearForm{grid-template-columns:1fr 1fr}.nearby #nearForm input{font-size:16px}}
 #gridLegend{z-index:4;right:12px;bottom:12px;min-width:min(200px,58%);max-width:72%;pointer-events:none;overflow-wrap:anywhere}
 #gridLegend b,#gridLegend i{display:block}
 #gridLegend i{height:6px;border-radius:3px;margin:6px 0}

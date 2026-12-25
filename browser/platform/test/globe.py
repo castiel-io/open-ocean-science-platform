@@ -136,6 +136,10 @@ def globe(page):
         return trace
     }""")
     mouse.click(*point)
+    # The web index adds a second Arctic float within the hit radius.
+    if page.locator('#stationChoices').is_visible():
+        expect(page.locator('#stationChoices')).to_contain_text('6900335')
+        page.click('[data-pick="9"]')
     verify_cut(page, 9, '6904086', 228)
     trace = frames.json_value()
     frames.dispose()

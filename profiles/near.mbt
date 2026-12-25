@@ -59,7 +59,15 @@ pub fn Near::distance_km(self : Near, lon : Double, lat : Double) -> Double? {
   if lat.abs() == 90 || self.lat.abs() == 90 {
     return Some(EARTH_KM * ((lat - self.lat).abs() * RAD))
   }
-  let delta = (lon - self.lon).abs()
+  // Both spellings of the antimeridian must give the same distance and
+  // ordering, including when subtracting a small gap from 360 would round.
+  let delta = if self.lon.abs() == 180 {
+    180.0 - lon.abs()
+  } else if lon.abs() == 180 {
+    180.0 - self.lon.abs()
+  } else {
+    (lon - self.lon).abs()
+  }
   let d = (if delta > 180 { 360.0 - delta } else { delta }) * RAD
   if d == 0 {
     return Some(EARTH_KM * ((lat - self.lat).abs() * RAD))
@@ -106,6 +114,37 @@ pub fn SpatialIndex::new(points : Array[Position]) -> SpatialIndex {
 }
 
 ///|
+/// Conservative filter for 5° cells numbered west to east, south to north,
+/// starting at (-180°, -90°). A hit still needs an exact point test.
+pub fn Near::cell_filter(self : Near) -> (Int32) -> Bool {
+  guard self.valid() else { return _ => false }
+  // Inflate the coarse bounds only, so round-off cannot lose a boundary cell.
+  let arc = self.radius_km / EARTH_KM
+  let height = arc / RAD + 1.0e-9
+  let width = if height + self.lat.abs() >= 90 {
+    180.0
+  } else {
+    // The shortest path cannot reach a latitude beyond this cap.
+    // Bound its longitude span using the smallest parallel in the cap.
+    height / @math.cos((self.lat.abs() + height) * RAD)
+  }
+  fn(cell) {
+    guard cell >= 0 && cell < 72 * 36 else { return false }
+    let y = (cell / 72).to_double() * 5.0 - 87.5
+    if (self.lat - y).abs() > height + 2.5 {
+      return false
+    }
+    let x = (cell % 72).to_double() * 5.0 - 177.5
+    let delta = (self.lon - x).abs()
+    if delta.min(360.0 - delta) > width + 2.5 {
+      return false
+    }
+    // Even the corner is within sqrt(2)*2.5 equatorial degrees (394 km).
+    self.distance_km(x, y) is Some(d) && d <= self.radius_km + 394
+  }
+}
+
+///|
 /// Return hits nearest first, breaking ties by original input order.
 /// Each candidate is checked against the exact spherical circle.
 pub fn SpatialIndex::search(
@@ -114,25 +153,9 @@ pub fn SpatialIndex::search(
   include_estimated~ : Bool = false,
 ) -> Array[Nearby] {
   let hits : Array[Nearby] = []
-  guard area.valid() else { return hits }
-  // Inflate the coarse bounds only, so round-off cannot lose a boundary cell.
-  let arc = area.radius_km / EARTH_KM
-  let height = arc / RAD + 1.0e-9
-  let width = if height + area.lat.abs() >= 90 {
-    180.0
-  } else {
-    // The shortest path cannot reach a latitude beyond this cap.
-    // Bound its longitude span using the smallest parallel in the cap.
-    height / @math.cos((area.lat.abs() + height) * RAD)
-  }
+  let visits = area.cell_filter()
   for cell, bucket in self.cells {
-    let y = (cell / 72).to_double() * 5.0 - 87.5
-    if (area.lat - y).abs() > height + 2.5 {
-      continue
-    }
-    let x = (cell % 72).to_double() * 5.0 - 177.5
-    let delta = (area.lon - x).abs()
-    if delta.min(360.0 - delta) > width + 2.5 {
+    if !visits(cell) {
       continue
     }
     for (index, p) in bucket {
