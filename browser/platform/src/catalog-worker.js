@@ -34,7 +34,7 @@ async function queryCatalog(d){
 async function snapshotRun(d){
   const dir=selectDirectory(d.src),opts=dir===directory?lastOptions:{}
   const source=dir.index?{index:dir.index}:{cacheFile:dir.cacheFile}
-  const files=d.files?.length?d.files:batch
+  const files=d.stagedFiles??(d.files?.length?d.files:batch)
   const indices=d.indices?.length?d.indices:files.map((_,i)=>i)
   if(!indices.every(i=>Number.isInteger(i)&&i>=0&&i<files.length)||new Set(indices).size!==indices.length)throw Error('请依次填入不同的文件序号。')
   let rows
@@ -61,6 +61,7 @@ async function snapshotRun(d){
   const text=saveStudy(rows)
   const comparison=d.compare&&lastStudy?compareStudies(lastStudy,rows):null
   if(d.compare&&!lastStudy)throw Error('请先复算或回放一条基准断面。')
-  lastStudy=rows.filter(r=>r.kind==='study'||r.kind==='section_station')
+  // Experiment results become a comparison baseline only after the UI commits.
+  if(!d.stagedFiles)lastStudy=rows.filter(r=>r.kind==='study'||r.kind==='section_station')
   return {rows,snapshot:text,comparison}
 }

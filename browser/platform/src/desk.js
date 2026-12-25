@@ -209,23 +209,27 @@ function chooseStation(i,overview=false,source=null){
   else if(overview)changeTopic('overview')
   else{panel();calculate()}
 }
-function changeTopic(id){
+function changeTopic(id,restoring=false){
   const group=modes.find(g=>g[3].includes(id))
   if(!group)return
-  if(topic!==id){++lastJob;++cfVersion;chartFolded=false}
+  if(topic!==id){++lastJob;++cfVersion;if(!restoring)chartFolded=false}
   dismissChoices()
   Locale.setTopic(id)
   topic=id;mode=group;activeTheme[group[0]]=id
-  chartAt=0;scene.pulse=0;scene.focus=-1
-  if(id==='hydro')selectNeighbour()
+  if(!restoring){
+    chartAt=0;scene.pulse=0;scene.focus=-1
+    if(id==='hydro')selectNeighbour()
+  }
   clearPin()
   el('readings').querySelector('details')?.removeAttribute('open')
   for(const t of document.querySelectorAll('nav button')){
     t.classList.toggle('active',t.dataset.tab===group[0]);t.setAttribute('aria-pressed',t.dataset.tab===group[0])
   }
-  if(id==='catalog')cameraTo(0)
-  else if(id==='variable'){cfData=null;readVariable().catch(e=>notify(e.message))}
-  else if(!animation&&targetLevel<=.57&&(!isLab()||['modes','currents','drift','waves'].includes(id)))cameraTo(1)
+  if(!restoring){
+    if(id==='catalog')cameraTo(0)
+    else if(id==='variable'){cfData=null;readVariable().catch(e=>notify(e.message))}
+    else if(!animation&&targetLevel<=.57&&(!isLab()||['modes','currents','drift','waves'].includes(id)))cameraTo(1)
+  }
   el('controls').scrollTop=0;el('readings').scrollTop=0
   if(id!=='study')el('toast').classList.remove('visible')
   panel();calculate()

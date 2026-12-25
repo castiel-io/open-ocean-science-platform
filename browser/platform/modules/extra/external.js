@@ -31,12 +31,8 @@
     if(!valid.length)throw Error('所选范围缺少有效读数。')
     return valid
   }
-  async function loadExternal(type,files){
-    const config=formats.find(x=>x[0]===type)
-    if(!config)throw Error('未知文件类型。')
-    const [,,id,min,max,bytes,hint,prepare]=config
-    const ticket=Symbol()
-    tickets.set(id,ticket)
+  async function readExternal(config,files){
+    const [,,,min,max,bytes,hint,parse]=config
     const list=Array.from(files)
     if(list.length<min||list.length>max)throw Error(hint)
     for(const f of list){
@@ -49,13 +45,68 @@
       if(!raw.trim())throw Error(hint)
       return raw.trim()
     }))
-    const kit=prepare(texts)
+    const kit=parse(texts)
     const defaults=Object.fromEntries(kit.params.map(d=>[d.key,d.value]))
-    const trial=kit.calc(defaults)
+    return {...kit,files:list,names:list.map(f=>f.name),defaults,seen:new WeakSet()}
+  }
+  function trialRun(kit,values){
+    const trial=kit.calc(values)
     if(!trial.charts?.[0]?.series?.[0]?.points?.length)throw Error('该文件没有可用的观测值。')
+  }
+  async function loadExternal(type,files){
+    const config=formats.find(x=>x[0]===type)
+    if(!config)throw Error('未知文件类型。')
+    const id=config[2],ticket=Symbol()
+    tickets.set(id,ticket)
+    const kit=await readExternal(config,files)
     if(tickets.get(id)!==ticket)throw Error('已由更新的导入取代。')
-    stores.set(id,{...kit,names:list.map(f=>f.name),defaults,seen:new WeakSet()})
+    trialRun(kit,kit.defaults)
+    stores.set(id,kit)
     return id
+  }
+  function accepted(d,x){
+    if(d.options)return d.options.some(([v])=>v===x)
+    if(!Number.isFinite(x)||x<d.min||x>d.max)return false
+    // A wet-cell centre or initial timestamp need not lie on the slider grid.
+    if(x===d.value)return true
+    const steps=(x-d.min)/d.step
+    if(Number.isInteger(d.min)&&Number.isInteger(d.step))return Number.isInteger(steps)
+    const snapped=d.min+Math.round(steps)*d.step
+    return Math.abs(x-snapped)<=16*Number.EPSILON*Math.max(1,Math.abs(x),Math.abs(d.min))
+  }
+  const externalExperiment={
+    capture(id,values){
+      const kit=stores.get(id)
+      if(!kit||values?.externalSource!=='local')return null
+      const params=Object.fromEntries(kit.params.map(d=>[d.key,values[d.key]]))
+      return {files:kit.files.slice(),params}
+    },
+    async prepare(id,params,files){
+      const config=formats.find(x=>x[2]===id)
+      if(!config||!params||typeof params!=='object'||Array.isArray(params))throw Error('invalid')
+      const kit=await readExternal(config,files)
+      if(Object.keys(params).length!==kit.params.length)throw Error('invalid')
+      const values={}
+      for(const d of kit.params){
+        if(!Object.hasOwn(params,d.key)||!accepted(d,params[d.key]))throw Error('invalid')
+        values[d.key]=params[d.key]
+      }
+      trialRun(kit,values)
+      return {id,kit,values}
+    },
+    apply({id,kit,values}){
+      const prior=stores.get(id)
+      const defaults=labs.find(l=>l.id===id).params.map(d=>[d.key,d.value])
+      const active={...Object.fromEntries(defaults),externalSource:'local',...values}
+      kit.seen.add(active)
+      tickets.delete(id)
+      stores.set(id,kit)
+      return {values:active,undo(){
+        if(stores.get(id)!==kit)return
+        if(prior)stores.set(id,prior)
+        else stores.delete(id)
+      }}
+    }
   }
   function externalLab(topic,defaultLab,params){
     const k=stores.get(topic)
@@ -300,6 +351,6 @@
   Object.assign(globalThis,{
     externalFormats:formats.map(([type,name])=>[type,name]),
     externalHint:type=>formats.find(row=>row[0]===type)?.[6]||'',
-    loadExternal,externalLab
+    loadExternal,externalLab,externalExperiment
   })
 })();

@@ -1,0 +1,23 @@
+{
+  "观测范围外与缺层处暗显。": "Shading fades at gaps and beyond the measured range.",
+  "实验文件或链接无效。请重新保存实验。": "Invalid experiment file or link. Save the experiment again.",
+  "实验版本不兼容。请用保存时的工作台版本打开。": "Incompatible experiment version. Open it in the workbench version used to save it.",
+  "实验需要其他版本的观测或数表。请使用配套版本。": "Observation or atlas version mismatch. Use the matching workbench version.",
+  "观测文件或站位已变，无法复现实验。请核对数据版本。": "The observation or station has changed. Check the data version.",
+  "复算结果与保存时不一致，已保留原实验。": "The recalculated results differ. Your current experiment is unchanged.",
+  "当前分析包含暂不支持恢复的输入或结果。请先导出结果，或切换到剖面后保存。": "This analysis includes inputs or results that cannot yet be restored. Export the results or switch to a profile before saving.",
+  "含本地文件的实验不能生成公开链接。请保存实验并保留原文件。": "Experiments with local files cannot be shared by link. Save the experiment and keep the original files.",
+  "复制场景链接请使用在线版。": "Use the online workbench to copy a scene link.",
+  "公开观测暂时无法载入。请联网后重试，原实验已保留。": "Could not load the public profile. Check your connection and try again. Your current experiment is unchanged.",
+  "文件内容与保存时不符，请选择原文件。": "The file contents do not match. Select the original files.",
+  "请再次点「打开实验」选择以下原文件，也可直接拖入。": "Select Open experiment again or drop the original files here.",
+  "请等待计算完成，确认结果可用后再保存。": "Wait for a valid result before saving.",
+  "无法复算，请核对原文件、参数和数表是否可用。": "Recalculation failed. Check the original files, parameters and atlas availability.",
+  "请使用 HTTPS、本机网址或离线单页打开工作台。": "Use HTTPS, localhost or the offline workbench.",
+  "正在核对输入并复算实验…": "Verifying inputs and recalculating…",
+  "实验已恢复，复算核对通过。": "Experiment restored. Recalculated results match.",
+  "正在整理实验…": "Preparing experiment…",
+  "实验已下载。使用本地数据时，请保留原文件。": "Experiment downloaded. Keep the original files for local data.",
+  "场景链接已复制。": "Scene link copied.",
+  "请复制下方场景链接。": "Copy the scene link below."
+}

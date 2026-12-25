@@ -58,8 +58,19 @@ function loadBatch(data,initial=false,defer=false){
     changeTopic(data.profiles.length?'profile':'quality')
   }
 }
+const localInputs=new WeakMap()
+async function textBatch(files){
+  const profiles=await Promise.all(files.map(async(f,i)=>{
+    const text=await f.text()
+    const p=text.includes('|')?readCastText(text):readLocalCast(text)
+    p.name=f.name;p.mode='CSV';p.key='local/'+i
+    return p
+  }))
+  return {localCast:true,profiles,names:files.map(f=>f.name),check:{checked:0},quality:[],deltas:[]}
+}
 async function openData(files,type){
   if(busy||!files.length)return
+  if(files.some(f=>/^Tethys-experiment.*\.json$/i.test(f.name))||Experiment.waiting())return Experiment.open(files)
   dismissChoices();busy=true;el('pick').disabled=true
   const dialog=el('files')
   el('importMsg').textContent='正在本机读取并校验文件…'
@@ -68,6 +79,7 @@ async function openData(files,type){
       if(files.length>32||files.some(f=>!f.size||f.size>67108864)||files.reduce((n,f)=>n+f.size,0)>67108864)
         throw Error('最多 32 个文件，合计不超过 64 MiB。')
       const data=await ask('files',{files})
+      localInputs.set(data,files)
       loadBatch(data)
       if(data.profiles.length)notify('已载入 '+data.profiles.length+' 条剖面，复核 '+data.check.checked+' 层')
     }else if(['index','cache','patch'].includes(type)){
@@ -95,21 +107,18 @@ async function openData(files,type){
     }else if(type==='sound-csv'||type==='cast'){
       if(files.length>(type==='cast'?32:1)||files.some(f=>f.size>4194304)||files.reduce((n,f)=>n+f.size,0)>33554432)throw Error('请核对文件数量，每份不超过 4 MB，合计不超过 32 MB。')
       if(type==='cast'){
-        const profiles=await Promise.all(files.map(async(f,i)=>{
-          const text=await f.text()
-          const p=text.includes('|')?readCastText(text):readLocalCast(text)
-          p.name=f.name;p.mode='CSV';p.key='local/'+i
-          return p
-        }))
-        loadBatch({localCast:true,profiles,names:files.map(f=>f.name),check:{checked:0},quality:[],deltas:[]})
-        el('quality').textContent=profiles.length+' 条本地剖面'
+        const data=await textBatch(files)
+        localInputs.set(data,files)
+        loadBatch(data)
+        el('quality').textContent=data.profiles.length+' 条本地剖面'
       }else{
         setSoundRows(readLocalSound(await files[0].text()))
+        localInputs.set(importedSound,files)
         ac.soundSource='file';changeTopic('bottom')
       }
     }else if(type==='bed'){
       if(files.length!==1||!files[0].size||files[0].size>4194304)throw Error('请导入一份 4 MB 以内的海床剖面。')
-      setBedText(await files[0].text());ac.bedMode='file';changeTopic('bottom')
+      setBedText(await files[0].text());localInputs.set(importedAcousticBed,files);ac.bedMode='file';changeTopic('bottom')
     }else if(type==='variable'){
       if(files.length!==1||!files[0].size||files[0].size>67108864)throw Error('请选择一份 64 MiB 以内的文件。')
       variableFile=files[0];cfSettings={file:'custom',name:'',unit:'',row:0};cfData=null;changeTopic('variable')
@@ -127,7 +136,7 @@ async function openData(files,type){
       changeTopic(id)
     }else{
       const rows=await ask('series',{series:type,files})
-      seriesOutput={rows,type};changeTopic('series')
+      seriesOutput={rows,type,files};changeTopic('series')
     }
     el('files').close();el('importMsg').textContent='文件在当前浏览器中处理。'
     if(mobile.matches)visibility(false,true)
@@ -159,10 +168,12 @@ function initData(pending){
     if(error){notify('本地数据引擎未就绪。'+error.message);return}
     workerBackend=data.backend
     if(!currentData)loadBatch(data,true)
+    Experiment.ready(data)
   })
   const type=el('importType')
   type.innerHTML=formats.map(([k,n])=>option(k,n,k==='files')).join('')
   type.onchange=()=>{
+    Experiment.reset()
     const k=type.value
     el('fileHint').textContent=getFileHint(k)
     el('pick').accept=({files:'.nc,.nc4,.h5,.hdf5',variable:'.nc,.cdf,.h5,.hdf5,.nc4',index:'.txt,.gz,.csv',cache:'.bin,.cache',patch:'.json',snapshot:'.json','terrain-ref':'.shp,.json',bed:'.csv','ext-currents':'.json'})[k]||'.csv,.txt,.dat,.tsv,.json,.html,.htm'
@@ -171,6 +182,7 @@ function initData(pending){
   }
   type.onchange()
   const modal=el('files')
+  Experiment.bind(modal)
   modal.addEventListener('click',e=>{
     if(e.target!==modal)return
     const r=modal.getBoundingClientRect()
@@ -193,6 +205,7 @@ function initData(pending){
     const files=Array.from(e.dataTransfer.files)
     if(!files.length)return
     if(!el('files').open){
+      if(files.some(f=>/^Tethys-experiment.*\.json$/i.test(f.name)))return Experiment.open(files)
       const name=files[0].name
       type.value=files.length===1&&/\.(nc4|h5|hdf5|cdf)$/i.test(name)?'variable':files.every(f=>/\.(nc|nc4|h5|hdf5)$/i.test(f.name))?'files':/ar_index|\.gz$/i.test(name)?'index':/\.bin$/i.test(name)?'cache':/\.shp$/i.test(name)?'terrain-ref':/Tethys-section.*\.json$/i.test(name)?'snapshot':type.value
       if(files.length===1&&/\.(nc|nc4|h5|hdf5)$/i.test(name)){

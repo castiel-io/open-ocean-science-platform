@@ -124,14 +124,26 @@ details{margin-top:12px}summary{font-size:12px;color:#92b8ce}
 #toast{bottom:95px;left:50%;transform:translate(-50%,10px);max-width:min(90vw,500px);padding:10px 18px;opacity:0;transition:.2s;box-shadow:0 6px 24px #0005;overflow-wrap:anywhere}
 #toast.visible{opacity:1;transform:translate(-50%,0)}
 #dragCover{display:none;inset:6%;border:2px dashed var(--a);place-items:center;font-size:20px;background:#0a2235e3}
-dialog{background:#0d1d2d;border:1px solid #335367;border-radius:13px;color:var(--ink);width:min(430px,92vw);padding:24px;box-shadow:0 16px 70px #0008}
+dialog{background:#0d1d2d;border:1px solid #335367;border-radius:13px;color:var(--ink);width:min(484px,92vw);max-height:94dvh;overscroll-behavior:contain;padding:20px 24px;box-shadow:0 16px 70px #0008}
 dialog::backdrop{background:#010818ab;backdrop-filter:blur(4px)}
 dialog h2{font-size:17px}
-#drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:28px 15px;margin:19px 0 14px;border:1px dashed #42848e;background:#0e2837;color:#acd6dd;border-radius:8px;cursor:pointer}
+.experiments{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-bottom:19px;border-bottom:1px solid #264255}
+.experiments button{flex:1 1 auto;min-height:39px;height:auto;padding:7px;gap:6px}
+#files .param select{margin-top:7px}
+#sceneURL{margin-top:9px}
+#drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:20px 15px;margin:12px 0;border:1px dashed #42848e;background:#0e2837;color:#acd6dd;border-radius:8px;cursor:pointer}
 #drop:hover,#drop.over{background:#133745}
+#drop:has(#pick:focus-visible){outline:2px solid var(--a);outline-offset:2px}
 #drop svg{width:31px;height:31px;color:var(--a)}
 #pick{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #fileHint,#importMsg{font-size:12px;color:#9eb9cb;line-height:1.7;overflow-wrap:anywhere}
+#importMsg{white-space:pre-line}
+@media(max-width:520px),(max-height:500px){
+  #files{padding:14px}
+  .experiments{margin-top:10px;padding-bottom:12px}
+  .experiments button{font-size:12px;min-height:42px;padding-inline:5px;gap:4px}
+  #drop{padding:13px 10px;gap:5px}
+}
 .combined :is(td,th){padding-inline:4px}
 #observationRows .dataTable{margin:0}
 #observationRows td:first-child,#observationRows th:first-child{position:sticky;left:0;background:#102537}

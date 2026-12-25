@@ -18,16 +18,16 @@ function catalogControls(){
     '<div class="stack">'+btn('search','筛选目录')+btn('index','打开本地目录','file')+'</div>'+
     (catalogSource==='current'?'':dataMenu('catalogMode','导出内容',formats,catalogMode))
 }
-function readQuery(){
+function readQuery(values=queryValues){
   for(const key of ['wmo','direction','cycle','near','box','since','until','updatedFrom','updatedTo','limit'])
-    if(el(key))queryValues[key]=el(key).value.trim()
+    if(el(key))values[key]=el(key).value.trim()
+  return values
 }
-function catalogOptions(){
-  readQuery()
+function catalogOptions(values,view){
   const opts={}
   const names={since:'start',until:'end',updatedFrom:'changed-from',updatedTo:'changed-to'}
-  for(const [key,value] of Object.entries(queryValues))if(value)opts[names[key]||key]=value.replaceAll('，',',')
-  if(catalogView==='track'){
+  for(const [key,value] of Object.entries(values))if(value)opts[names[key]||key]=value.replaceAll('，',',')
+  if(view==='track'){
     delete opts.limit;opts.track=1
     if(!opts.wmo)throw Error('请填入一个浮标编号。')
   }
@@ -40,12 +40,9 @@ function trackQuery(rows){
   catalogTrack={stats,fixes,rows}
   return [stats,...fixes.map(f=>f.entry)]
 }
-async function searchDirectory(){
-  const opts=catalogOptions(),src=catalogSource
-  const key=++lastJob
-  let rows
-  if((currentData?.localCast||currentData?.localIndex)&&src==='current'){
-    if(opts.track||opts['changed-from']||opts['changed-to']||currentData.localCast&&(opts.start||opts.end||opts.direction))
+async function catalogRows(opts,src,data,index){
+  if((data?.localCast||data?.localIndex)&&src==='current'){
+    if(opts.track||opts['changed-from']||opts['changed-to']||data.localCast&&(opts.start||opts.end||opts.direction))
       throw Error('时间、方向或轨迹筛选需要原始目录。')
     const invalid=()=>{throw Error('取值范围无效')}
     const limit=opts.limit??'100'
@@ -55,7 +52,7 @@ async function searchDirectory(){
       if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==date)invalid()
     }
     if(opts.start&&opts.end&&opts.end<opts.start)invalid()
-    let list=currentData.profiles.filter(m=>(!opts.wmo||m.id===opts.wmo)&&(!opts.cycle||m.cycle===+opts.cycle)&&
+    let list=data.profiles.filter(m=>(!opts.wmo||m.id===opts.wmo)&&(!opts.cycle||m.cycle===+opts.cycle)&&
       (!opts.direction||m.direction===opts.direction)&&(!opts.start||m.date>=opts.start)&&(!opts.end||m.date<=opts.end))
     if(opts.near){
       const args=csvNums(opts.near)
@@ -72,13 +69,25 @@ async function searchDirectory(){
         (west<=east?p.lon>=west&&p.lon<=east:p.lon>=west||p.lon<=east)))
     }
     const hits=list.slice(0,+limit)
-    rows=[{matched:list.length,scanned:currentData.profiles.length,returned:hits.length,
+    return [{matched:list.length,scanned:data.profiles.length,returned:hits.length,
       truncated:list.length>hits.length,order:opts.order||'time'},...hits]
-  }else rows=await ask('search',{src,options:opts})
-  if(key!==lastJob||topic!=='catalog')return
+  }
+  if(index&&src==='current')return ask('experimentSearch',{index,options:opts})
+  return ask('search',{src,options:opts})
+}
+const catalogRequests=new WeakMap()
+function setCatalogRows(rows,src,opts){
   catalogTrack=null
   indexData=opts.track?trackQuery(rows):rows
   if(src==='current')indexData[0].builtin=true
+  catalogRequests.set(indexData,{src,opts})
+}
+async function searchDirectory(){
+  const opts=catalogOptions(readQuery(),catalogView),src=catalogSource
+  const key=++lastJob
+  const rows=await catalogRows(opts,src,currentData)
+  if(key!==lastJob||topic!=='catalog')return
+  setCatalogRows(rows,src,opts)
   const first=indexData.find(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon))
   if(first){
     globeYaw=Math.atan2(Math.sin((siteLon-first.lon)*Math.PI/180),Math.cos((siteLon-first.lon)*Math.PI/180))
@@ -129,26 +138,35 @@ function studyControls(){
     '<div class="stack">'+btn('run','联合复算','layers')+(replay?'':btn('front','水文断面与锋面'))+'</div>'+
     (jobOutput?.snapshot?dataMenu('studyFormat','导出内容',[['results','完整结果'],['snapshot','可回放的断面快照']],studyFormat):'')
 }
-function readStudy(){
-  for(const key of ['depths','bearing','raySet','fileOrder','threshold','studySrc','studyLevels'])if(el(key))studyInputs[key]=el(key).value.trim().replaceAll('，',',')
+function readStudy(values=studyInputs){
+  for(const key of ['depths','bearing','raySet','fileOrder','threshold','studySrc','studyLevels'])if(el(key))values[key]=el(key).value.trim().replaceAll('，',',')
+  return values
 }
 function csvNums(text){
   if(!text||text.split(',').some(v=>!v.trim()||!Number.isFinite(+v)))throw Error('请输入逗号分隔的数值。')
   return text.split(',').map(Number)
 }
+function studyRequest(kind,inputs,action){
+  const {depths,bearing,threshold,raySet:ray}=inputs
+  const a=csvNums(ray)
+  if(!bearing||!Number.isFinite(+bearing)||a.length!==3)throw Error('请核对方位角和声线参数。')
+  const args=action==='front'?{options:{section:depths,front:'ct,'+threshold}}:{depths,bearing:+bearing,ray,levels:inputs.studyLevels==='yes'}
+  if(kind!=='batch')Object.assign(args,{src:inputs.studySrc,indices:csvNums(inputs.fileOrder).map(i=>i-1),compare:kind==='compare',science:{topM:a[0],bottomM:a[1],angleDeg:a[2]}})
+  return args
+}
+async function computeStudy(kind,inputs,action,stagedFiles){
+  const args=studyRequest(kind,inputs,action)
+  const payload=stagedFiles?{...args,stagedFiles}:args
+  const answer=kind!=='batch'?await ask('snapshot',payload):{rows:await ask(action==='run'?'study':'hydro',payload)}
+  return {args,...answer}
+}
 async function runStudyUI(action){
   readStudy()
   const key=++lastJob
-  const {depths,bearing,threshold,raySet:ray}=studyInputs
-  const a=csvNums(ray)
-  if(!bearing||!Number.isFinite(+bearing)||a.length!==3)throw Error('请核对方位角和声线参数。')
-  const args=action==='front'?{options:{section:depths,front:'ct,'+threshold}}:{depths,bearing:+bearing,ray,levels:studyInputs.studyLevels==='yes'}
-  const tracked=studyKind!=='batch'
-  if(tracked)Object.assign(args,{src:studyInputs.studySrc,indices:csvNums(studyInputs.fileOrder).map(i=>i-1),compare:studyKind==='compare',science:{topM:a[0],bottomM:a[1],angleDeg:a[2]}})
-  const answer=tracked?await ask('snapshot',args):{rows:await ask(action==='run'?'study':'hydro',args)}
+  const answer=await computeStudy(studyKind,studyInputs,action)
   if(lastJob!==key||topic!=='study')return
-  jobOutput={args,...answer}
-  studyFormat=tracked?'snapshot':'results';chartAt=0;scene.pulse=0;panel()
+  jobOutput=answer
+  studyFormat=answer.snapshot?'snapshot':'results';chartAt=0;scene.pulse=0;panel()
   notify('复算完成，共 '+answer.rows.length+' 条输出')
 }
 function sectionResults(out){
@@ -212,6 +230,15 @@ function cfControls(){
     dataMenu('cfUnit','输出单位',units,cfSettings.unit)+
     (cfData?.shape?.length===2?inp('cfRow','第几行 · 1–'+cfData.shape[0],cfSettings.row+1):'')
 }
+async function decodeVariable(file,name,unit){
+  const sig=new Uint8Array(await file.slice(0,4).arrayBuffer())
+  if(sig[0]===67&&sig[1]===68&&sig[2]===70){
+    if(file.size>16777216)throw Error('经典 NetCDF 文件上限为 16 MiB。')
+    const bytes=new Uint8Array(await file.arrayBuffer())
+    return JSON.parse(Extra.variable(bytes,name,name?unit:''))||{...JSON.parse(Extra.variable(bytes,'','')),error:true}
+  }
+  return ask('hdf',{file,name,unit})
+}
 let cfVersion=0
 async function readVariable(){
   const id=++cfVersion,previous=cfData
@@ -223,14 +250,7 @@ async function readVariable(){
   const {name,unit}=cfSettings
   let next
   try{
-    const sig=new Uint8Array(await file.slice(0,4).arrayBuffer())
-    if(sig[0]===67&&sig[1]===68&&sig[2]===70){
-      if(file.size>16777216)throw Error('经典 NetCDF 文件上限为 16 MiB。')
-      const bytes=new Uint8Array(await file.arrayBuffer())
-      next=JSON.parse(Extra.variable(bytes,name,name?unit:''))||{...JSON.parse(Extra.variable(bytes,'','')),error:true}
-    }else{
-      next=await ask('hdf',{file,name,unit})
-    }
+    next=await decodeVariable(file,name,unit)
   }catch(e){
     next={error:true,message:e.message,variables:previous?.variables,format:previous?.format||'—',size_bytes:file.size}
   }

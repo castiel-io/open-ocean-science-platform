@@ -83,8 +83,8 @@ async function verify(rows){
   }finally{if(pool)await pool.close()}
   return {checked,worst,wasm:!!wasm,fields:7,parallel:workers>1,workers,chunks}
 }
-let previousInput
-async function analyzeData(files,prepared,originalsIn=files,entry=null){
+let previousInput,demoInput
+async function analyzeData(files,prepared,originalsIn=files,entry=null,preview=false){
   const result=entry?prepared:prepared?JSON.parse(await (await unpack(prepared)).text()):await localSession.analyze({files,levels:true,compare:true,depths:[10,50,100,200,500,700,1000,1500,2000]})
   const check=await verify(result)
   const profiles=[],lookup=new Map(),quality=[],deltas=[]
@@ -116,7 +116,7 @@ async function analyzeData(files,prepared,originalsIn=files,entry=null){
   }
   const index=new Blob([lines.join('\n')+'\n'])
   const data={profiles,quality,deltas,check,localIndex,names:files.map(f=>f.name),rejected:result.filter(x=>x.kind==='rejected')}
-  if(entry)return {data,input:{files,index}}
+  if(entry||preview)return {data,input:{files,index,originals:originalsIn}}
   batch=files;originalFiles=originalsIn;activeFiles=index;lastStudy=previousInput=null
   return data
 }
@@ -151,7 +151,21 @@ async function dispatch(d){
       }
       return true
     }
-    case 'init':return {backend,builtin:true,origins:demo.origins,...await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])),demo.prepared)}
+    case 'init':{
+      const data=await analyzeData(demo.files.map((b,i)=>new File([decode(b)],demo.names[i])),demo.prepared)
+      demoInput={files:batch,originals:originalFiles,index:activeFiles}
+      return {backend,builtin:true,origins:demo.origins,...data}
+    }
+    case 'demoInput':return demoInput
+    case 'experimentSearch':return search({index:d.index,options:d.options})
+    case 'restoreInput':{
+      // Staging a new experiment must not replace the active study on failure.
+      previousInput=d.nearby?{batch:demoInput.files,originalFiles:demoInput.originals,activeFiles:demoInput.index,lastStudy:null}:null
+      const input=d.input||demoInput
+      batch=input.files;originalFiles=input.originals;activeFiles=input.index
+      lastStudy=d.study??null
+      return true
+    }
     case 'fileAt':return originalFiles[d.index||0]
     case 'hdf':{
       const bytes=new Uint8Array(await d.file.arrayBuffer())
@@ -167,7 +181,7 @@ async function dispatch(d){
         if(total>64*1024*1024)throw Error('核心数据解压后合计超过 64 MiB，请分批导入。')
         files.push(converted)
       }
-      return analyzeData(files,null,d.files)
+      return analyzeData(files,null,d.files,null,d.preview)
     }
     case 'index':return openDirectory(d.file,d.kind)
     case 'search':return queryCatalog(d)
@@ -179,12 +193,12 @@ async function dispatch(d){
     case 'snapshot':return snapshotRun(d)
     case 'series':return analyzeSeries({series:d.series,files:d.files,detail:true})
     case 'study':{
-      const {data,grid,boundaries}=await readProfiles(batch,atlas),out=[]
+      const {data,grid,boundaries}=await readProfiles(d.stagedFiles??batch,atlas),out=[]
       const err=engine.runStudy(data,grid,boundaries,d.depths,d.ray||'10,1000,2',String(d.bearing),d.levels!==false,s=>out.push(JSON.parse(s)))
       if(err)throw Error(err)
       return out
     }
-    case 'hydro':return analyzeHydro({files:batch,atlas,...d.options})
+    case 'hydro':return analyzeHydro({files:d.stagedFiles??batch,atlas,...d.options})
     case 'terrain':{
       for(const file of batch){
         const [record]=await checkTerrain({file})

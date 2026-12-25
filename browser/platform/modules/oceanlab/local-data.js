@@ -30,38 +30,51 @@ function csvLine(text,estuary) {
   });
 }
 
-globalThis.loadOceanLine=async function loadOceanLine(type,file) {
+async function prepareLine(type,file) {
   const id={"estuary-line":"estuary","coast-line":"tsunami","ext-currents":"drift"}[type];
   if(!id) throw Error("未知断面类型。");
   const size=id==="drift"?1:4;
   if(!file || !file.size || file.size>size*1048576) throw Error("请提供一份非空文件，最大 "+size+" MiB。");
-  const ticket=Symbol(); jobs.set(id,ticket);
   let text;
   try {text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()).trim();}
   catch {throw Error("请使用 UTF-8 编码。");}
-  if(jobs.get(id)!==ticket) throw Error("已选择新的文件。");
   const name=file.name;
   if(id==="drift") {
     const field=kernels.openDriftGrid(text);
     if(!field.length)throw Error("请检查流场的网格尺寸、时间和流速分量。");
     const params=fieldControls(JSON.parse(text));
-    oceanFiles.set(id,{name,field,params});
+    return {name,field,params,file};
   } else {
     const data=csvLine(text,id==="estuary");
     if(id==="estuary") {
       if(kernels.estuaryLine(data,0,35,.2,20,0,0,0)==="null")
         throw Error("请核对河口断面，站距至少为 0.000001 km，总长不超过 40080 km。");
-      oceanFiles.set(id,{name,data});
+      return {name,data,file};
     } else {
       const wave=kernels.coastalLine(data,false,0,0,0,0);
       if(!wave.length) throw Error("请检查沿海断面，间距至少为 0.001 m，总长不超过 20000 km。");
-      const lineData={name,data,wave};
-      oceanFiles.set("tsunami",lineData);
-      oceanFiles.set("surge",lineData);
+      return {name,data,wave,file};
     }
   }
+}
+
+function installLine(id,record) {
+  const ids=id==="tsunami"||id==="surge"?["tsunami","surge"]:[id];
+  const prior=ids.map(key=>oceanFiles.get(key));
+  for(const key of ids)oceanFiles.set(key,record);
+  return ()=>ids.forEach((key,i)=>prior[i]?oceanFiles.set(key,prior[i]):oceanFiles.delete(key));
+}
+globalThis.loadOceanLine=async function loadOceanLine(type,file) {
+  const ticket=Symbol(); jobs.set(type,ticket);
+  const record=await prepareLine(type,file);
+  if(jobs.get(type)!==ticket) throw Error("已选择新的文件。");
+  const id=record.field?"drift":record.wave?"tsunami":"estuary";
+  installLine(id,record);
   return id;
 };
+globalThis.loadOceanLine.prepare=prepareLine;
+globalThis.loadOceanLine.install=installLine;
+globalThis.loadOceanLine.input=id=>oceanFiles.get(id)?.file;
 
 function localEstuary(file,p) {
   const {riverSalt,seaSalt,plumeThreshold,maxGap,inSalt,outSalt}=p;

@@ -424,7 +424,6 @@
   "缺测值保留为空。": "Missing values remain blank.",
   "无法读取该变量，请核对名称和单位。经典 NetCDF 支持一维或二维数值变量。": "Cannot read this variable. Check its name and units. Classic NetCDF supports numeric variables with one or two dimensions.",
   "容器": "Container",
-  "文件": "File",
   "文件大小": "File size",
   "数组形状": "Array shape",
   "缺测元素": "Missing values",

@@ -131,6 +131,13 @@
     return rows
   }
 
+  function readTerrainSettings(){
+    return {
+      altitude:readNumber('terrainAltitude','视点高度（km）',50,3000),
+      bearing:readNumber('terrainBearing','方位角（°）',0,360),
+      depth:readNumber('terrainDepth','投影深度（m）',0,12000)
+    }
+  }
   async function runTerrainTool(action){
     if(action!=='mesh'&&action!=='terrain')throw Error('未知地形操作。')
     const st=station,token=++active[action],{coast,etopo}=terrainRefs
@@ -142,11 +149,7 @@
       terrainJob=rows
       notify('已核查 '+st.id+' 的定位和观测深度')
     }else{
-      const config={
-        altitude:readNumber('terrainAltitude','视点高度（km）',50,3000),
-        bearing:readNumber('terrainBearing','方位角（°）',0,360),
-        depth:readNumber('terrainDepth','投影深度（m）',0,12000)
-      }
+      const config=readTerrainSettings()
       const result=await joinedSurface(st,config,live)
       if(!live())return
       settings=config
@@ -206,5 +209,11 @@
     out.metrics=[...rows,...out.metrics.filter(([k])=>k!=='网格顶点'&&k!=='定位核查')]
     return out
   }
-  Object.assign(globalThis,{terrainControls,runTerrainTool,enhanceTerrainResult})
+  const terrainExperiment={
+    read:readTerrainSettings,
+    current:()=>settings,
+    prepare:(st,config)=>joinedSurface(st,config,()=>true),
+    apply(config){active.mesh++;active.terrain++;settings=config}
+  }
+  Object.assign(globalThis,{terrainControls,runTerrainTool,enhanceTerrainResult,terrainExperiment})
 })();

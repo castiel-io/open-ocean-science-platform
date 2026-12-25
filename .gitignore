@@ -556,6 +556,9 @@
 !/browser/platform/src/ocean.en.json
 !/browser/platform/src/data.en.json
 !/browser/platform/src/explore.js
+!/browser/platform/src/experiment.js
+!/browser/platform/src/experiment-data.js
+!/browser/platform/src/experiment.en.json
 !/browser/platform/src/local-worker.js
 !/browser/platform/src/motion.js
 !/browser/platform/src/platform.css
@@ -575,6 +578,7 @@
 !/browser/platform/test/hdf.mjs
 !/browser/platform/test/grid.mjs
 !/browser/platform/test/globe.py
+!/browser/platform/test/experiments.py
 !/browser/platform/test/nearby-index.mjs
 !/browser/platform/test/nearby-casts.mjs
 !/browser/platform/test/nearby.py

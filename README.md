@@ -18,7 +18,9 @@ Tethys brings the ocean into your browser. Use measured temperature and salinity
 
 ## Quick start
 
-**[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **Import data** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
+**[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **File** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
+
+**Continue an experiment.** Under **File**, choose **Save experiment** to download a JSON file. Use **Open experiment** to recalculate the saved view. Keep your original files for local data. The JSON includes filenames, checksums, station details and numerical checks. **Copy scene link** works for built-in and published observations. Anyone with the link can read the scene settings. On-demand profiles require a connection.
 
 Switch from **Surface** to **Seafloor** to see bathymetry. The workbench includes 31 profiles at 29 sites. The website offers [20 more profiles](browser/platform/data/nearby.json) on demand. Select a marker by date and depth if several overlap.
 

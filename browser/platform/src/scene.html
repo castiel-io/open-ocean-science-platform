@@ -21,7 +21,7 @@
       <option value="en" lang="en">English</option>
     </select>
   </label>
-  <button class="import" data-act="import"><i data-icon="upload"></i>导入数据</button>
+  <button class="import" data-act="import" aria-haspopup="dialog" aria-controls="files"><i data-icon="upload"></i>文件</button>
 </header>
 <main id="work">
   <aside id="controls" aria-label="场景与参数"></aside>
@@ -71,11 +71,18 @@
   <span id="quality"></span><span class="spacer"></span>
   <span id="help">拖动旋转　滚轮缩放　双击复位</span><span id="caption">水层横向变化与局部海床为示意</span>
 </footer>
-<dialog id="files"><form method="dialog">
-  <div class="row"><h2><i data-icon="upload"></i>导入本地数据</h2><button class="square" aria-label="关闭" value="close"><i data-icon="close"></i></button></div>
-  <label class="param">数据类型<select id="importType"></select></label>
+<dialog id="files" aria-labelledby="filesTitle"><form method="dialog">
+  <div class="row"><h2 id="filesTitle">实验与数据</h2><button class="square" aria-label="关闭" value="close"><i data-icon="close"></i></button></div>
+  <div class="experiments">
+    <button type="button" class="flat" id="saveExperiment"><i data-icon="export"></i>保存实验</button>
+    <button type="button" class="flat" id="openExperiment"><i data-icon="file"></i>打开实验</button>
+    <button type="button" class="flat" id="shareExperiment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 8l3-3a4.25 4.25 0 0 1 6 6l-3 3M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M9 15l6-6"/></svg>复制场景链接</button>
+    <input id="experimentPick" type="file" aria-label="打开实验" multiple hidden>
+  </div>
+  <label class="param">导入数据<select id="importType"></select></label>
   <label id="drop"><i data-icon="file"></i><strong>拖入文件或点击选择</strong><span id="fileHint"></span><input id="pick" type="file" multiple></label>
   <p id="importMsg" role="status">文件在当前浏览器中处理。</p>
+  <input id="sceneURL" type="text" aria-label="场景链接" readonly hidden>
 </form></dialog>
 <div id="dragCover">松开以读取本地文件</div>
 <div id="toast" role="status"></div>
