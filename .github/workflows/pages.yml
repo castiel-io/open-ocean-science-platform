@@ -54,6 +54,11 @@ jobs:
           node browser/platform/test/combined.mjs
           node browser/platform/test/hdf.mjs --argo _build/platform/inputs/D5900400_001.nc
           node browser/platform/test/grid.mjs
+      - name: Package and test the JavaScript API
+        run: |
+          node browser/package/build.mjs
+          node browser/package/test.mjs --argo _build/platform/inputs/D5900400_001.nc
+          cp _build/platform/tethys-0.1.0.tgz _build/platform/site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _build/platform/site

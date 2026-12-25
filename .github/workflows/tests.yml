@@ -1,0 +1,97 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MOON_NO_ANALYTICS: '1'
+  MOON_DISABLE_TELEMETRY: '1'
+
+jobs:
+  linux:
+    name: Wasm-GC, JavaScript and Node.js
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare MoonBit 0.10.17+093cb8f9c
+        id: moon
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/moon"
+          mkdir -p "$sdk/lib"
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/0.10.17%2B093cb8f9c/moonbit-linux-x86_64.tar.gz' -o moon.tar.gz
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-0.10.17%2B093cb8f9c.tar.gz' -o core.tar.gz
+          echo 'e9a52300d137d43d122f26b78d307e08aaaaa644b9fad50ebfd709d7ae927cf6  moon.tar.gz' | sha256sum -c -
+          echo 'a83410b3e337edf275176291a4532604997f9180fd5ed7a5ba7cf521ff0898e0  core.tar.gz' | sha256sum -c -
+          tar -xzf moon.tar.gz -C "$sdk"
+          tar -xzf core.tar.gz -C "$sdk/lib"
+          chmod +x "$sdk"/bin/* "$sdk/bin/internal/tcc"
+          export PATH="$sdk/bin:$PATH"
+          export MOON_HOME="$sdk" MOON_TOOLCHAIN_ROOT="$sdk"
+          moon -C "$sdk/lib/core" bundle --warn-list -a --target wasm-gc --frozen
+          moon -C "$sdk/lib/core" bundle --warn-list -a --target js --frozen
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+          echo "MOON_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "MOON_TOOLCHAIN_ROOT=$sdk" >> "$GITHUB_ENV"
+      - name: Test Wasm-GC
+        run: moon test --target wasm-gc --frozen
+      - name: Test JavaScript
+        if: ${{ !cancelled() && steps.moon.outcome == 'success' }}
+        run: moon test --target js --frozen
+      - name: Test browser modules on Node.js 24
+        if: ${{ !cancelled() && steps.moon.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          moon build browser/engine --target js --release --frozen
+          moon build bulk --target js --release --frozen
+          moon build bulk --target wasm-gc --release --frozen
+          node --test browser/*.test.mjs
+
+  windows:
+    name: Windows Native
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare MoonBit 0.10.17+093cb8f9c
+        working-directory: ${{ runner.temp }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $sdk = Join-Path $env:RUNNER_TEMP 'moon'
+          curl.exe -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/0.10.17%2B093cb8f9c/moonbit-windows-x86_64.zip' -o moon.zip
+          curl.exe -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-0.10.17%2B093cb8f9c.zip' -o core.zip
+          if ((Get-FileHash -LiteralPath moon.zip -Algorithm SHA256).Hash -ne '95a11e895ce199ca04f843a37ed9b6ff634ba56794e6b8a1cc2576705279920a') {
+            throw 'MoonBit SDK checksum mismatch'
+          }
+          if ((Get-FileHash -LiteralPath core.zip -Algorithm SHA256).Hash -ne '161b8260eed8e167d9f57e598912a8a64c2bb34998e9f2fc84a80c1492c68fa8') {
+            throw 'MoonBit core checksum mismatch'
+          }
+          Expand-Archive -LiteralPath moon.zip -DestinationPath $sdk
+          Expand-Archive -LiteralPath core.zip -DestinationPath "$sdk/lib"
+          $env:PATH = "$sdk/bin;$env:PATH"
+          $env:MOON_HOME = $env:MOON_TOOLCHAIN_ROOT = $sdk
+          moon -C "$sdk/lib/core" bundle --warn-list -a --target native --frozen
+          "$sdk/bin" >> $env:GITHUB_PATH
+          "MOON_HOME=$sdk" >> $env:GITHUB_ENV
+          "MOON_TOOLCHAIN_ROOT=$sdk" >> $env:GITHUB_ENV
+      - name: Test Windows Native
+        shell: pwsh
+        run: moon test --target native --frozen

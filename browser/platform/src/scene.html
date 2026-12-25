@@ -26,6 +26,10 @@
           <button data-act="globe"><i data-icon="globe"></i>地球</button>
           <button data-act="cut" class="active"><i data-icon="box"></i>剖面</button>
         </div>
+        <div class="segmented" id="oceanView" role="group" aria-label="地球海洋底图" hidden>
+          <button data-act="surface" aria-pressed="true">海面</button>
+          <button data-act="seabed" aria-pressed="false">海床</button>
+        </div>
         <div class="spacer"></div>
         <button class="square" data-act="reset" title="复位视角"><i data-icon="reset"></i></button>
         <button class="square" data-act="wide" title="收起两侧面板"><i data-icon="wide"></i></button>
@@ -47,7 +51,7 @@
       <button data-act="play" id="play" aria-label="暂停"></button>
       <button data-act="replay" title="重新播放"><i data-icon="replay"></i></button>
       <span id="playLabel"></span>
-      <input id="scrub" aria-label="播放进度" type="range" min="0" max="1000" step="1" value="0">
+      <input id="scrub" aria-labelledby="playLabel" aria-describedby="playValue" type="range" min="0" max="1000" step="1" value="0">
       <output id="playValue"></output>
       <button data-act="rate" id="rate" title="调整播放速度">1×</button>
     </div>

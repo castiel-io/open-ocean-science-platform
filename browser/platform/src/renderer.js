@@ -29,7 +29,7 @@ function ready(p){
   gl.useProgram(p)
   const loc=n=>gl.getUniformLocation(p,n)
   samplers.forEach((n,i)=>gl.uniform1i(loc(n),i))
-  return {p,bedCursor:loc('bedCursor'),modeBand:loc('modeBand'),seabed:loc('seabed'),profileView:loc('profileView'),receiver:loc('receiver'),tip:loc('tip'),playhead:loc('playhead'),site:loc('site'),waveSettings:loc('waveSettings'),traceAnim:loc('traceAnim'),flags:loc('flags'),seaTime:loc('seaTime'),radius:loc('R'),dig:loc('dig'),rot:loc('rot'),offset:loc('offset'),extent:loc('extent'),shift:loc('shift'),screen:loc('screen')}
+  return {p,oceanBed:loc('oceanBed'),bedCursor:loc('bedCursor'),modeBand:loc('modeBand'),seabed:loc('seabed'),profileView:loc('profileView'),receiver:loc('receiver'),tip:loc('tip'),playhead:loc('playhead'),site:loc('site'),waveSettings:loc('waveSettings'),traceAnim:loc('traceAnim'),flags:loc('flags'),seaTime:loc('seaTime'),radius:loc('R'),dig:loc('dig'),rot:loc('rot'),offset:loc('offset'),extent:loc('extent'),shift:loc('shift'),screen:loc('screen')}
 }
 function texture(unit,w,h,bytes,wrap=false){
   const tex=gl.createTexture()
@@ -99,7 +99,7 @@ function seedNoise(){
 }
 const random=seedNoise()
 const scene={duration:12,receiver:1000,angle:3,limit:46790,source:1000,field:'t',bounds:[0,16.5],pulse:0,focus:-1,
-  waveSpeed:1,waveHeight:1,waveLength:1,rays:true,bed:true,isolines:true,playing:true,speed:1,animateChart:false}
+  oceanBed:false,waveSpeed:1,waveHeight:1,waveLength:1,rays:true,bed:true,isolines:true,playing:true,speed:1,animateChart:false}
 function temperature(){
   const p=sample.profile,[lo,hi]=scene.bounds
   let j=1
@@ -227,6 +227,7 @@ function use(u){
   gl.uniform2f(u.site,siteLat,siteLon)
   gl.uniform2f(u.waveSettings,scene.waveHeight,scene.waveLength)
   gl.uniform3f(u.traceAnim,scene.cursorTime??scene.pulse,scene.source*soundDepthScale,scene.focus*soundDepthScale/4800)
+  if(u.oceanBed)gl.uniform1i(u.oceanBed,scene.oceanBed)
   if(u.bedCursor)gl.uniform3fv(u.bedCursor,bedCursor)
   if(u.modeBand)gl.uniform3fv(u.modeBand,modeBand)
   if(u.seabed)gl.uniform4fv(u.seabed,bedUniform)

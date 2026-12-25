@@ -36,7 +36,7 @@ node browser/platform/build.mjs --download
 
 在仓库根目录运行 `node browser/platform/build.mjs --web --download`，再运行 `node browser/platform/test/web.mjs`。用 HTTPS 或本机静态服务器提供 `_build/platform/site/` 下的文件。此版本将地形、主程序和计算线程拆成独立资源，路径相对于站点首页。
 
-[自动发布](../../.github/workflows/pages.yml)在 `main` 收到非纯 Markdown 变更时运行，也可以在 [Actions](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/pages.yml) 对 `main` 手动运行。构建、专题测试和站点校验通过后，只发布站点目录。
+[自动发布](../../.github/workflows/pages.yml)在 `main` 收到非纯 Markdown 变更时运行，也可以在 [Actions](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/pages.yml) 对 `main` 手动运行。站点校验通过后，自动构建并测试[零依赖 JavaScript 包](../package/README.md)，将通过校验的压缩包放在站点根目录。只发布站点目录。
 
 ## 先试三个实验
 
@@ -46,7 +46,9 @@ node browser/platform/build.mjs --download
 | 进入「数据中心 → 浮标目录」，输入 5900400，选择「重建浮标轨迹」 | 地球上的轨迹与周期、日期、位置和平均位移速率同步。内置目录含 27 支浮标的 2,458 条记录，只有样例文件对应的周期附带温盐观测。 |
 | 进入「海洋动力 → 地转流断面」，选择实测双站和双站输运 | 比较北大西洋两个站位。默认上下界为 10 和 1,010 dbar，参考压力 1,010 dbar，正值方向为沿测线前进时的左侧。 |
 
-底部支持播放、暂停、回放、拖动和变速。浏览器请求减少动态效果时，页面默认暂停。
+点击「地球」回到远景，默认看海面。切到「海床」能看海岭与海沟，再切回「海面」即可隐藏水下地形。两种底图共用观测光点和镜头位置，双击画面复位。全球变量着色时按图例读数。
+
+普通地球视角没有播放条。只有海浪动画时，播放键在右上角复位键旁。声线、逐层观测、浮标轨迹与专题图保留底部进度条，分别按传播时间、深度、周期或图上的坐标回放。拖动进度条会暂停，点播放可从当前位置继续。浏览器请求减少动态效果时，页面默认暂停。
 
 ## 联合分析
 
@@ -66,7 +68,7 @@ node browser/platform/build.mjs --download
 
 ## 复验
 
-构建完成后，在仓库根目录执行以下检查。最后两项为可选浏览器测试，需已配置 Python Playwright 和可用的 Chromium 系浏览器。Windows 默认使用 Edge，其他平台默认使用 Chrome，可通过 `TETHYS_BROWSER` 指定 Playwright 浏览器通道。测试截图和临时输出写入 `browser/platform/tmp/`。
+构建完成后，在仓库根目录执行以下检查。浏览器测试可选，需已配置 Python Playwright 和可用的 Chromium 系浏览器。Windows 默认使用 Edge，其他平台默认使用 Chrome，可通过 `TETHYS_BROWSER` 指定 Playwright 浏览器通道。测试截图和临时输出写入 `browser/platform/tmp/`。
 
 ```sh
 node browser/platform/modules/profiles/verify.mjs
@@ -77,6 +79,7 @@ node browser/platform/test/hdf.mjs
 node browser/platform/test/grid.mjs
 python -B browser/platform/test/views.py
 python -B browser/platform/test/interactive.py
+python -B browser/platform/test/globe.py
 ```
 
 视图测试逐项切换站位、主题与参数，检查无效输入、导出、窄屏面板与减少动态效果设置。交互测试覆盖声线、轨迹、断面重放、物性复核和多类文件导入。海洋专题的测试输入包括公开数据摘数和合成样本。

@@ -151,6 +151,7 @@ void main(){
  gl_Position=project(p);
 }`
 const globeFS=`
+uniform bool oceanBed;
 #ifdef FULL_SPHERE
 ${GeoGrid.glsl}
 const vec2 waveSlope=vec2(0.);
@@ -236,8 +237,9 @@ void main(){
  float footprint=max(length(dFdx(g)),length(dFdy(g)))*652.;
  float lod=clamp(log2(max(1.,footprint))-.35,0.,3.);
  float h=elev(uv,lod);
- vec2 slope=vec2(elev(uv+dx,lod)-elev(uv-dx,lod),elev(uv+dy,lod)-elev(uv-dy,lod));
- // At planetary scale use bathymetric relief and a single broad reflection.
+ // Open water needs no bottom gradient in surface mode.
+ vec2 slope=vec2(0.);
+ if(oceanBed||h>159.)slope=vec2(elev(uv+dx,lod)-elev(uv-dx,lod),elev(uv+dy,lod)-elev(uv-dy,lod));
  // Lighting stays in view space as the map turns under it.
  vec3 normal=rot*w;
  vec3 light=normalize(vec3(-.66,.56,.88));
@@ -245,12 +247,27 @@ void main(){
  float daylight=sat(dot(normal,light));
  float gloss=pow(sat(dot(normal,normalize(eye+light))),25.);
  float shade=dot(normalize(vec3(slope*.086,1.)),normalize(vec3(.7,.86,.57)));
- float shelf=smoothstep(20.,150.,h);
- vec3 ocean=mix(vec3(.007,.065,.177),vec3(.013,.232,.427),shelf);
- ocean+=vec3(.01,.159,.138)*smoothstep(112.,158.,h);
- ocean+=vec3(.05,.118,.07)*smoothstep(146.,161.,h);
- ocean*=.89+.23*shade;
- ocean+=vec3(.082,.149,.182)*gloss;
+ vec3 ocean;
+ if(oceanBed){
+   float shelf=smoothstep(20.,150.,h);
+   ocean=mix(vec3(.007,.065,.177),vec3(.013,.232,.427),shelf);
+   ocean+=vec3(.01,.159,.138)*smoothstep(112.,158.,h);
+   ocean+=vec3(.05,.118,.07)*smoothstep(146.,161.,h);
+   ocean*=.89+.23*shade;
+   ocean+=vec3(.082,.149,.182)*gloss;
+ }else{
+   // Broad open-water reflection. Only shallow coasts tint the surface.
+   float tropics=1.-smoothstep(.16,.92,abs(g.y));
+   ocean=mix(vec3(.024,.096,.193),vec3(.012,.143,.302),tropics);
+   ocean+=vec3(.006,.033,.062)*daylight;
+   ocean+=vec3(.013,.198,.164)*smoothstep(149.,160.,h);
+   // Break up the reflection with soft wind bands in Earth coordinates.
+   vec2 band=vec2(g.x+.57*g.z,g.y+.09*g.z);
+   float wind=noise(band*vec2(9.,26.))*.62+noise(band*vec2(23.,79.))*.38-.5;
+   ocean+=vec3(.014,.038,.045)*wind;
+   ocean+=vec3(.119,.184,.213)*gloss*(1.+.38*wind);
+   ocean+=vec3(.204,.204,.175)*pow(gloss,5.+2.*wind)*(1.+.71*wind);
+ }
 #ifdef FULL_SPHERE
  ocean=gridOcean(uv,ocean);
 #endif

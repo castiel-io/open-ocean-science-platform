@@ -409,6 +409,7 @@ function alignDepth(z){
   }
 }
 function syncTimeline(){
+  if(controlsOn!=='science')return
   const x=scene.cursorTime??scene.pulse,main=plots.find(p=>p.big)
   el('scrub').value=Math.round(x*1000);setSlider(el('scrub'))
   const v=el('playValue'),t=el('playLabel')
@@ -453,7 +454,7 @@ function syncTimeline(){
     point=point||main.series[0].points[Math.round(x*(main.series[0].points.length-1))]
     if(!modePeriod&&['mixing','optics','modes'].includes(topic)&&!main.hover&&c.xUnit==='m')scene.focus=point[0]
     const xText=xLabel(point[0],c)
-    t.textContent=modePeriod?'一阶周期':'数据回放';v.textContent=modePeriod?fmt(modePeriod*x,2)+' h':xText
+    t.textContent=modePeriod?'一阶周期':c.title;v.textContent=modePeriod?fmt(modePeriod*x,2)+' h':xText
     el('readout').textContent=fmt(point[1],3)+unit(c.yUnit)
     el('pointX').textContent=xText
     if(c.depth){
@@ -481,8 +482,6 @@ function syncTimeline(){
       const text=fmt(y,3)+unit(c.depth?c.xUnit:c.yUnit)
       if(el('live'+i).textContent!==text)el('live'+i).textContent=text
     })
-  }else if(level<.57){
-    t.textContent='全球视角';v.textContent=targets.length?'点击亮点':'拖动旋转'
   }else if((topic==='profile'||topic==='quality')&&plots.some(q=>q.atDepth)){
     const hit=plots.find(q=>q.hover&&q.point)
     const row=station.rows[Math.round(x*(station.rows.length-1))]
@@ -508,8 +507,6 @@ function syncTimeline(){
     if(topic==='multipath')sample.rays.forEach((a,i)=>el('arrival'+i)?.classList.toggle('arrived',time>=a.time))
     t.textContent=isArrival()?'多径传播':'声线传播'
     v.textContent=ray?time.toFixed(2)+' s':'无路径'
-  }else{
-    t.textContent='海面动画';v.textContent=fmt(x*12,1)+' s'
   }
 }
 window.advance=(dt,now)=>{
@@ -518,21 +515,38 @@ window.advance=(dt,now)=>{
 }
 window.syncPlayer=()=>{
   el('play').innerHTML=ico(scene.playing?'pause':'play')
-  el('play').setAttribute('aria-label',scene.playing?'暂停':'播放')
-  el('play').title=scene.playing?'暂停':'播放'
+  const action=(scene.playing?'暂停':'播放')+(controlsOn==='waves'?'海浪动画':'')
+  el('play').setAttribute('aria-label',action)
+  el('play').title=action
 }
 let controlsOn,localCaption=''
+function oceanMap(bed){
+  if(animation)cameraTo(0)
+  scene.oceanBed=bed
+  for(const b of el('oceanView').children)b.setAttribute('aria-pressed',(b.dataset.act==='seabed')===bed)
+  redraw()
+}
 window.syncView=()=>{
   const globe=level<.57
+  const grid=topic==='variable'&&cfData?.grid
+  const hideOcean=radius>=33||!!grid
+  if(el('oceanView').hidden!==hideOcean)el('oceanView').hidden=hideOcean
   const help=globe&&targets.length?'点击亮点看剖面　拖动旋转':navigator.maxTouchPoints&&mobile.matches?'单指旋转　双指缩放':'拖动旋转　滚轮缩放　双击复位'
   const caption=globe?topic==='catalog'?(motion?.fixes?'浮标逐周期定位':'灰点仅定位 · 亮点可选'):
-    topic==='variable'&&cfData?.grid?'白线为当前纬度 · 颜色表示变量值':'全球地形 · ETOPO1　金色为当前站':localCaption
+    grid?'白线为当前纬度 · 颜色表示变量值':scene.oceanBed?'海床地形 · ETOPO1　金色为当前站':'金色为当前站 · 青色为其他站':localCaption
   if(el('caption').textContent!==caption)el('caption').textContent=caption
   if(el('help').textContent!==help)el('help').textContent=help
-  const enabled=!globe||scene.animateChart
-  if(controlsOn===enabled)return
-  controlsOn=enabled
-  for(const t of document.querySelectorAll('.transport button,.transport input'))t.disabled=!enabled
+  const profile=(topic==='profile'||topic==='quality')&&plots.some(p=>p.atDepth)
+  const science=scene.animateChart||!globe&&(profile||hasRay()&&scene.rays&&sample.rays.length)
+  const player=science?'science':radius>5?'waves':'idle'
+  if(controlsOn===player)return
+  controlsOn=player
+  const play=el('play'),bar=$('.transport')
+  if(player==='waves'){
+    if(play.parentNode===bar)$('[data-act=reset]').before(play)
+  }else if(play.parentNode!==bar)bar.prepend(play)
+  el('center').dataset.player=player
+  syncPlayer()
   syncTimeline()
 }
 function cameraTo(dst){
@@ -564,6 +578,7 @@ function act(k){
     case 'wide':visibility(!(l||r),!(l||r));break
     case 'import':el('importType').value='files';el('importType').onchange();el('files').showModal();break
     case 'export':exportCurrent();break
+    case 'surface':case 'seabed':oceanMap(k==='seabed');break
     case 'globe':cameraTo(0);break
     case 'cut':cameraTo(1);break
     case 'reset':finishReveal();globeLat=defaultLat;globeYaw=0;yaw=-.30;pitch=.415;cameraTo(level<.4?0:1);break

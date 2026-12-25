@@ -1,0 +1,17 @@
+{
+  "name": "@castiel-io/tethys",
+  "version": "0.1.0",
+  "description": "Tethys ocean science for browsers and Node.js, with JavaScript and Wasm GC seawater kernels",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/castiel-io/open-ocean-science-platform.git"
+  },
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./bulk": "./browser/bulk.mjs",
+    "./argo": "./browser/argo.mjs"
+  }
+}

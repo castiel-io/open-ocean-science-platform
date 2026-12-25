@@ -5,7 +5,9 @@
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/pages.yml
+!/.github/workflows/tests.yml
 !/README.md
+!/README.zh-CN.md
 !/LICENSE
 !/docs/
 /docs/*
@@ -431,6 +433,16 @@
 /cmd/multipath/*
 !/cmd/multipath/main.mbt
 !/cmd/multipath/moon.pkg
+!/browser/package/
+/browser/package/*
+!/browser/package/package.json
+!/browser/package/README.md
+!/browser/package/NOTICE
+!/browser/package/index.mjs
+!/browser/package/build.mjs
+!/browser/package/test.mjs
+!/browser/package/verify.mjs
+!/browser/package/browser_test.py
 !/browser/platform/
 /browser/platform/*
 !/browser/platform/build.mjs
@@ -440,6 +452,7 @@
 !/browser/platform/public-casts.mjs
 !/browser/platform/web.mjs
 !/browser/platform/preview.png
+!/browser/platform/demo.gif
 !/browser/platform/README.md
 !/browser/platform/data/
 /browser/platform/data/*

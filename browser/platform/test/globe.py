@@ -52,10 +52,57 @@ def verify_cut(page, index, wmo, rows):
     }""", [index, wmo, rows]), (index, wmo, rows)
 
 
+def playback(page):
+    page.wait_for_function("document.body.dataset.settled === '1'")
+    scrub, play = page.locator('#scrub'), page.locator('#play')
+    expect(page.locator('#oceanView')).to_be_hidden()
+    expect(page.locator('#playLabel')).to_have_text('声线传播')
+    expect(scrub).to_be_visible()
+    scrub.press('Home')
+    scrub.press('ArrowRight')
+    expect(scrub).to_have_value('1')
+    assert page.evaluate('!scene.playing && scene.pulse === .001')
+    paths = page.locator('[data-check=rays]')
+    paths.uncheck()
+    expect(page.locator('.transport')).to_be_hidden()
+    expect(page.locator('.toolbar #play')).to_be_visible()
+    expect(play).to_have_attribute('aria-label', '播放海浪动画')
+    start = page.evaluate('seaTime')
+    play.click()
+    page.wait_for_function('t => seaTime > t', arg=start)
+    play.click()
+    stopped = page.evaluate('seaTime')
+    page.wait_for_timeout(150)
+    assert page.evaluate('seaTime') == stopped
+    paths.check()
+    expect(page.locator('.transport #play')).to_be_visible()
+    expect(scrub).to_be_visible()
+    play.click()
+    print('Wave control and scientific playback passed', flush=True)
+
+
+def ocean_view(page):
+    page.wait_for_function('level === 0 && !viewDirty')
+    surface, bed = [page.locator('[data-act=' + k + ']') for k in ('surface', 'seabed')]
+    expect(surface).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('.transport')).to_be_hidden()
+    expect(page.locator('#play')).to_be_hidden()
+    assert page.evaluate("el('viewport').clientHeight === el('center').clientHeight")
+    view = '() => [station.id, globeLat, globeYaw, targets.map(p => [p.i, p.x, p.y])]'
+    original = page.evaluate(view)
+    for button, relief in [(bed, True), (surface, False)]:
+        button.click()
+        page.wait_for_function('bed => !viewDirty && gl.getUniform(fullP.p,fullP.oceanBed) === bed', arg=relief)
+        expect(button).to_have_attribute('aria-pressed', 'true')
+        assert page.evaluate(view) == original
+    print('Surface and seafloor retain camera and markers', flush=True)
+
+
 def globe(page):
     click, select, mouse = page.click, page.select_option, page.mouse
     select('#station', '1')
     click('[data-act=globe]')
+    ocean_view(page)
     x, y = marker(page, 9)
     mouse.down()
     mouse.move(x + 47, y + 26, steps=10)
@@ -176,6 +223,16 @@ def panels(page):
 
 
 def phone_panels(page):
+    page.tap('[data-act=globe]')
+    page.tap('[data-act=seabed]')
+    expect(page.locator('[data-act=seabed]')).to_have_attribute('aria-pressed', 'true')
+    page.tap('[data-act=cut]')
+    expect(page.locator('#oceanView')).to_be_hidden()
+    expect(page.locator('#playLabel')).to_be_visible()
+    page.tap('[data-act=globe]')
+    expect(page.locator('[data-act=seabed]')).to_have_attribute('aria-pressed', 'true')
+    page.tap('[data-act=surface]')
+    page.tap('[data-act=cut]')
     for side, panel in [('left', '#controls'), ('right', '#readings')]:
         toggle = page.locator('[data-act=' + side + ']')
         for escape in (False, True):
@@ -203,6 +260,7 @@ def main():
         browser = p.chromium.launch(channel=channel, headless=True, args=args)
         try:
             desktop = open_platform(browser, url, errors)
+            playback(desktop)
             globe(desktop)
             panels(desktop)
             desktop.close()
