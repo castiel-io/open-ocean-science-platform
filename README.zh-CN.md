@@ -1,6 +1,8 @@
 # Tethys · 开放海洋科学平台
 
-[English](README.md) · **简体中文** · [JavaScript 包](#javascript-包) · [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+[English](README.md) · **简体中文** · [JavaScript 包](#javascript-包) · [MoonBit 计算库](#moonbit-计算库)
+
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.1.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 **[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点击海上的光点，进入浮标观测的水层。支持简体中文和英文，无需安装。
 
@@ -24,10 +26,10 @@
 
 ### JavaScript 包
 
-零依赖 ES 模块 `@castiel-io/tethys` 支持 Node.js 24 及以上版本和浏览器，附带 TypeScript 类型声明。可以直接安装 [v0.1.0 的压缩包](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz)。
+从 [npm](https://www.npmjs.com/package/@castiel-io/tethys) 安装零依赖 ES 模块。支持 Node.js 24 及以上版本和现代浏览器，附带 TypeScript 声明。离线安装可先[下载 v0.1.0 压缩包](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz)。
 
 ```sh
-npm install https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz
+npm i @castiel-io/tethys
 ```
 
 将以下四行保存为 `sample.mjs`，用 Node.js 24 运行 `node sample.mjs`。
@@ -39,11 +41,19 @@ const values = await evaluateBatch(sample, { backend: 'js' })
 console.log(Object.fromEntries(fields.map((key, i) => [key, values[i]])))
 ```
 
-每行依次输入绝对盐度（g/kg）、ITS-90 原位温度（°C）、海压（dbar）和纬度（°，北纬为正）。请先完成质控并把实用盐度换算为绝对盐度。每行返回保守温度、原位密度、位密度异常 σ₀、声速、热膨胀系数、盐收缩系数和深度。示例的原位密度约为 **1,031.31 kg/m³**，声速约为 **1,505.94 m/s**。[包接口与构建说明](browser/package/README.md) · [输出单位与批量计算](docs/browser.md#多线程批量计算海水物性)
+每行依次输入绝对盐度（g/kg）、ITS-90 原位温度（°C）、海压（dbar）和纬度（°，北纬为正）。请先完成质控并把实用盐度换算为绝对盐度。每行返回保守温度、原位密度、位密度异常 σ₀、声速、热膨胀系数、盐收缩系数和深度。示例的原位密度约为 **1,031.31 kg/m³**，声速约为 **1,505.94 m/s**。[浏览器 ES 模块示例](browser/package/README.md#browser-modules) · [包接口与构建说明](browser/package/README.md) · [输出单位与批量计算](docs/browser.md#多线程批量计算海水物性)
 
 ### MoonBit 计算库
 
-[独立计算库](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip)包含 29 个可导入的包，不含命令行、浏览器工作台和示例数据。[查看接入示例](MOON.md)。在 Git 工作区运行 `python scripts/check_moon_package.py` 可逐项核对归档内容，并用 JS 和 Wasm GC 运行示例。
+在已有 MoonBit 项目中从 [mooncakes](https://mooncakes.io/docs/castiel-io/tethys) 添加 Tethys。计算库包含 29 个可导入的包，不含命令行、浏览器工作台或数据集。
+
+```sh
+moon add castiel-io/tethys@0.1.0
+```
+
+[用海水温盐计算声速](MOON.md#a-first-calculation) · [海水物性 API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [下载计算库 ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip)
+
+在 Git 工作区运行 `python scripts/check_moon_package.py`，可逐项核对归档内容并用 JS 和 Wasm GC 运行示例。
 
 ### 命令行示例
 
@@ -127,19 +137,14 @@ moon run cmd/argo --target js -- --levels D5900400_001.nc
 
 ### 在浏览器中调用
 
-```sh
-moon build browser/engine --target js --release
-```
-
-在安全上下文中使用同源 ES 模块。将本地选择的文件作为 `File` 数组传入即可。
+将 `node_modules/@castiel-io/tethys/` 下的内容完整放在网站的 `/package/` 路径，保留 `_build/` 子目录。通过 HTTPS 或 localhost 打开页面。在 `<script type="module">` 里，将用户选取的本地文件以 `File` 数组传入。
 
 ```js
-import { analyze } from "./browser/argo.mjs";
-
-const rows = await analyze({ files, levels: true });
+import { analyze } from '/package/index.mjs'
+const rows = await analyze({ files, levels: true })
 ```
 
-浏览器模块在本地处理观测文件。[构建说明、批量计算与 Worker 接口](docs/browser.md)
+浏览器在本地处理观测文件。如使用仓库源码，请先执行 `moon build browser/engine --target js --release`，再从仓库根目录引入 `./browser/argo.mjs`。[批量计算与 Worker 接口](docs/browser.md)
 
 ## 验证结果
 

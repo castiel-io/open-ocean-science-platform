@@ -2,7 +2,9 @@
 
 # Tethys · Open Ocean Science Platform
 
-**English** · [简体中文](README.zh-CN.md) · [JavaScript package](#javascript-package) · [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+**English** · [简体中文](README.zh-CN.md) · [JavaScript package](#javascript-package) · [MoonBit library](#moonbit-library)
+
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.1.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 **[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**, then click a glowing dot to explore an Argo profile. Available in English and Simplified Chinese. No installation required.
 
@@ -28,10 +30,10 @@ In **Data → Joint analysis**, choose **Run joint analysis** to compare how muc
 
 ### JavaScript package
 
-Use the zero-dependency ES module in Node.js 24+ or a browser. TypeScript declarations are included. Install the versioned [release archive](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz) directly.
+Install the zero-dependency ES module from [npm](https://www.npmjs.com/package/@castiel-io/tethys). It includes TypeScript declarations and runs in Node.js 24+ and modern browsers. For offline installation, [download the v0.1.0 archive](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz).
 
 ```sh
-npm install https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz
+npm i @castiel-io/tethys
 ```
 
 Save these four lines as `sample.mjs` and run `node sample.mjs` with Node.js 24.
@@ -43,11 +45,19 @@ const values = await evaluateBatch(sample, { backend: 'js' })
 console.log(Object.fromEntries(fields.map((key, i) => [key, values[i]])))
 ```
 
-Each input row holds Absolute Salinity (g/kg), ITS-90 in-situ temperature (°C), sea pressure (dbar) and latitude (°, north positive), in that order. Apply quality control and convert Practical Salinity to Absolute Salinity first. Each row returns Conservative Temperature, in-situ density, potential density anomaly σ₀, sound speed, thermal expansion coefficient, saline contraction coefficient and depth. This sample gives **1,031.31 kg/m³** and **1,505.94 m/s** for density and sound speed. [Package API and build](browser/package/README.md) · [Output units and batch processing](docs/browser.md#多线程批量计算海水物性)
+Each input row holds Absolute Salinity (g/kg), ITS-90 in-situ temperature (°C), sea pressure (dbar) and latitude (°, north positive), in that order. Apply quality control and convert Practical Salinity to Absolute Salinity first. Each row returns Conservative Temperature, in-situ density, potential density anomaly σ₀, sound speed, thermal expansion coefficient, saline contraction coefficient and depth. This sample gives **1,031.31 kg/m³** and **1,505.94 m/s** for density and sound speed. [Browser ES module example](browser/package/README.md#browser-modules) · [Package API and build](browser/package/README.md) · [Output units and batch processing](docs/browser.md#多线程批量计算海水物性)
 
 ### MoonBit library
 
-The [MoonBit archive](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip) contains 29 importable packages, without the CLI, browser application or datasets. [Use the library in a project](MOON.md) or run `python scripts/check_moon_package.py` in a Git checkout to check the packaged files and execute the example on JS and Wasm GC.
+Add Tethys from [mooncakes](https://mooncakes.io/docs/castiel-io/tethys) in an existing MoonBit project. You get 29 library packages without the CLI, web app or datasets.
+
+```sh
+moon add castiel-io/tethys@0.1.0
+```
+
+[Calculate sound speed](MOON.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip)
+
+In a Git checkout, run `python scripts/check_moon_package.py` to verify the archive contents and try the example on JS and Wasm GC.
 
 ### Command line
 
@@ -135,19 +145,14 @@ The JSON Lines output shows accepted observations and rejection reasons for indi
 
 ### Call the browser module
 
-```sh
-moon build browser/engine --target js --release
-```
-
-Serve the ES modules from the same origin in a secure context. Pass locally selected files as an array of `File` objects.
+Serve the contents of `node_modules/@castiel-io/tethys/` at `/package/` on your site, including the `_build/` directory. Use HTTPS or localhost. In a `<script type="module">`, pass the files selected by the user as an array of `File` objects.
 
 ```js
-import { analyze } from "./browser/argo.mjs";
-
-const rows = await analyze({ files, levels: true });
+import { analyze } from '/package/index.mjs'
+const rows = await analyze({ files, levels: true })
 ```
 
-The browser processes the observation files locally. [Build, batch processing and Worker interfaces](docs/browser.md)
+The browser processes these files locally. To run from a source checkout, build with `moon build browser/engine --target js --release` and import `./browser/argo.mjs` from the repository root. [Batch processing and Worker interfaces](docs/browser.md)
 
 <a id="验证结果"></a>
 
