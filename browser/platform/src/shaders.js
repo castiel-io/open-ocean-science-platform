@@ -80,6 +80,11 @@ float fb(vec2 p){
  for(int i=0;i<6;i++){f+=a*noise(p);p=spin*p+14.;a*=.5;}return f;
 }
 float sat(float v){return clamp(v,0.,1.);}
+// A shared RGB gain keeps the hue intact and tapers off towards highlights.
+vec3 fillLight(vec3 rgb,float strength){
+ float peak=max(rgb.r,max(rgb.g,rgb.b));
+ return rgb*(1.+strength*(1.-sat(peak)));
+}
 float sq(float v){return v*v;}
 float gauss(float v){return exp(-v*v);}
 `
@@ -211,6 +216,7 @@ vec3 oceanClose(vec3 w,float facing){
  vec3 sky=mix(vec3(.034,.213,.435),vec3(.33,.65,.93),pow(1.-sat(reflected.y),4.));
  vec3 lit=body*(1.-fresnel)+sky*sqrt(fresnel)*.91;
  lit+=vec3(.09,.145,.175)*pow(1.-sat(facing),4.);
+ lit=fillLight(lit,.30);
  float white=smoothstep(.48,.72,swell.z+chop.z*.81+ripple.z*.65)*smoothstep(.38,.91,gust);
  lit=mix(lit,vec3(.63,.89,.99),white*.79);
 
@@ -342,6 +348,8 @@ void main(){
    col=mix(col,cloudColor,.88*cloud);
    col+=vec3(.055,.24,.49)*pow(1.-sat(facing),1.6)*(.35+.65*sun);
  }
+ // Preserve the scientific grid and its legend colours.
+ if(geoSelection.y<=0.)col=fillLight(col,.32);
 #endif
  float limb=1.-sat(facing);
  col=mix(col,vec3(.064,.322,.59),pow(limb,3.)*(.47+.4*daylight));
@@ -407,7 +415,7 @@ void main(){
  // The observation mask must stay distinct from even the coldest level.
  // No heat-map colour or interpolated bands across a missing interval.
  bool gap=measured&&obs.g<.99;
- if(gap)col=mix(vec3(.012,.096,.165),deepWater,smoothstep(.3,1.,d));
+ if(gap)col=fillLight(mix(vec3(.012,.096,.165),deepWater,smoothstep(.3,1.,d)),.21);
  if(compare)col+=vec3(.51,.81,.86)*gauss((x-.5)*430.);
  col+=vec3(.06,.13,.15)*exp(-d*39.);
  col+=vec3(.15,.23,.25)*exp(-d*530.);
@@ -530,7 +538,7 @@ vec3 regional(vec2 p){
  // Fill the shadow side without flattening the measured slopes or contours.
  rgb=pow(rgb,vec3(1.06,.91,.87))+vec3(.002,.024,.047)*(1.-key);
  float sides=smoothstep(0.,.11,min(uv.x,1.-uv.x))*smoothstep(.0,.19,1.-uv.y);
- return mix(deepWater,rgb,sides*(.74+.26*smoothstep(.0,.12,uv.y)));
+ return mix(deepWater,fillLight(rgb,.32),sides*(.74+.26*smoothstep(.0,.12,uv.y)));
 }
 void main(){
  if(seabed.x==1.){color=vec4(regional(uv),1.);return;}
@@ -558,7 +566,7 @@ void main(){
  col+=vec3(.005,.055,.11)*exp(-uv.y*3.);
  col=mix(vec3(.003,.04,.10),col,smoothstep(0.,.22,uv.y)*.84+.16);
  float fade=smoothstep(.0,.235,1.-uv.y)*smoothstep(.0,.148,min(uv.x,1.-uv.x));
- col=mix(deepWater,col,fade);
+ col=mix(deepWater,fillLight(col,.32),fade);
  color=vec4(col,1.);
 }`
 const rayVS=`
