@@ -255,8 +255,7 @@ vec3 oceanClose(vec3 w,float facing){
  vec3 environment=mix(vec3(.047,.271,.512),sky,smoothstep(-.22,.0,y));
  float crestHeight=.82*swell.z+.59*crossSea.z+.33*chop.z;
  float crest=smoothstep(.09,.54,crestHeight);
- const vec3 sun=vec3(.55,.42,-.84);
- float lightSide=dot(slope,-sun.xz);
+ float lightSide=dot(slope,vec2(-.55,.84));
  float trans=smoothstep(-.18,.16,lightSide);
  vec3 body=mix(vec3(.002,.085,.175),vec3(.004,.135,.247),trans);
  // The thinner, steep faces of the crests transmit more blue-green light.
@@ -269,16 +268,23 @@ vec3 oceanClose(vec3 w,float facing){
  float white=smoothstep(.36,.63,crestHeight)*smoothstep(.025,.34,ripple.z+.45*chop.z);
  lit=mix(lit,vec3(.72,.94,.99),white*.81*(.15+.85*gust)*(1.-blur));
 
- // Only the sunward view can catch warm glints. Individual wave normals
- // select the glints, with the same footprint filter as the wave slopes.
- const vec3 sunDir=normalize(sun);
- float toward=smoothstep(.93,.994,(rot*vec3(-sunDir.x,sunDir.y,-sunDir.z)).z);
- if(toward>0.){
-   float glint=pow(sat(dot(reflected,sunDir)),mix(1500.,300.,blur));
-   float exposed=smoothstep(.01,.36,crestHeight);
-   lit=mix(lit,vec3(1.,.89,.71),toward*glint*exposed*(1.-.9*blur));
- }
  float d=max(abs(p.x)-1.30,-p.y-1.12);
+#ifndef FULL_SPHERE
+ // A low, directional sky reflection. Only facets tilted toward the
+ // light brighten. Fade before the rim and the transparent foreground.
+ const vec3 sunDir=normalize(vec3(-.46,.286,-.89));
+ float clearWater=smoothstep(.04,.53,d)*smoothstep(.18,1.32,-p.y);
+ float openSea=mix(1.,clearWater,smoothstep(0.,.08,dig));
+ float path=openSea*smoothstep(70.,170.,R)*smoothstep(.91,.987,dot(reflect(-v,w),sunDir));
+ if(path>0.){
+   vec3 delta=reflected-sunDir;
+   float miss=dot(delta,delta);
+   float scatter=exp2(-112.*miss);
+   float glints=exp2(-mix(970.,230.,blur)*miss);
+   lit+=vec3(.16,.26,.28)*scatter*path*(1.-.72*blur);
+   lit=mix(lit,vec3(1.,.993,.965),glints*path*(1.-.92*blur));
+ }
+#endif
  float lip=exp(-abs(d)*68.)*smoothstep(.04,.6,dig);
  return lit+lip*vec3(.09,.26,.28);
 }
