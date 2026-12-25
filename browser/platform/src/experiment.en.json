@@ -8,6 +8,7 @@
   "当前分析包含暂不支持恢复的输入或结果。请先导出结果，或切换到剖面后保存。": "This analysis includes inputs or results that cannot yet be restored. Export the results or switch to a profile before saving.",
   "含本地文件的实验不能生成公开链接。请保存实验并保留原文件。": "Experiments with local files cannot be shared by link. Save the experiment and keep the original files.",
   "复制场景链接请使用在线版。": "Use the online workbench to copy a scene link.",
+  "场景链接过长，请改用「保存实验」。": "This scene is too large for a link. Choose Save experiment instead.",
   "公开观测暂时无法载入。请联网后重试，原实验已保留。": "Could not load the public profile. Check your connection and try again. Your current experiment is unchanged.",
   "文件内容与保存时不符，请选择原文件。": "The file contents do not match. Select the original files.",
   "请再次点「打开实验」选择以下原文件，也可直接拖入。": "Select Open experiment again or drop the original files here.",

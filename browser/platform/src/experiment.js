@@ -19,6 +19,7 @@ const Experiment=(()=>{
     unsupported:'当前分析包含暂不支持恢复的输入或结果。请先导出结果，或切换到剖面后保存。',
     private:'含本地文件的实验不能生成公开链接。请保存实验并保留原文件。',
     offline:'复制场景链接请使用在线版。',
+    tooLong:'场景链接过长，请改用「保存实验」。',
     remote:'公开观测暂时无法载入。请联网后重试，原实验已保留。',
     mismatch:'文件内容与保存时不符，请选择原文件。',
     missing:'请再次点「打开实验」选择以下原文件，也可直接拖入。',
@@ -180,10 +181,35 @@ const Experiment=(()=>{
     check(encode(json).length<=maxBytes,'unsupported')
     const text=JSON.stringify({...snapshot,checksum:await digest(encode(json))})
     if(!share)return text
-    check(encode(text).length<=12000,'unsupported')
-    const payload=btoa(String.fromCharCode(...encode(text))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
-    check(payload.length<=16000,'unsupported')
-    return location.origin+location.pathname+tag+payload
+    // Compress only the link. The JSON and its numerical checks stay intact.
+    let bytes=encode(text),prefix=''
+    if(globalThis.CompressionStream&&globalThis.DecompressionStream){
+      const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+      const zipped=new Uint8Array(await new Response(stream).arrayBuffer())
+      if(zipped.length+3<bytes.length){bytes=zipped;prefix='gz.'}
+    }
+    check(bytes.length<=12000,'tooLong')
+    const payload=btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+    return location.origin+location.pathname+tag+prefix+payload
+  }
+  async function readScene(hash){
+    const zipped=hash.startsWith(tag+'gz.')
+    const body=hash.slice(tag.length+(zipped?3:0))
+    check(body.length<=16000&&/^[a-zA-Z0-9_-]+$/.test(body))
+    const bytes=Uint8Array.from(atob(body.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+    if(!zipped)return new TextDecoder().decode(bytes)
+    check(globalThis.DecompressionStream,'version')
+    // Limit decoded data before building or parsing the JSON.
+    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+    const chunks=[]
+    let length=0
+    for(;;){
+      const {done,value}=await reader.read()
+      if(done)return new Blob(chunks).text()
+      length+=value.length
+      if(length>maxBytes+128){await reader.cancel();throw Error('invalid')}
+      chunks.push(value)
+    }
   }
   async function parse(text,shared){
     const {checksum,...doc}=JSON.parse(text)
@@ -392,9 +418,7 @@ const Experiment=(()=>{
       const index=files.findIndex(f=>/^Tethys-experiment.*\.json$/i.test(f.name))
       let doc=pending
       if(hash){
-        const body=hash.slice(tag.length)
-        check(body.length<=16000&&/^[a-zA-Z0-9_-]+$/.test(body))
-        doc=await parse(new TextDecoder().decode(Uint8Array.from(atob(body.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))),true)
+        doc=await parse(await readScene(hash),true)
       }else if(!doc||index!==-1){
         const i=index>=0?index:files.findIndex(f=>/\.json$/i.test(f.name))
         check(i!==-1&&files[i].size<=maxBytes+128)

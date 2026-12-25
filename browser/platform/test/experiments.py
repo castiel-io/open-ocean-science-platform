@@ -1,5 +1,7 @@
 """Reopen local experiments and published scenes on a site with the nearby index."""
 from argparse import ArgumentParser
+import base64
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -102,6 +104,12 @@ def public_scene(page):
     page.wait_for_function('!!window.copiedScene')
     link = page.evaluate('window.copiedScene')
     assert urlsplit(link).fragment.startswith('scene=') and link.split('#')[0] == page.url.split('#')[0]
+    body = urlsplit(link).fragment.removeprefix('scene=')
+    zipped = body.startswith('gz.')
+    payload = base64.urlsafe_b64decode(body.removeprefix('gz.') + '===')
+    assert json.loads(gzip.decompress(payload) if zipped else payload) == doc
+    if page.evaluate('!!(window.CompressionStream && window.DecompressionStream)'):
+        assert zipped and len(payload) < len(saved['buffer'])
     page.evaluate("() => { navigator.clipboard.writeText=async()=>{throw Error('denied')} }")
     page.click('#shareExperiment')
     expect(page.locator('#sceneURL')).to_be_visible()
