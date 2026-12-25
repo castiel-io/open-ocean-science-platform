@@ -13,7 +13,11 @@ const tables = [
 ]
 
 export const remote = Object.fromEntries(tables.map(([key, name, sha256]) =>
-  [key, {url: 'https://raw.githubusercontent.com/TEOS-10/GSW-C/' + revision + '/' + name, sha256}]))
+  [key, {
+    url: 'https://raw.githubusercontent.com/TEOS-10/GSW-C/' + revision + '/' + name,
+    fallback: 'https://api.github.com/repos/TEOS-10/GSW-C/contents/' + name + '?ref=' + revision,
+    sha256
+  }]))
 
 async function readInput(dir, name, url, hash, download) {
   const path = join(dir, name)

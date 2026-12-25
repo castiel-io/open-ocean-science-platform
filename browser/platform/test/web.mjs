@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { scratch } from '../paths.mjs'
+import { remote } from '../inputs.mjs'
 
 const dir = join(scratch, 'site')
 const read = name => readFileSync(join(dir, name))
@@ -43,4 +44,20 @@ assert.equal(data.profiles.length, 31)
 assert.equal(new Set(data.profiles.map(p => [p.lon, p.lat].join(','))).size, 29)
 assert.equal(data.names.length, 30)
 assert.equal(data.rejected.length, 1099)
+// Use short synthetic fixtures here so this test can run offline.
+const fixture = Object.fromEntries(Object.entries(remote).map(([key, entry]) => [
+  key, { ...entry, sha256: createHash('sha256').update(key).digest('hex') }
+]))
+const load = new Function('self', 'fetch', 'caches', worker + '\nreturn remoteAtlas')({}, async (url, options) => {
+  assert.equal(options.credentials, 'omit')
+  if (url === remote.grid.url) return new Response('grid')
+  if (url === remote.boundaries.url) return new Response('', { status: 503 })
+  assert.equal(url, remote.boundaries.fallback)
+  assert.equal(options.headers.Accept, 'application/vnd.github.raw+json')
+  return new Response('boundaries')
+}, undefined)
+const tables = await load(fixture)
+assert.equal(await tables.grid.text(), 'grid')
+assert.equal(await tables.boundaries.text(), 'boundaries')
+await assert.rejects(load({ ...fixture, boundaries: remote.boundaries }), /GSW-C/)
 console.log('Site assets and offline demo verified:', data.backend, data.check.checked, 'levels')

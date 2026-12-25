@@ -3,7 +3,7 @@
 async function remoteAtlas(entries){
   let cache
   try{cache=await caches.open('tethys-gsw-v1')}catch{}
-  async function table({url,sha256}){
+  async function table({url,fallback,sha256}){
     async function validated(response){
       if(!response?.ok||+response.headers.get('Content-Length')>16777216)return
       const bytes=await response.arrayBuffer()
@@ -15,9 +15,13 @@ async function remoteAtlas(entries){
       const stored=await validated(await cache?.match(url))
       if(stored)return stored
     }catch{}
-    for(let attempt=0;attempt<2;attempt++){
+    // An unavailable raw file can still be fetched from the same commit
+    // via the GitHub contents API. Both paths require the identical digest.
+    for(const endpoint of [url,fallback,url]){
       try{
-        const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
+        const response=await fetch(endpoint,{
+          headers:endpoint===fallback?{Accept:'application/vnd.github.raw+json'}:{},
+          credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
           redirect:'error',signal:AbortSignal.timeout(15000)})
         const blob=await validated(response)
         if(blob){
@@ -25,7 +29,7 @@ async function remoteAtlas(entries){
           return blob
         }
       }catch{}
-      if(!attempt)await new Promise(done=>setTimeout(done,700))
+      if(endpoint===fallback)await new Promise(done=>setTimeout(done,700))
     }
     throw Error('无法获取或校验 GSW-C 数表，请检查网络后重试。内置剖面仍可使用。')
   }

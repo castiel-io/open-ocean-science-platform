@@ -6,6 +6,12 @@ Compute seawater properties, read Argo profiles and trace sound through a strati
 
 ## A first calculation
 
+For a registry dependency, run this in your project directory.
+
+```sh
+moon add castiel-io/tethys@0.1.0
+```
+
 To use the [library archive](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip), extract its contents into `library/` beside your project directory `example/`. Put `members = ["library", "example"]` in a `moon.work` file in their parent directory. In `example/moon.mod`, add `"castiel-io/tethys@0.1.0"` to the `import` block.
 
 In the calling package's `moon.pkg`, import the package you need.
