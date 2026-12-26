@@ -87,6 +87,19 @@ function measured(kind, gap = 60, threshold = 2) {
     assert.equal(row.hypoxic, row.oxygen_mg_l < threshold)
     for (const c of r.charts) assert.equal(c.series[0].points[i][2], r.anchor.rows[i].breakBefore)
   }
+  assert.equal(r.focus.minimum.index, p.minimum.index)
+  const byIndex = new Map(p.levels.map(s => [s.index, s]))
+  for (const g of p.coverage) {
+    for (const [peak, key, sign] of [[g.thermocline, 'ct_c', -1], [g.pycnocline, 'sigma0_kg_m3', 1]]) {
+      if (!peak) continue
+      const a = byIndex.get(peak.upper_index), b = byIndex.get(peak.lower_index)
+      assert.ok(a.index >= g.first.index && b.index <= g.last.index)
+      assert.ok(peak.gradient > 0 && b.depth_m - a.depth_m <= gap)
+      assert.equal(peak.gradient, sign * (b[key] - a[key]) / (b.depth_m - a.depth_m))
+      assert.equal(peak.minimum_offset_m, g.minimum.depth_m - peak.mid_m)
+      assert.equal(peak.hypoxic, (a.oxygen_mg_l + b.oxygen_mg_l) / 2 < threshold)
+    }
+  }
   return p
 }
 const sea = measured('5905091')
@@ -98,3 +111,16 @@ assert.equal(measured('5905142').coverage[0].layers.length, 0)
 assert.equal(measured('5904106').coverage[0].layers[0].bottom_m, null)
 assert.equal(measured('5904851').coverage.length, 3)
 assert.ok(measured('5905091', 60, 1).coverage[0].layers[0].top_m > sea.coverage[0].layers[0].top_m)
+
+const arabian = sea.coverage[0]
+for (const peak of [arabian.thermocline, arabian.pycnocline]) {
+  assert.deepEqual([peak.upper_index, peak.lower_index], [76, 79])
+  assert.ok(Math.abs(peak.mid_m - 94.44482047) < 1e-7)
+  assert.ok(peak.top_m < arabian.layers[0].top_m && peak.bottom_m > arabian.layers[0].top_m)
+}
+assert.ok(Math.abs(arabian.thermocline.gradient - 0.3168362041) < 1e-9)
+assert.ok(Math.abs(arabian.pycnocline.gradient - 0.06483047777) < 1e-9)
+const atlantic = measured('5905142').coverage[0]
+assert.ok(Math.abs(atlantic.thermocline.mid_m - atlantic.pycnocline.mid_m - 377.6144725) < 1e-6)
+const isolated = measured('5905091', 20).coverage.filter(g => g.count === 1)
+assert.ok(isolated.length > 0 && isolated.every(g => g.thermocline === null && g.pycnocline === null))

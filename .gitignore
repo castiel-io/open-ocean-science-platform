@@ -70,6 +70,8 @@
 !/oxygen/oxygen.mbt
 !/oxygen/layers.mbt
 !/oxygen/layers_wbtest.mbt
+!/oxygen/structure.mbt
+!/oxygen/structure_wbtest.mbt
 !/cmd/bgc/
 /cmd/bgc/*
 !/cmd/bgc/main.mbt

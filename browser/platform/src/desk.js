@@ -325,6 +325,23 @@ function metricsHTML(rows){
   const entry=([k,v,u])=>'<div class="row"><span>'+esc(k)+'</span><span><strong>'+esc(v)+'</strong> <small>'+esc(u)+'</small></span></div>'
   return '<div class="metrics">'+rows.slice(0,4).map(entry).join('')+'</div>'+(rows.length>4?'<details><summary>更多指标 · '+(rows.length-4)+'</summary><div class="metrics">'+rows.slice(4).map(entry).join('')+'</div></details>':'')
 }
+function oxygenStructure({peaks,interpolated,focus}){
+  const rows=peaks.map(({label,color,unit,peak:p},i)=>{
+    const name='<span style="color:'+color+'">'+label+'</span>'
+    if(!p)return '<div class="row">'+name+'<small>无候选区间</small></div>'
+    const row='<div class="row">'+name+'<small>'+Number(p.gradient.toPrecision(4))+' '+unit+'</small></div>'
+    if(peaks[i+1]?.peak?.mid_m===p.mid_m)return row
+    const dz=p.minimum_offset_m
+    const relative=dz===0?'与最低氧同深':(dz>0?'比最低氧浅 ':'比最低氧深 ')+fmt(Math.abs(dz),1)+' m'
+    const inside=z=>z!=null&&z>=p.top_m&&z<=p.bottom_m
+    const bounds=focus.layers.flatMap(l=>[inside(l.top_m)?'低氧上界':'',inside(l.bottom_m)?'低氧下界':'']).filter(Boolean)
+    return row+'<div class="row"><strong>'+fmt(p.mid_m,1)+' m</strong><small>'+relative+'</small></div>'+
+      '<small>'+fmt(p.top_m,1)+'–'+fmt(p.bottom_m,1)+' m · 中点氧浓度约 '+fmt(p.oxygen_mg_l,3)+' mg/L</small>'+
+      (bounds.length?'<div class="crossing">'+[...new Set(bounds)].join(' / ')+'在此区间</div>':'')
+  })
+  return '<section id="oxygenStructure">'+heading('layers','最低氧所在段 · 跃层候选')+rows.join('')+
+    (interpolated?'<div class="meta">区间端点含插值温盐数据。</div>':'')+'</section>'
+}
 function chartTitle(c){
   return '<div class="row"><h3>'+esc(c.title)+'</h3><span class="unit">'+esc([c.xUnit,c.yUnit].filter(Boolean).join(' · '))+'</span></div>'
 }
@@ -431,6 +448,7 @@ function calculate(){
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
+    if(oxygen)html+=oxygenStructure(oxygen)
     if(route){
       PathView.feature(result)
       PathView.attach(result)
@@ -444,7 +462,8 @@ function calculate(){
     }
     if(!line&&large&&charts.length){
       const main=charts[chartAt]||charts[0]
-      html+='<section id="live">'+heading('profile','当前采样')+'<div class="meta" id="pointX"></div>'+main.series.map((s,i)=>'<div class="row" style="--tone:'+colors[i%colors.length]+'"><span>'+esc(s.name)+'</span><span class="val" id="live'+i+'"></span></div>').join('')+'</section>'
+      html+='<section id="live">'+heading('profile','当前采样')+'<div class="meta" id="pointX"></div>'+main.series.map((s,i)=>'<div class="row" style="--tone:'+colors[i%colors.length]+'"><span>'+esc(s.name)+'</span><span class="val" id="live'+i+'"></span></div>').join('')+
+        (oxygen?'<div class="meta" id="waterPair"></div>':'')+'</section>'
     }
     for(const [i,c] of charts.entries()){
       if(large&&i===chartAt&&!line)continue
@@ -512,6 +531,7 @@ function syncTimeline(){
       t.textContent='采样深度';v.textContent=fmt(r.depth_m,1)+' m'
       el('pointX').textContent=v.textContent+' · '+Locale.translate('原层号')+' '+r.index
       el('readout').textContent=el('live0').textContent=fmt(main.series[0].points[Math.max(0,i)][1],3)+unit(main.c.yUnit)
+      el('waterPair').textContent='CT '+fmt(r.ct_c,3)+' °C · σ₀ '+fmt(r.sigma0_kg_m3,3)+' kg/m³'
       if(el('live1'))el('live1').textContent=fmt(result.download.oxygenProfile.threshold_mg_l,2)+' mg/L'
       return
     }

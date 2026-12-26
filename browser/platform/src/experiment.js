@@ -125,6 +125,8 @@ const Experiment=(()=>{
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
       oxygen:result?.anchor&&topic==='oxygen'?oxygenChecks(exportData.oxygenProfile):undefined,
+      clines:topic==='oxygen'&&result?.peaks?result.peaks.map(({peak:p})=>p&&
+        [p.upper_index,p.lower_index,p.mid_m,p.gradient,p.minimum_offset_m,p.oxygen_mg_l,p.hypoxic]):undefined,
       regional:result?.regional?Regional.checks():undefined,
       propagation:result?.propagation?OceanPath.checks():undefined,
       line:result?.transect?[jobOutput.origins,result.transect.total,result.transect.front,
@@ -399,6 +401,8 @@ const Experiment=(()=>{
       display(v)
       check(exportData&&chartAt===v.chartAt,'result')
       const actual=JSON.parse(JSON.stringify(controls(doc.source.relief_sha256===undefined)))
+      // Older oxygen scenes predate the two gradient checks.
+      if(actual.oxygen&&checks?.oxygen&&!Object.hasOwn(checks,'clines'))delete actual.clines
       check(consistent(actual,checks),'result')
       // Serialized worker messages publish this batch before any later query.
       const study=prepared?.study?.snapshot?prepared.study.rows.filter(r=>r.kind==='study'||r.kind==='section_station'):null

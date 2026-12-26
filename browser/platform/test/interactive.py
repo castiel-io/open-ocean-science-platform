@@ -80,10 +80,17 @@ with sync_playwright() as p:
   oxygen=measured['oxygenProfile']
   assert len(oxygen['levels'])==208 and oxygen['minimum']['index']==131
   assert abs(oxygen['coverage'][0]['layers'][0]['thickness_m']-1402.3985368207323)<1e-7
+  ok("el('waterPair').textContent.includes('σ₀') && document.querySelectorAll('.oxygenPeak').length===2")
+  ok("el('oxygenStructure').innerText.includes('低氧上界在此区间') && !!document.querySelector('.oxygenMinimum')")
+  assert oxygen['coverage'][0]['thermocline']['upper_index']==76
+  sel('#language','en')
+  wait("el('oxygenStructure').innerText.includes('Pycnocline')")
+  ok("el('oxygenStructure').innerText.includes('75.1 m') && el('feature').innerText.includes('Thermocline')")
+  sel('#language','zh-CN')
   t.locator('#p-gap').fill('20')
   wait('exportData?.oxygenProfile?.max_gap_m===20')
   ok('exportData.oxygenProfile.coverage[0].layers[0].thickness_m===null')
-  click('[data-act=defaults]');ok("el('station') && el('p-oxygen') && scene.field!=='o2'")
+  click('[data-act=defaults]');ok("el('station') && el('p-oxygen') && scene.field!=='o2' && !el('oxygenStructure') && !el('waterPair')")
   goto('data','catalog')
   t.fill('#wmo','5900400');sel('#catView','track')
   wait('catalogTrack?.stats?.matched===116&&level===0')

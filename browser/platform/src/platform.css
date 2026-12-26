@@ -180,6 +180,11 @@ tbody tr:hover{background:#163448}
 #feature h2{max-width:73%}
 #live .row{margin-top:9px;color:#a9bfd1}
 #live .val{color:#e6f5ff}
+#oxygenStructure .row:has(span){margin-top:10px}
+#oxygenStructure .row:has(strong){margin:6px 0 3px}
+#oxygenStructure .crossing{margin-top:4px;font-size:12px;color:#ffbd79}
+#oxygenStructure strong{font-size:13px;font-weight:500}
+#oxygenStructure .meta{line-height:1.5}
 #live .row span:first-child:before{content:"";display:inline-block;vertical-align:middle;background:var(--tone);width:6px;height:6px;border-radius:50%;margin-right:7px}
 [data-focus]{padding:4px 8px;background:#112737;border-radius:5px;color:#a0d2dc}
 #readings .plot:not(:has(.key)){margin-top:6px}

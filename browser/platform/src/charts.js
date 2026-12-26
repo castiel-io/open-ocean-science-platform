@@ -88,6 +88,21 @@ function chart(c,big=false){
     if(c.scatter&&s.points.length<=600||s.points.length<4)for(const [x,y] of s.points)html+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="'+(s.points.length<5?3:1.45)+'" fill="'+s.color+'"/>'
     if((series.length>1||wave)&&!c.noKey)keys+='<span style="--c:'+s.color+'">'+esc(s.name)+'</span>'
   }
+  // Keep the two ends distinct even when both peaks use the same pair.
+  if(big&&c.oxygen)c.peaks.forEach(({peak:p,label,color},i)=>{
+    if(!p)return
+    const x=X(p.mid_m),y=i?H-B:T,dir=i?-1:1
+    const other=c.peaks[1-i].peak
+    const end=other&&Math.abs(x-X(other.mid_m))<2?(T+H-B)/2:i?T:H-B
+    html+='<g class="oxygenPeak" fill="'+color+'"><path d="M'+(x-5)+' '+y+'h10l-5 '+(dir*8)+'z"/>'+
+      '<line x1="'+x+'" x2="'+x+'" y1="'+y+'" y2="'+end+'" stroke="'+color+'" stroke-dasharray="4 3"/></g>'
+    keys+='<span style="--c:'+color+'">'+label+' '+fmt(p.mid_m,1)+' m</span>'
+  })
+  if(big&&c.oxygen){
+    const [x,y]=series[0].points.find(p=>p[0]===c.minimumDepth)
+    html+='<circle class="oxygenMinimum" cx="'+X(x)+'" cy="'+Y(y)+'" r="4.5" fill="#0b1928" stroke="#ffe795" stroke-width="2"/>'
+    keys+='<span style="--c:#ffe795">最低氧深度 '+fmt(x,1)+' m</span>'
+  }
   html+='<g class="cursor" visibility="hidden"><line stroke="#ceeaff" opacity=".51" stroke-dasharray="3 3"/><circle r="3.7" stroke="#061923" stroke-width="1.3" fill="#fff"/></g>'
   plots.push({id,c,series,big,X,Y,W,H,L,T,R,B,xmin,xmax,ymin,ymax})
   return '<div class="plot" id="plot'+id+'">'+(keys?'<div class="key">'+keys+'</div>':'')+'<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="'+esc(c.title)+'">'+html+'</svg><div class="tip"></div></div>'

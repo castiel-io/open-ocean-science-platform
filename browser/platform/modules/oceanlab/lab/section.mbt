@@ -61,22 +61,27 @@ pub fn oxygen_cast(rows : Array[Array[Double]], lat : Double) -> Array[Array[Dou
   rows.map(r => {
     guard r.length() == 9 &&
       @seawater.depth_m(r[1], lat) is Some(z) &&
-      @oxygen.at_level(r[3], r[4], r[2], r[1], MicromolesPerKg(r[5])) is Some(d) else {
+      @oxygen.paired_level(r[3], r[4], r[2], r[1], MicromolesPerKg(r[5])) is Some(pair) else {
       return []
     }
-    [z,d.oxygen_mg_l,d.density_kg_m3,d.saturation_pct,d.aou_umol_kg,d.equilibrium_umol_kg,d.pt0_c]
+    let d = pair.diagnostic
+    [z,d.oxygen_mg_l,d.density_kg_m3,d.saturation_pct,d.aou_umol_kg,d.equilibrium_umol_kg,
+      d.pt0_c,pair.ct_c,pair.sigma0_kg_m3]
   })
 }
 
 ///|
 #export_name("hypoxia")
 pub fn hypoxia(points : Array[Array[Double]], threshold : Double, gap : Double) -> String {
-  let samples : Array[@oxygen.Sample?] = points.map(r => {
-    if r.length() == 3 {
-      Some({index:r[0].to_int(), depth_m:r[1], oxygen_mg_l:r[2]})
+  let samples : Array[@oxygen.PairedSample?] = points.map(r => {
+    if r.length() == 5 {
+      Some({
+        sample: {index:r[0].to_int(), depth_m:r[1], oxygen_mg_l:r[2]},
+        ct_c:r[3], sigma0_kg_m3:r[4],
+      })
     } else { None }
   })
-  guard @oxygen.hypoxia(samples, threshold_mg_l=threshold, max_gap_m=gap) is Some(groups) else {
+  guard @oxygen.structure(samples, threshold_mg_l=threshold, max_gap_m=gap) is Some(groups) else {
     return "null"
   }
   Json(groups.map(segment)).stringify()

@@ -90,10 +90,38 @@ pub fn at_level(
   observation : Observation,
   threshold_mg_l~ : Double = 2.0,
 ) -> Diagnostic? {
+  guard paired_level(sp, sa_g_kg, t90_c, p_dbar, observation, threshold_mg_l~)
+    is Some(pair) else {
+    return None
+  }
+  Some(pair.diagnostic)
+}
+
+///|
+/// Hydrographic properties from the same water sample as the oxygen reading.
+pub(all) struct PairedDiagnostic {
+  diagnostic : Diagnostic
+  ct_c : Double
+  sigma0_kg_m3 : Double
+}
+
+///|
+pub fn paired_level(
+  sp : Double,
+  sa_g_kg : Double,
+  t90_c : Double,
+  p_dbar : Double,
+  observation : Observation,
+  threshold_mg_l~ : Double = 2.0,
+) -> PairedDiagnostic? {
   guard @seawater.potential_temperature_0(sa_g_kg, t90_c, p_dbar) is Some(pt) &&
     @seawater.conservative_temperature(sa_g_kg, t90_c, p_dbar) is Some(ct) &&
     @seawater.state(sa_g_kg, ct, p_dbar) is Some(state) else {
     return None
   }
-  diagnose(sp, pt, state.rho_kg_m3, observation, threshold_mg_l~)
+  guard diagnose(sp, pt, state.rho_kg_m3, observation, threshold_mg_l~)
+    is Some(diagnostic) else {
+    return None
+  }
+  Some({ diagnostic, ct_c: ct, sigma0_kg_m3: state.sigma0_kg_m3, })
 }

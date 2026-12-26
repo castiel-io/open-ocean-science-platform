@@ -16,7 +16,24 @@ fn boundary(value : Double?) -> Json {
 }
 
 ///|
-fn segment(c : @oxygen.Coverage) -> Json {
+fn candidate(value : @oxygen.GradientPeak?) -> Json {
+  guard value is Some(v) else { return Json::null() }
+  {
+    "upper_index": Json(v.upper_index),
+    "lower_index": Json(v.lower_index),
+    "top_m": Json(v.top_m),
+    "bottom_m": Json(v.bottom_m),
+    "mid_m": Json(v.mid_m),
+    "gradient": Json(v.gradient),
+    "minimum_offset_m": Json(v.minimum_offset_m),
+    "oxygen_mg_l": Json(v.oxygen_mg_l),
+    "hypoxic": Json(v.hypoxic),
+  }
+}
+
+///|
+fn segment(group : @oxygen.Structure) -> Json {
+  let c = group.coverage
   let layers : Array[Json] = c.layers.map(l => {
     "first": sample(l.first),
     "last": sample(l.last),
@@ -31,6 +48,8 @@ fn segment(c : @oxygen.Coverage) -> Json {
     "minimum": sample(c.minimum),
     "count": Json(c.count),
     "layers": Json(layers),
+    "thermocline": candidate(group.thermocline),
+    "pycnocline": candidate(group.pycnocline),
   }
 }
 
@@ -81,7 +100,7 @@ fn run() -> Unit raise {
   }
   let p = @argo.read_oxygen(@localfile.read_file(path))
   let atlas = @localatlas.read_atlas(dir)
-  let samples : Array[@oxygen.Sample?] = []
+  let samples : Array[@oxygen.PairedSample?] = []
   let rows : Array[Json] = []
   let mut rejected = 0
   for level in p.levels {
@@ -92,7 +111,7 @@ fn run() -> Unit raise {
     }
     guard atlas.salinity(w.sp, w.p_dbar, p.lon, p.lat) is Some(sa) &&
       @seawater.depth_m(w.p_dbar, p.lat) is Some(depth) &&
-      @oxygen.at_level(
+      @oxygen.paired_level(
         w.sp,
         sa,
         w.t90_c,
@@ -100,11 +119,16 @@ fn run() -> Unit raise {
         MicromolesPerKg(level.doxy_umol_kg),
         threshold_mg_l~,
       )
-      is Some(d) else {
+      is Some(pair) else {
       fail("Cannot convert water sample at level " + w.index.to_string())
     }
+    let d = pair.diagnostic
     samples.push(
-      Some({ index: w.index, depth_m: depth, oxygen_mg_l: d.oxygen_mg_l, }),
+      Some({
+        sample: { index: w.index, depth_m: depth, oxygen_mg_l: d.oxygen_mg_l, },
+        ct_c: pair.ct_c,
+        sigma0_kg_m3: pair.sigma0_kg_m3,
+      }),
     )
     if args.flags.get("levels") == Some(true) {
       rows.push({
@@ -114,6 +138,8 @@ fn run() -> Unit raise {
         "t90_c": Json(w.t90_c),
         "sp": Json(w.sp),
         "sa_g_kg": Json(sa),
+        "ct_c": Json(pair.ct_c),
+        "sigma0_kg_m3": Json(pair.sigma0_kg_m3),
         "temp_qc": Json(level.temp_qc),
         "psal_qc": Json(level.psal_qc),
         "oxygen_umol_kg": Json(level.doxy_umol_kg),
@@ -126,8 +152,9 @@ fn run() -> Unit raise {
       })
     }
   }
-  guard @oxygen.hypoxia(samples, threshold_mg_l~, max_gap_m~) is Some(coverage) else {
-    fail("Invalid depth sequence.")
+  guard @oxygen.structure(samples, threshold_mg_l~, max_gap_m~)
+    is Some(coverage) else {
+    fail("Invalid paired sample or depth sequence.")
   }
   let excluded : Array[Json] = p.rejected.map(r => {
     "index": Json(r.index),
