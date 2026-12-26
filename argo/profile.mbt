@@ -146,11 +146,15 @@ fn rejected_reason(
   t : Parameter,
   s : Parameter,
   l : Level,
+  allow_interpolated_ts~ : Bool = false,
 ) -> String? {
   if l.p_dbar == 99999 || l.t90_c == 99999 || l.sp == 99999 {
     return Some("missing")
   }
-  if b[p.qc + i] != b'1' || b[t.qc + i] != b'1' || b[s.qc + i] != b'1' {
+  fn accept_ts(q : Byte) -> Bool {
+    q == b'1' || (allow_interpolated_ts && q == b'8')
+  }
+  if b[p.qc + i] != b'1' || !accept_ts(b[t.qc + i]) || !accept_ts(b[s.qc + i]) {
     return Some("qc")
   }
   guard l.p_dbar >= 0 &&
@@ -179,6 +183,28 @@ fn quality_code(c : Byte) -> Int32 {
   } else {
     -1
   }
+}
+
+///|
+fn check_identity(
+  wmo : String,
+  cycle : Int32,
+  direction : String,
+) -> Unit raise {
+  guard wmo.length() >= 5 &&
+    cycle >= 0 &&
+    cycle < 99999 &&
+    (direction == "A" || direction == "D") else {
+    fail("invalid Argo identity or direction")
+  }
+  let mut nonzero = false
+  for c in wmo {
+    guard c >= '0' && c <= '9' else { fail("invalid WMO number") }
+    if c != '0' {
+      nonzero = true
+    }
+  }
+  guard nonzero else { fail("invalid WMO number") }
 }
 
 ///|
@@ -239,21 +265,10 @@ pub fn read(data : Bytes) -> Array[Profile] raise {
     let flag = f.advance(i, 1)
     let mode = text(data, modes + flag, 1)
     let direction = text(data, directions + flag, 1)
-    guard wmo.length() >= 5 &&
-      cycle >= 0 &&
-      cycle < 99999 &&
-      (direction == "A" || direction == "D") &&
-      (mode == "D" || mode == "A" || mode == "R") else {
-      fail("invalid Argo identity, direction or mode")
+    check_identity(wmo, cycle, direction)
+    guard mode == "D" || mode == "A" || mode == "R" else {
+      fail("invalid Argo mode")
     }
-    let mut nonzero = false
-    for c in wmo {
-      guard c >= '0' && c <= '9' else { fail("invalid WMO number") }
-      if c != '0' {
-        nonzero = true
-      }
-    }
-    guard nonzero else { fail("invalid WMO number") }
     let description = text(data, sampling + f.advance(i, 256), 256)
     guard !description.is_empty() else { fail("missing sampling scheme") }
     let scheme = description.split(":").to_array()[0].trim().to_owned()

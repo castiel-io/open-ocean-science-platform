@@ -53,6 +53,8 @@ moon run cmd/catalog --target js --release -- --track --wmo=5900400 ar_index_glo
 
 ## 直接读取 Argo 文件
 
+本节处理核心温盐压剖面。带实测溶解氧的单周期 S 文件可用 [BGC-Argo 低氧层分析](oxygen.md#从-bgc-argo-剖面识别低氧层)。
+
 准备 Node.js 24，将 Argo 浮标 5900400 的[第 1 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_001.nc)和[第 10 周期](https://data-argo.ifremer.fr/dac/aoml/5900400/profiles/D5900400_010.nc)保存到当前目录。
 
 ```sh

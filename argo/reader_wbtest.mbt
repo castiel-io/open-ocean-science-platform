@@ -65,6 +65,7 @@ fn fixture(
   packed~ : Bool = false,
   wide~ : Bool = false,
   profiles~ : Bool = false,
+  oxygen~ : Bool = false,
 ) -> Bytes {
   let dims = [
     ("N_PROF", if profiles { 0 } else { 2 }),
@@ -121,6 +122,41 @@ fn fixture(
     add(name, 5, [0, 1], floats(values), unit)
     add(name + "_QC", 2, [0, 1], b"1111111111", "")
     add(name + "_ERROR", 5, [0, 1], floats(Array::make(10, 0.125)), unit)
+  }
+  if oxygen {
+    dims[0] = ("N_PROF", 1)
+    dims.push(("STRING32", 32))
+    dims.push(("STRING64", 64))
+    dims.push(("N_PARAM", 5))
+    fields[0] = {
+      name: "DATA_TYPE",
+      kind: 2,
+      axes: [8],
+      raw: fixed_string("Argo synthetic profile", 32),
+      unit: "",
+    }
+    fields[1] = { ..fields[1], raw: b"1.0 ", }
+    for i, field in fields {
+      if field.axes[0] == 0 {
+        fields[i] = {
+          ..field,
+          raw: field.raw[:field.raw.length() / 2].to_owned(),
+        }
+      }
+    }
+    let names = @buffer.Buffer()
+    for name in ["DOXY", "CHLA", "PRES", "PSAL", "TEMP"] {
+      names.write_bytes(fixed_string(name, 64))
+    }
+    add("STATION_PARAMETERS", 2, [0, 10, 9], names.to_bytes(), "")
+    add("PARAMETER_DATA_MODE", 2, [0, 10], b"DRDDD", "")
+    let unit = "micromole/kg"
+    add("DOXY", 5, [0, 1], floats([99, 99999, 20, 40, 90]), unit)
+    add("DOXY_QC", 2, [0, 1], b"3 333", "")
+    add("DOXY_dPRES", 5, [0, 1], floats([0, 99999, 0, 0, 0]), "decibar")
+    add("DOXY_ADJUSTED", 5, [0, 1], floats([110, 99999, 21, 99999, 96]), unit)
+    add("DOXY_ADJUSTED_QC", 2, [0, 1], b"1 141", "")
+    add("DOXY_ADJUSTED_ERROR", 5, [0, 1], floats([2, 99999, 2, 99999, 2]), unit)
   }
   add("HISTORY_STEP", 4, [7], int_bytes(1), "")
   let records = if profiles { 2 } else { 1 }
@@ -484,5 +520,64 @@ test "reject high offset words, truncated offsets and damaged record slabs" {
     guard b.find(b"HISTORY_STEP") is Some(tail) else { fail("fixture") }
     must_reject(replace_at(b, tail - 8, int_bytes(last.offset + 4)))
     must_reject(fixture(wide~, profiles=true, packed=true))
+  }
+}
+
+///|
+test "S-profile oxygen uses delayed adjusted data and distinguishes CTD-only slots" {
+  for wide in [false, true] {
+    let b = fixture(oxygen=true, wide~)
+    let cols = parse_file(b).columns
+    let a = read_oxygen(replace_at(b, cols["TEMP_ADJUSTED_QC"].offset, b"8"))
+    assert_eq(a.wmo, "1234567")
+    assert_eq(a.unsampled, 1)
+    assert_eq(a.levels.map(x => x.water.index), [0, 2, 4])
+    assert_eq(a.levels[0].temp_qc, 8)
+    assert_eq(a.levels[0].doxy_umol_kg, 110.0)
+    assert_eq(a.rejected[0].index, 3)
+    assert_eq(a.rejected[0].reason, "doxy_missing")
+    for
+      (key, value, why) in [
+        ("DOXY_QC", b"39", "doxy_missing"),
+        ("DOXY_ADJUSTED_QC", b"8", "doxy_qc"),
+        ("DOXY_ADJUSTED_ERROR", floats([99999]), "doxy_uncertainty"),
+        ("DOXY_ADJUSTED", floats([-0.1]), "doxy_range"),
+        ("DOXY_dPRES", floats([0.1]), "doxy_pressure"),
+        ("PSAL_ADJUSTED_QC", b"4", "qc"),
+        ("PRES_ADJUSTED_QC", b"8", "qc"),
+      ] {
+      let r = read_oxygen(replace_at(b, cols[key].offset, value))
+      assert_eq(r.rejected.length(), 2)
+      assert_eq(r.rejected[0].reason, why)
+      assert_eq(r.unsampled + r.levels.length() + r.rejected.length(), r.slots)
+    }
+  }
+}
+
+///|
+test "reject wrong units, duplicate or non-delayed parameters and pressure reversal" {
+  let b = fixture(oxygen=true)
+  let cols = parse_file(b).columns
+  for
+    bad in [
+      fixture(),
+      replace_at(b, cols["PARAMETER_DATA_MODE"].offset, b"A"),
+      replace_at(b, cols["STATION_PARAMETERS"].offset + 64, b"DOXY"),
+      replace_at(b, cols["STATION_PARAMETERS"].offset, b"CHLA"),
+      replace_at(
+        b,
+        cols["DOXY_ADJUSTED"].attributes["units"].offset,
+        b"millimole/kg",
+      ),
+      replace_at(b, cols["PRES_ADJUSTED"].offset, floats([21])),
+      replace_at(b, cols["POSITION_QC"].offset, b"4"),
+    ] {
+    let failed = try {
+      ignore(read_oxygen(bad))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(failed)
   }
 }

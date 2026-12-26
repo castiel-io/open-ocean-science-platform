@@ -68,6 +68,13 @@
 /oxygen/*
 !/oxygen/moon.pkg
 !/oxygen/oxygen.mbt
+!/oxygen/layers.mbt
+!/oxygen/layers_wbtest.mbt
+!/cmd/bgc/
+/cmd/bgc/*
+!/cmd/bgc/main.mbt
+!/cmd/bgc/main_wbtest.mbt
+!/cmd/bgc/moon.pkg
 !/oxygen/oxygen_wbtest.mbt
 !/cmd/oxygen/
 /cmd/oxygen/*
@@ -232,6 +239,7 @@
 !/argo/cf.mbt
 !/argo/cf_wbtest.mbt
 !/argo/profile.mbt
+!/argo/oxygen.mbt
 !/argo/reader_wbtest.mbt
 !/observations/
 /observations/*
