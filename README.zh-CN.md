@@ -126,7 +126,7 @@ moon run cmd/enso
 | 比较全球海平面和两极海冰的长期变化 | [sealevel](sealevel) · [seaice](seaice) | [卫星测高](docs/sealevel.md) · [海冰](docs/seaice.md) |
 | 从流场追踪粒子，模拟溢油、漂移和微塑料沉降 | [currents](currents) · [drift](drift) | [洋流](docs/currents.md) · [漂移实验](docs/drift.md) |
 | 估算海啸长波走时与风暴增水，分析河口羽流 | [coastal](coastal) · [estuary](estuary) | [近岸实验](docs/coastal.md) · [河口](docs/estuary.md) |
-| 比较表层海水酸化情景，筛查低氧水样 | [carbonate](carbonate) · [oxygen](oxygen) | [碳酸盐平衡](docs/carbonate.md) · [溶解氧](docs/oxygen.md) |
+| 比较表层海水酸化情景，从 BGC-Argo 观测识别低氧层 | [carbonate](carbonate) · [oxygen](oxygen) | [碳酸盐平衡](docs/carbonate.md) · [溶解氧](docs/oxygen.md) · [工作台实测示例](browser/platform/README.md#实测溶解氧) |
 | 计算水下光照，筛查叶绿素异常 | [optics](optics) | [海洋光学](docs/optics.md) |
 | 比较风功率密度和波浪能流 | [series](series/energy.mbt) · [offshore](cmd/offshore) | [海上能源](docs/series.md#海上风能和波浪能) |
 | 核查水深，拼接球面地形，投影分层数据 | [terrain](terrain) · [globe](globe) · [surface](surface) | [三维地球](docs/globe.md) |

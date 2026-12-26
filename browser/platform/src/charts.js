@@ -51,6 +51,9 @@ function chart(c,big=false){
   if(c.depth)ymin=Math.min(ymin,0)
   const X=v=>L+(v-xmin)/(xmax-xmin)*(W-L-R),Y=v=>T+(c.depth?(v-ymin):(ymax-v))/(ymax-ymin)*(H-T-B)
   let html='',keys=''
+  if(c.oxygen)for(const [top,bottom] of c.bands){
+    html+='<rect x="'+X(top)+'" y="'+T+'" width="'+Math.max(.9,X(bottom)-X(top))+'" height="'+(H-B-T)+'" fill="#ff9f43" opacity=".15"/>'
+  }
   const ticks=big&&!mobile.matches?6:3
   function tick(n,step){
     if(Math.abs(n)>=1e5||Math.abs(n)>0&&Math.abs(n)<.001)return n.toExponential(1)
@@ -75,6 +78,9 @@ function chart(c,big=false){
       html+='<defs><linearGradient id="tone'+id+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="'+s.color+'" stop-opacity=".21"/><stop offset="1" stop-color="'+s.color+'" stop-opacity=".015"/></linearGradient></defs><path d="'+path+' L'+X(s.points.at(-1)[0])+' '+(H-B)+' L'+X(s.points[0][0])+' '+(H-B)+'Z" fill="url(#tone'+id+')"/>'
     }
     html+='<path d="'+path+'" stroke="'+s.color+'" fill="none" stroke-width="'+(big?2:1.55)+'"/>'
+    if(c.oxygen&&s===series[0])s.points.forEach(([x,y,start],i,a)=>{
+      if((!i||start)&&(i===a.length-1||a[i+1][2]))html+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="2" fill="'+s.color+'"/>'
+    })
     if(wave&&s===series[0]){
       html+='<path class="phase" d="'+path+'" stroke="#f3ffff" stroke-dasharray="6 3" stroke-width="1.7" vector-effect="non-scaling-stroke" fill="none"/>'
       keys+='<span style="--c:#fff">一阶瞬时位移</span>'
@@ -113,7 +119,7 @@ function attachPlots(){
       const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse())
       const h=host.getBoundingClientRect(),dx=e.clientX-h.left
       let best=Infinity,hit
-      for(const s of series)for(const p of s.points){
+      for(const s of c.oxygen?[series[0]]:series)for(const p of s.points){
         const d=(X(p[0])-x)**2+(Y(p[1])-y)**2
         if(d<best){best=d;hit=[s,p]}
       }
@@ -136,10 +142,10 @@ function attachPlots(){
         if(c.stationDepths)tip.append(' · '+fmt(q.depth,1)+' m')
         alignDepth(q.depth)
       }
-      if(q.big||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
+      if(q.big||c.oxygen||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
         q.point=p
         syncTimeline()
-        if(motion)redraw()
+        if(motion||c.oxygen)redraw()
       }
       if(c.bearing!==undefined){
         const {eastKm,northKm}=GeoFrame.along(c.bearing,p[0])

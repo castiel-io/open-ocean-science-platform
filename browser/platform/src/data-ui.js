@@ -1,4 +1,4 @@
-const formats=[['files','Argo 核心剖面 · NetCDF'],['variable','NetCDF 变量与单位'],['cast','温盐剖面 · CSV / TXT'],['sound-csv','声速剖面 · CSV'],['index','Argo 浮标目录 · TXT / GZ'],['cache','浮标目录缓存 · BIN'],['patch','目录更新或补丁 · JSON'],['snapshot','断面快照回放 · JSON'],['terrain-ref','海岸线与地形采样'],['bed','声学海床断面 · CSV'],['estuary-line','河口盐度断面 · CSV'],['coast-line','近岸水深断面 · CSV'],...externalFormats,['waves','波浪观测'],['wave-events','波浪事件'],['wave-spectrum','波谱'],['wind-power','风功率密度'],['wave-power','波浪能流'],['tides','潮汐预报对比'],['backtest','潮汐回测'],['constituents','分潮拟合'],['tide-selection','分潮筛选'],['enso','ONI 与 RONI'],['heat','海洋热含量'],['marine-heatwaves','海洋热浪'],['marine-extremes','极端海温'],['sst-trend','海温趋势']]
+const formats=[['files','Argo 核心或溶解氧剖面 · NetCDF'],['variable','NetCDF 变量与单位'],['cast','温盐剖面 · CSV / TXT'],['sound-csv','声速剖面 · CSV'],['index','Argo 浮标目录 · TXT / GZ'],['cache','浮标目录缓存 · BIN'],['patch','目录更新或补丁 · JSON'],['snapshot','断面快照回放 · JSON'],['terrain-ref','海岸线与地形采样'],['bed','声学海床断面 · CSV'],['estuary-line','河口盐度断面 · CSV'],['coast-line','近岸水深断面 · CSV'],...externalFormats,['waves','波浪观测'],['wave-events','波浪事件'],['wave-spectrum','波谱'],['wind-power','风功率密度'],['wave-power','波浪能流'],['tides','潮汐预报对比'],['backtest','潮汐回测'],['constituents','分潮拟合'],['tide-selection','分潮筛选'],['enso','ONI 与 RONI'],['heat','海洋热含量'],['marine-heatwaves','海洋热浪'],['marine-extremes','极端海温'],['sst-trend','海温趋势']]
 let worker,seq=0,storeTasks=new Map(),busy=false,geo,terrainJob,workerBackend='',surfaceData
 let remoteTables=false,atlasReady=false,atlasRequest
 async function ask(action,payload={}){
@@ -24,7 +24,7 @@ async function ask(action,payload={}){
   })
 }
 const getFileHint=k=>({
-  files:'Argo 核心剖面 · 含部分 NetCDF-4。最多 32 份，单份核心数据不超过 16 MiB，合计不超过 64 MiB。',
+  files:'核心剖面最多 32 份，或单独打开一份带溶解氧的 SD 剖面。支持部分 NetCDF-4，单份字段最多 16 MiB，文件合计最多 64 MiB。',
   cast:'每份包含一条剖面。支持 Tethys 14 列 CSV 或 lon,lat|level,p_dbar,SA_g_kg,CT_C|…，最多 32 份。',
   'sound-csv':'一份 CSV，表头为 level,depth_m,speed_m_s。只读取声速、深度和原始层号。',
   variable:'CDF-1、CDF-2 最大 16 MiB。NetCDF-4 / HDF5 最大 64 MiB，可选数值变量。',
@@ -80,9 +80,16 @@ async function openData(files,type){
       if(files.length>32||files.some(f=>!f.size||f.size>67108864)||files.reduce((n,f)=>n+f.size,0)>67108864)
         throw Error('最多 32 个文件，合计不超过 64 MiB。')
       const data=await ask('files',{files})
-      localInputs.set(data,files)
-      loadBatch(data)
-      if(data.profiles.length)notify('已载入 '+data.profiles.length+' 条剖面，复核 '+data.check.checked+' 层')
+      if(data.oxygen){
+        oxygenLab.install(data.oxygen,files[0])
+        Object.assign(labValues.oxygen,{kind:'bgc-local',gap:60,threshold:2})
+        chartFolded=false
+        changeTopic('oxygen')
+      }else{
+        localInputs.set(data,files)
+        loadBatch(data)
+        if(data.profiles.length)notify('已载入 '+data.profiles.length+' 条剖面，复核 '+data.check.checked+' 层')
+      }
     }else if(['index','cache','patch'].includes(type)){
       if(files.length!==1)throw Error('每次请选择一份目录文件。')
       const data=await ask('index',{file:files[0],kind:type})

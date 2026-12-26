@@ -375,10 +375,11 @@ const carbonate = {
 };
 
 const oxygen = {
-  id:"oxygen",name:"溶解氧与低氧",
+  id:"oxygen",name:"溶解氧与低氧",bgc,
   source:"合成水样，密度固定为 1025 kg/m³。按海面气压计算平衡溶解氧。",
   params:[
-    menu("kind","水样来源",[["model","合成水样"],["observed","实测温盐压"]],"model"),
+    menu("kind","水样来源",[["model","合成水样"],["observed","实测温盐压"],...bgc.options],"model"),
+    range("gap","最大测氧间隔","m",5,200,5,60),
     menu("oxygenUnit","氧浓度单位",[["mg","mg/L"],["umol","µmol/kg"]],"mg"),
     range("micromoles","溶解氧","µmol/kg",0,500,1,55),
     range("oxygenDepth","采样深度","m",0,12000,1,200),
@@ -388,14 +389,17 @@ const oxygen = {
     range("threshold","低氧阈值","mg/L",.5,5,.1,2)
   ],
   visibleParams(v,profile) {
-    if(v.kind!=="observed") return this.params.filter(d=>["kind","oxygen","temp","salinity","threshold"].includes(d.key));
+    const params=this.params.map(d=>d.key==="kind"&&!bgc.local?{...d,options:d.options.filter(([k])=>k!=="bgc-local")}:d);
+    if(bgc.active(v))return params.filter(d=>["kind","gap","threshold"].includes(d.key));
+    if(v.kind!=="observed") return params.filter(d=>["kind","oxygen","temp","salinity","threshold"].includes(d.key));
     const active=["kind","oxygenDepth","oxygenUnit",v.oxygenUnit==="umol"?"micromoles":"oxygen","threshold"];
     return active.map(key=>{
-      const d=this.params.find(x=>x.key===key);
+      const d=params.find(x=>x.key===key);
       return key==="oxygenDepth" && profile?.rows?.length?{...d,min:Math.ceil(profile.rows[0].z),max:Math.floor(profile.rows.at(-1).z)}:d;
     });
   },
   calc(p,profile) {
+    if(bgc.active(p))return bgc.result(p);
     if(p.kind==="observed") return observedOxygen(p,profile);
     const {oxygen,temp,salinity,threshold}=p;
     const [a,...rows]=kernels.o2(oxygen,temp,salinity,threshold);

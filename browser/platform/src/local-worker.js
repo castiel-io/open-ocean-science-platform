@@ -1,13 +1,14 @@
 // All study data stays in the page's dedicated local worker.
 const decode=b=>Uint8Array.fromBase64?Uint8Array.fromBase64(b):Uint8Array.from(atob(b),c=>c.charCodeAt(0))
 const unpack=b=>new Response(new Blob([decode(b)]).stream().pipeThrough(new DecompressionStream('gzip'))).blob()
-let localSession,localStudy,atlas,wasm,batch,ready,atlasTask,originalFiles
+let localSession,localStudy,localOxygen,atlas,wasm,batch,ready,atlasTask,originalFiles
 async function loadAtlas(){
   if(localSession)return
   const source=headers.remote?await remoteAtlas(headers.remote):
     {grid:await unpack(headers.grid),boundaries:await unpack(headers.boundaries)}
   const [grid,boundaries]=await verifyAtlas(source)
-  if(!engine.openWorkspaceAtlas(grid,boundaries,(profile,study)=>{
+  if(!engine.openObservationAtlas(grid,boundaries,(profile,study,oxygen)=>{
+    localOxygen=oxygen
     localSession=session(profile)
     localStudy=study
   }))throw Error('Could not read the salinity atlas.')
@@ -146,6 +147,14 @@ async function analyzeData(files,prepared,originalsIn=files,entry=null,preview=f
   batch=files;originalFiles=originalsIn;activeFiles=index;lastStudy=previousInput=null
   return data
 }
+// Route by the S-profile identifier, never by an untrusted file extension.
+// The MoonBit reader validates the field and schema before accepting any data.
+const oxygenTag=new TextEncoder().encode('Argo synthetic profile')
+function hasOxygenProfile(bytes){
+  for(let at=bytes.indexOf(oxygenTag[0]);at>=0;at=bytes.indexOf(oxygenTag[0],at+1))
+    if(oxygenTag.every((v,i)=>bytes[at+i]===v))return true
+  return false
+}
 async function dispatch(d){
   if(!ready)ready=initialize()
   const backend=await ready
@@ -217,6 +226,18 @@ async function dispatch(d){
         total+=converted.size
         if(total>64*1024*1024)throw Error('核心数据解压后合计超过 64 MiB，请分批导入。')
         files.push(converted)
+      }
+      for(const file of files){
+        if(file.size>16*1024*1024)throw Error('单份剖面不能超过 16 MiB。')
+        const bytes=new Uint8Array(await file.arrayBuffer())
+        if(!hasOxygenProfile(bytes))continue
+        if(files.length!==1)throw Error('请单独打开一份 BGC-Argo 溶解氧剖面。')
+        const raw=localOxygen(bytes)
+        if(!raw.startsWith('{'))throw Error('需要延时模式的单周期溶解氧剖面。'+raw)
+        const oxygen=JSON.parse(raw)
+        if(!oxygen.samples.length)throw Error('没有通过质控的测氧层。')
+        oxygen.sha256=await fingerprint(await d.files[0].arrayBuffer())
+        return {oxygen}
       }
       return analyzeData(files,null,d.files,null,d.preview)
     }

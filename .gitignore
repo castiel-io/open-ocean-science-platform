@@ -481,6 +481,7 @@
 !/browser/platform/data/pack-earth.mjs
 !/browser/platform/data/prepare_earth.py
 !/browser/platform/data/profiles.json
+!/browser/platform/data/oxygen.json
 !/browser/platform/data/transects.json
 !/browser/platform/data/track-bed.json
 !/browser/platform/data/nearby.json
@@ -514,6 +515,7 @@
 !/browser/platform/modules/oceanlab/labs.js
 !/browser/platform/modules/oceanlab/local-data.js
 !/browser/platform/modules/oceanlab/observations.js
+!/browser/platform/modules/oceanlab/oxygen.js
 !/browser/platform/modules/oceanlab/verify.mjs
 !/browser/platform/modules/oceanlab/lab/
 /browser/platform/modules/oceanlab/lab/*

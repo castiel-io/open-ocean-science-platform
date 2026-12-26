@@ -114,7 +114,7 @@ function configureProfiles(station,field,line){
     const rows=p.rows
     for(let i=1;i<rows.length;i++){
       const a=rows[i-1],b=rows[i],dz=b.z-a.z
-      if(dz<=0||dz>100||a.level+1!==b.level)continue
+      if(dz<=0||(field==='o2'?b.breakBefore:dz>100||a.level+1!==b.level))continue
       for(let z=Math.max(0,Math.ceil(a.z));z<=Math.min(12287,b.z);z++){
         const k=(index*12288+z)*2,v=a[field]+(b[field]-a[field])*(z-a.z)/dz
         bytes[k]=Math.round(255*clamp((v-lo)/(hi-lo),0,1));bytes[k+1]=255

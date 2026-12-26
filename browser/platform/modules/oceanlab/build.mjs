@@ -14,13 +14,20 @@ const stop = drift.indexOf("fn run()");
 if (stop < 0 || !drift.includes("fn report_plastic(")) throw Error("Unexpected drift command layout");
 sources["lab/drift_reports.mbt"] = drift.slice(0, stop).replaceAll("@model.", "@drift.");
 
+// Keep the boundary/null encoding identical to cmd/bgc.
+const report = read(join(root, "cmd/bgc/main.mbt"));
+const end = report.indexOf("fn run()");
+if (end < 0 || !report.includes("fn segment(")) throw Error("Unexpected BGC command layout");
+sources["lab/oxygen_report.mbt"] = report.slice(0, end);
+const measured = JSON.parse(local("../../data/oxygen.json"));
 const kernels = compileLab("oceanlab", [
   "hydro", "modes", "currents", "drift", "coastal", "estuary",
-  "carbonate", "oxygen", "optics", "moonbitlang/core/math",
+  "carbonate", "oxygen", "seawater", "optics", "moonbitlang/core/math",
 ], sources);
 
 saveLab(import.meta.url, [
   ";(function(){", '"use strict";',
   "const kernels=" + kernels + ";",
+  "const oxygenCasts=" + JSON.stringify(measured) + ";", local("oxygen.js"),
   local("observations.js"), local("local-data.js"), local("labs.js"), "})();\n",
 ].join("\n"));

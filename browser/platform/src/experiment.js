@@ -53,7 +53,7 @@ const Experiment=(()=>{
     check(object(params))
     const values={}
     for(const d of [...lab.params,...extra]){
-      const x=params[d.key]
+      const x=id==='oxygen'&&d.key==='gap'&&params.gap===undefined?60:params[d.key]
       if(d.options)check(d.options.some(([value])=>value===x))
       else if(id==='modes'&&['top','bottom'].includes(d.key))check(between(x,0,13000))
       else check(between(x,d.min,d.max)||x===d.value)
@@ -100,6 +100,11 @@ const Experiment=(()=>{
   }
   // Retain unrounded checks. Ignore presentation strings and device-specific
   // worker counts. Comparisons use the same relative bound as layer verification.
+  function oxygenChecks(o){
+    return [o.sha256,o.accepted,o.rejected.length,o.coverage.length,o.minimum.index,
+      ...['oxygen_mg_l','aou_umol_kg','saturation_pct'].map(k=>o.levels.reduce((s,r,i)=>s+(i+1)*r[k],0)),
+      o.coverage.reduce((s,g)=>s+g.layers.reduce((x,l)=>x+(l.top_m??-1)+(l.bottom_m??-1),0),0)]
+  }
   function controls(legacy=false){
     const p=station,a=exportData.acoustics
     const sample=rows=>[rows.length,...[0,Math.floor(rows.length/2),rows.length-1].map(i=>rows[i]?.slice(0,2))]
@@ -119,6 +124,7 @@ const Experiment=(()=>{
     if(coarse&&topic==='terrain')charts.push([sample(latitudeHeights(p))])
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
+      oxygen:result?.anchor&&topic==='oxygen'?oxygenChecks(exportData.oxygenProfile):undefined,
       regional:result?.regional?Regional.checks():undefined,
       propagation:result?.propagation?OceanPath.checks():undefined,
       line:result?.transect?[jobOutput.origins,result.transect.total,result.transect.front,
@@ -144,7 +150,11 @@ const Experiment=(()=>{
       index_date:nearbySource?.index_date??station.origin?.index_date}
     const {files,options}=captureDataView()
     let attachment=null
-    if(labValues[topic]?.externalSource==='local'){
+    if(topic==='oxygen'&&labValues.oxygen.kind==='bgc-local'){
+      check(oxygenLab.local,'unsupported')
+      attachment={kind:'oxygen',params:labParams(topic,labValues.oxygen)}
+      files.push(oxygenLab.local.file)
+    }else if(labValues[topic]?.externalSource==='local'){
       if(Object.hasOwn(lineTypes,topic)){
         const file=loadOceanLine.input(topic)
         check(file,'unsupported')
@@ -237,7 +247,7 @@ const Experiment=(()=>{
     if(doc.attachment)check(!shared&&files.length>n&&doc.lab===null)
     else{
       doc.lab=labParams(doc.view.topic,doc.lab)
-      check(doc.lab?.externalSource!=='local')
+      check(doc.lab?.externalSource!=='local'&&doc.lab?.kind!=='bgc-local')
     }
     return doc
   }
@@ -311,10 +321,16 @@ const Experiment=(()=>{
     }
     const sound=params.soundSource==='file'?await text():null
     const bed=params.bedMode==='file'?await text():null
-    let more=files.slice(pos),line,external
+    let more=files.slice(pos),line,external,oxygen
     if(doc.attachment){
       const {kind,params}=doc.attachment
-      if(kind==='line'){
+      if(kind==='oxygen'){
+        check(v.topic==='oxygen'&&more.length===1&&params.kind==='bgc-local')
+        const reply=await ask('files',{files:more,preview:true})
+        check(reply.oxygen,'data')
+        oxygen={data:reply.oxygen,file:more[0]}
+        doc.lab=labParams(v.topic,params)
+      }else if(kind==='line'){
         check(Object.hasOwn(lineTypes,v.topic)&&more.length===1&&params.externalSource==='local')
         line=await loadOceanLine.prepare(lineTypes[v.topic],more[0])
         doc.lab=labParams(v.topic,params,line.params?.params)
@@ -327,7 +343,7 @@ const Experiment=(()=>{
     check(['variable','series'].includes(v.topic)||!more.length)
     if(!input&&['variable','catalog','study','propagation'].includes(v.topic)&&data.builtin)input=await ask('demoInput')
     const prepared=await prepareDataView(v.topic,doc.options,more,input?.originals??[],data,p,input?.index,input?.files)
-    return {data,input,source,p,sound,bed,prepared,line,external}
+    return {data,input,source,p,sound,bed,prepared,line,external,oxygen}
   }
   function display(v){
     const c=v.camera,t=v.playback
@@ -357,6 +373,7 @@ const Experiment=(()=>{
     try{
       if(sound){setSoundRows(readLocalSound(sound.text));localInputs.set(importedSound,[sound.file])}
       if(bed){setBedText(bed.text);localInputs.set(importedAcousticBed,[bed.file])}
+      if(staged.oxygen)undoLocal=oxygenLab.install(staged.oxygen.data,staged.oxygen.file)
       ac=acoustics(v.topic,p,params)
       if(external){
         const installed=externalExperiment.apply(external)

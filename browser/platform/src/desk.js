@@ -11,6 +11,8 @@ const labs=[...earthLabs,...oceanLabs]
 const names={regional:'区域变化',propagation:'沿程传播',bottom:'斜坡触底',channel:'声道折返与反射',coverage:'垂向声学覆盖',variable:'NetCDF 变量',overview:'地球与水层',terrain:'海底地形',profile:'海水物性',ts:'温盐图',stability:'层结稳定性',compare:'定深对比',ray:'折射声线',multipath:'多径与传播损失',quality:'观测质控',catalog:'浮标目录',study:'联合分析',series:'时序文件',...Object.fromEntries(labs.map(x=>[x.id,x.name]))}
 const fields={t:['保守温度','°C'],s:['绝对盐度','g/kg'],rho:['原位密度','kg/m³'],c:['声速','m/s']}
 const labValues=Object.fromEntries(labs.map(k=>[k.id,Object.fromEntries(k.params.map(p=>[p.key,p.value]))]))
+const oxygenLab=labs.find(l=>l.id==='oxygen').bgc
+const measuredOxygen=()=>topic==='oxygen'&&oxygenLab.active(labValues.oxygen)
 const numbers=(key,label,unit,min,max,step,value)=>({key,label,unit,min,max,step,value})
 const $=s=>document.querySelector(s)
 let mode=modes[0],topic='overview',stations=ProfileEngine.profiles,station=stations[0],ac=stationDefaults(station)
@@ -48,7 +50,7 @@ function param(def,v){
 function panel(){
   const lab=isLab(),maxZ=station.rows.at(-1).z,minZ=station.rows[0].z
   const line=Transect.current()
-  let html=topic==='regional'||topic==='propagation'?'':line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
+  let html=topic==='regional'||topic==='propagation'||measuredOxygen()?'':line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
     selectList('station',availableSites().map((p,i)=>[i,stationName(p)]),stations.indexOf(station),'切换剖面')+
     '<div class="meta row"><span>'+coords(station)+'</span><span>'+station.rows.length+' 层</span></div></section>'
   if(topic!=='overview'||mode[0]!=='view'){
@@ -104,7 +106,7 @@ function panel(){
   document.body.classList.toggle('sound-file',['bottom','channel'].includes(topic)&&ac.soundSource==='file')
   if(topic==='regional')Regional.bind()
   else if(topic==='propagation')OceanPath.bind()
-  else el('station').onchange=e=>line?Transect.pick(+e.target.value):chooseStation(+e.target.value)
+  else if(el('station'))el('station').onchange=e=>line?Transect.pick(+e.target.value):chooseStation(+e.target.value)
   el('topic').onchange=e=>changeTopic(e.target.value)
   if(el('field'))el('field').onchange=e=>{field=e.target.value;calculate()}
   if(el('other'))el('other').onchange=e=>{other=+e.target.value;calculate()}
@@ -161,7 +163,7 @@ function applyField(second,station,field){
   for(const p of [station,second])if(p)for(const r of p.rows){lo=Math.min(lo,r[field]);hi=Math.max(hi,r[field])}
   const b=!Number.isFinite(lo)?[0,1]:field==='t'&&lo>=0&&hi<16.5?[0,16.5]:[Math.floor(lo*10)/10,Math.ceil(hi*10)/10+.001]
   updateField(station.rows,field,b)
-  const [title,unit]=fields[field]||['位密度异常','kg/m³']
+  const [title,unit]=field==='o2'?['溶解氧','mg/L']:fields[field]||['位密度异常','kg/m³']
   el('legendName').textContent=title+' ('+unit+')'
   el('scaleLabels').innerHTML=Array.from({length:5},(_,i)=>'<span>'+fmt(b[0]+i*(b[1]-b[0])/4,b[1]-b[0]<4?2:1)+'</span>').join('')
   el('loc').innerHTML='<strong>'+esc(locName(station))+' · '+esc(station.id)+'</strong><br>'+coords(station)
@@ -337,7 +339,9 @@ function foldChart(folded){
 function calculate(){
   scene.cursorTime=null
   const line=Transect.current(),route=OceanPath.current(),regional=topic==='regional'
-  const anchor=regional?Regional.anchor():route?.sites[0]||(line?line.sites[line.active]:station)
+  const oxygen=measuredOxygen()?oxygenLab.result(labValues.oxygen):null
+  const anchor=oxygen?.anchor||(regional?Regional.anchor():route?.sites[0]||(line?line.sites[line.active]:station))
+  el('quality').hidden=!!oxygen
   el('readings').removeAttribute('aria-busy')
   PathView.attach(null)
   Regional.detach()
@@ -353,18 +357,33 @@ function calculate(){
   scene.animateChart=!!lab
   scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
   setTrajectory(null)
-  placeSites(regional||line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
+  placeSites(oxygen||regional||line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
   el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
   plots.length=0;result=null;exportData=null
   el('feature').innerHTML=''
   if(el('observationRows'))toggleLayers(false)
   try{
-    configureProfiles(anchor,regional?'t':route?'c':line?Transect.variables[chartAt]?.[0]||'t':field,!!(regional||line||route))
+    configureProfiles(anchor,oxygen?'o2':regional?'t':route?'c':line?Transect.variables[chartAt]?.[0]||'t':field,!!(oxygen||regional||line||route))
     if(!advancedSound()&&topic!=='multipath')configureFloor(anchor)
     if(lab){
       sourceText=lab.source
-      result=lab.calc(labValues[topic],station,topic==='hydro'&&labValues.hydro.kind==='observed'?stations[other]:undefined)
+      result=oxygen||lab.calc(labValues[topic],station,topic==='hydro'&&labValues.hydro.kind==='observed'?stations[other]:undefined)
       sourceText=result.source||lab.source
+      if(oxygen){
+        const o=oxygen.download.oxygenProfile
+        sourceText+=' '+coords(anchor)
+        el('caption').textContent='溶解氧 · '+o.wmo+' / '+o.cycle+' · '+o.date
+        const m=x=>x==null?'未知':fmt(x,1)
+        const ranges=o.coverage.flatMap(g=>g.layers.map(l=>[m(l.top_m),m(l.bottom_m),m(l.thickness_m)]))
+        if(ranges.length>1)result.extra=table(['上界 m','下界 m','厚度 m'],ranges)
+        result.extra=(result.extra||'')+table(['起点 m','终点 m','测氧层数'],o.coverage.map(g=>[m(g.first.depth_m),m(g.last.depth_m),g.count]))
+        if(o.rejected.length){
+          const reasons={doxy_pressure:'测氧压力偏移',doxy_missing:'缺少调整氧',doxy_qc:'氧质控未通过',
+            doxy_range:'氧浓度超限',doxy_uncertainty:'氧误差无效',missing:'温盐压缺测',range:'温盐压超限',
+            uncertainty:'温盐压误差无效',qc:'温盐压质控未通过'}
+          result.extra+=table(['原层号','剔除原因'],o.rejected.map(r=>[r.index,reasons[r.reason]||r.reason]))
+        }
+      }
       if(topic==='hydro'&&currentData?.builtin&&labValues.hydro.kind==='model')sourceText+=' 切换到「实测双站」可查看北大西洋两支浮标的观测。'
       if(topic==='hydro'&&result.download?.geostrophic){
         el('caption').textContent='相对地转流 · 正值指向两站连线左侧'
@@ -444,6 +463,10 @@ function calculate(){
     exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap&&anchor.rows.length?terrainMetadata(reliefMap,anchor):topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
       params:lab?labValues[topic]:mode[0]==='data'?{}:{...ac,field,depthCursor},metrics,charts,
       ...(hasRay()?{acoustics:analysis}:{}),...(mode[0]==='argo'?{rows:station.rows}:{}),...(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'?{secondStation:stations[other]}:{}),...result.download}
+    if(oxygen){
+      exportData.profile={id:anchor.id,cycle:anchor.cycle,index:0,lat:anchor.lat,lon:anchor.lon,date:anchor.date}
+      exportData.params={kind:labValues.oxygen.kind,threshold:labValues.oxygen.threshold,gap:labValues.oxygen.gap}
+    }
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
     if(regional||route||advancedSound()&&analysis.soundRows||topic==='coverage'||['study','series','variable','catalog'].includes(topic))delete exportData.profile
     if(topic==='hydro'&&labValues.hydro.method==='transect')delete exportData.secondStation
@@ -480,6 +503,18 @@ function syncTimeline(){
     const u=motion?.arrival?arrivalPosition(x):x
     const picked=plots.find(q=>q.hover&&q.point)
     let point=main.point
+    if(main.c.oxygen){
+      const rows=result.download.oxygenProfile.levels
+      const i=picked?.c.oxygen?picked.series[0].points.indexOf(picked.point):Math.round(u*(rows.length-1))
+      const r=rows[Math.max(0,i)]
+      for(const q of plots)if(q.c.oxygen)q.move(q.series[0].points[Math.max(0,i)])
+      scene.focus=r.depth_m
+      t.textContent='采样深度';v.textContent=fmt(r.depth_m,1)+' m'
+      el('pointX').textContent=v.textContent+' · '+Locale.translate('原层号')+' '+r.index
+      el('readout').textContent=el('live0').textContent=fmt(main.series[0].points[Math.max(0,i)][1],3)+unit(main.c.yUnit)
+      if(el('live1'))el('live1').textContent=fmt(result.download.oxygenProfile.threshold_mg_l,2)+' mg/L'
+      return
+    }
     if(motion?.fixes){
       const n=motion.fixes.length
       const j=picked?.c.geoTrack?picked.series[0].points.indexOf(picked.point):picked?.c.geoSpeed?picked.point[3]:Math.round(x*(n-1))

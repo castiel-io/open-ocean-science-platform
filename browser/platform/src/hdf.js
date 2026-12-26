@@ -765,9 +765,12 @@
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (!detect(bytes)) return file
     const ar = new Archive(bytes)
+    const oxygen = ar.links.has('PARAMETER_DATA_MODE') && ar.links.has('DOXY_ADJUSTED') && !ar.links.has('DATA_MODE')
     const required = [
       'DATA_TYPE', 'FORMAT_VERSION', 'REFERENCE_DATE_TIME', 'PLATFORM_NUMBER',
-      'VERTICAL_SAMPLING_SCHEME', 'CYCLE_NUMBER', 'DATA_MODE', 'DIRECTION',
+      'CYCLE_NUMBER', 'DIRECTION',
+      ...(oxygen ? ['STATION_PARAMETERS', 'PARAMETER_DATA_MODE', 'DOXY', 'DOXY_QC', 'DOXY_dPRES',
+        'DOXY_ADJUSTED', 'DOXY_ADJUSTED_QC', 'DOXY_ADJUSTED_ERROR'] : ['VERTICAL_SAMPLING_SCHEME', 'DATA_MODE']),
       'LATITUDE', 'LONGITUDE', 'JULD', 'JULD_QC', 'POSITION_QC',
       ...['PRES', 'TEMP', 'PSAL'].flatMap(key => ['', '_QC', '_ERROR'].map(s => key + '_ADJUSTED' + s)),
     ]

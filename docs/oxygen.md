@@ -12,6 +12,8 @@ moon run cmd/oxygen -- --level=35,35.16504,6,1200 --oxygen=1.8 --unit=mg/L --thr
 
 ## 从 BGC-Argo 剖面识别低氧层
 
+在[在线工作台](https://castiel-io.github.io/open-ocean-science-platform/)打开「生态环境 → 溶解氧与低氧」，在「水样来源」选择「实测氧 · 阿拉伯海」。[四个内置示例与本地文件导入](../browser/platform/README.md#实测溶解氧)均使用下文的质控与分段规则。网页还可导入部分 NetCDF-4 文件。
+
 准备 Node.js 24 和[两份 GSW-C 数表](argo.md#从温盐压观测计算海水性质)，下载[阿拉伯海 5905091 第 1 周期](https://data-argo.ifremer.fr/dac/aoml/5905091/profiles/SD5905091_001.nc)。在仓库根目录运行以下命令。第二条会列出每个有效水样，并把最大相邻深度间隔收紧到 20 米。
 
 ```sh

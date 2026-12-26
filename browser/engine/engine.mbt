@@ -61,6 +61,23 @@ pub fn open_workspace_atlas(
     (Array[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
   ) -> Unit,
 ) -> Bool {
+  open_observation_atlas(grid, boundaries, (profile, study, _) => {
+    ready(profile, study)
+  })
+}
+
+///|
+/// Screen S-profile oxygen with the same verified atlas used for core casts.
+#export_name("openObservationAtlas")
+pub fn open_observation_atlas(
+  grid : String,
+  boundaries : String,
+  ready : (
+    (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
+    (Array[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
+    (Bytes) -> String,
+  ) -> Unit,
+) -> Bool {
   let atlas = @salinity.Atlas::read(grid, boundaries) catch {
     _ => return false
   }
@@ -81,6 +98,49 @@ pub fn open_workspace_atlas(
       study_with_atlas(
         files, atlas, depths, path, bearing, levels, diagnostics, emit,
       )
+    },
+    bytes => {
+      let p = @argo.read_oxygen(bytes) catch {
+        Failure(msg) => return msg
+        _ => return "invalid S-profile"
+      }
+      let rows : Array[Array[Double]] = []
+      for l in p.levels {
+        let w = l.water
+        guard atlas.salinity(w.sp, w.p_dbar, p.lon, p.lat) is Some(sa) else {
+          return "invalid salinity"
+        }
+        rows.push([
+          w.index.to_double(),
+          w.p_dbar,
+          w.t90_c,
+          w.sp,
+          sa,
+          l.doxy_umol_kg,
+          l.doxy_error_umol_kg,
+          l.temp_qc.to_double(),
+          l.psal_qc.to_double(),
+        ])
+      }
+      let rejected : Array[Json] = p.rejected.map(r => {
+        "index": Json(r.index),
+        "reason": Json(r.reason),
+      })
+      let cast : Json = {
+        "wmo": Json(p.wmo),
+        "cycle": Json(p.cycle),
+        "direction": Json(p.direction),
+        "profile": 0,
+        "lat": Json(p.lat),
+        "lon": Json(p.lon),
+        "juld": Json(p.juld),
+        "time_qc": Json(p.time_qc),
+        "slots": Json(p.slots),
+        "unsampled": Json(p.unsampled),
+        "rejected": Json(rejected),
+        "samples": Json(rows),
+      }
+      cast.stringify()
     },
   )
   true

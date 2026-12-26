@@ -69,3 +69,32 @@ assert.equal(await tables.grid.text(), 'grid')
 assert.equal(await tables.boundaries.text(), 'boundaries')
 await assert.rejects(load({ ...fixture, boundaries: remote.boundaries }), /GSW-C/)
 console.log('Site assets and offline demo verified:', data.backend, data.check.checked, 'levels')
+
+// Exercise the exact oxygen kernels embedded in the published app.
+const ocean = readFileSync(new URL('../modules/oceanlab/bundle.js', import.meta.url), 'utf8')
+assert.ok(app.includes(ocean))
+const labs = {}
+new Function('globalThis', ocean)(labs)
+const oxygen = labs.oceanLabs.find(lab => lab.id === 'oxygen')
+function measured(kind, gap = 60, threshold = 2) {
+  const r = oxygen.calc({kind, threshold, gap})
+  const p = r.download.oxygenProfile
+  assert.equal(p.wmo, kind)
+  assert.equal(p.accepted + p.rejected.length + p.unsampled, p.slots)
+  assert.equal(p.coverage.reduce((n, s) => n + s.count, 0), p.levels.length)
+  for (const [i, row] of p.levels.entries()) {
+    assert.equal(row.index, r.anchor.rows[i].level)
+    assert.equal(row.hypoxic, row.oxygen_mg_l < threshold)
+    for (const c of r.charts) assert.equal(c.series[0].points[i][2], r.anchor.rows[i].breakBefore)
+  }
+  return p
+}
+const sea = measured('5905091')
+assert.equal(sea.accepted, 208)
+assert.equal(sea.minimum.index, 131)
+assert.ok(Math.abs(sea.coverage[0].layers[0].thickness_m - 1402.3985368207323) < 1e-7)
+assert.equal(measured('5905091', 20).coverage[0].layers[0].thickness_m, null)
+assert.equal(measured('5905142').coverage[0].layers.length, 0)
+assert.equal(measured('5904106').coverage[0].layers[0].bottom_m, null)
+assert.equal(measured('5904851').coverage.length, 3)
+assert.ok(measured('5905091', 60, 1).coverage[0].layers[0].top_m > sea.coverage[0].layers[0].top_m)

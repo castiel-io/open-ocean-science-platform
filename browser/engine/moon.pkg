@@ -1,5 +1,6 @@
 import {
   "castiel-io/tethys/pipeline",
+  "castiel-io/tethys/argo",
   "castiel-io/tethys/catalog",
   "castiel-io/tethys/series",
   "castiel-io/tethys/terrain",

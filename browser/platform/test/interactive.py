@@ -73,6 +73,17 @@ with sync_playwright() as p:
   sel('#topic','drift');time(.87);snap('Particles')
   ok('motion.endpoints.length>0')
   goto('eco','oxygen');sel('#p-kind','observed');snap('O2')
+  sel('#p-kind','5905091');time(.5);snap('O2-measured')
+  ok("scene.field==='o2' && !el('station') && !el('p-oxygen') && el('pointX').textContent.includes('原层号')")
+  measured=json.loads(get('oxygen.json').read_text(encoding='utf8'))
+  assert measured['profile']['id']=='5905091'
+  oxygen=measured['oxygenProfile']
+  assert len(oxygen['levels'])==208 and oxygen['minimum']['index']==131
+  assert abs(oxygen['coverage'][0]['layers'][0]['thickness_m']-1402.3985368207323)<1e-7
+  t.locator('#p-gap').fill('20')
+  wait('exportData?.oxygenProfile?.max_gap_m===20')
+  ok('exportData.oxygenProfile.coverage[0].layers[0].thickness_m===null')
+  click('[data-act=defaults]');ok("el('station') && el('p-oxygen') && scene.field!=='o2'")
   goto('data','catalog')
   t.fill('#wmo','5900400');sel('#catView','track')
   wait('catalogTrack?.stats?.matched===116&&level===0')

@@ -129,7 +129,7 @@ The modules work independently or share a set of quality-controlled observations
 | Compare long-term changes in global sea level and polar sea ice | [sealevel](sealevel) · [seaice](seaice) | [Altimetry](docs/sealevel.md) · [Sea ice](docs/seaice.md) |
 | Track particles in currents and simulate oil spills, drift and microplastic settling | [currents](currents) · [drift](drift) | [Currents](docs/currents.md) · [Drift experiments](docs/drift.md) |
 | Estimate tsunami travel times and storm surge, and analyze estuarine plumes | [coastal](coastal) · [estuary](estuary) | [Coastal experiments](docs/coastal.md) · [Estuaries](docs/estuary.md) |
-| Compare surface acidification scenarios and screen samples for hypoxia | [carbonate](carbonate) · [oxygen](oxygen) | [Carbonate equilibria](docs/carbonate.md) · [Dissolved oxygen](docs/oxygen.md) |
+| Compare surface acidification scenarios and locate hypoxic layers in BGC-Argo profiles | [carbonate](carbonate) · [oxygen](oxygen) | [Carbonate equilibria](docs/carbonate.md) · [Dissolved oxygen](docs/oxygen.md) · [Workbench examples](browser/platform/README.md#实测溶解氧) |
 | Calculate underwater light and screen for chlorophyll anomalies | [optics](optics) | [Ocean optics](docs/optics.md) |
 | Compare wind power density and wave energy flux | [series](series/energy.mbt) · [offshore](cmd/offshore) | [Offshore energy](docs/series.md#海上风能和波浪能) |
 | Check depths, stitch spherical terrain and project layered data | [terrain](terrain) · [globe](globe) · [surface](surface) | [3D globe](docs/globe.md) |

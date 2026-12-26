@@ -36,3 +36,9 @@
 - Amante, C. and B. W. Eakins (2009), [ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis](https://doi.org/10.7289/V5C8276M), NOAA Technical Memorandum NESDIS NGDC-24.
 
 常规构建直接读取纹理。如需从 NOAA 重新生成，在本目录执行 `python -B prepare_earth.py` 和 `node pack-earth.mjs`，需要 NumPy、Pillow 和 curl。前者核对 EPSG:4326、像元及高程，得到小端 `uint16` 数组，值为米制高程加 32768。后者校验原始网格后压缩为 4096 × 2048 的八位纹理。行从北向南，列从西向东，像元中心的经纬度分别为 `-180 + (x + 0.5) × 360 / 4096` 和 `90 - (y + 0.5) × 180 / 2048`。
+
+## 溶解氧样本
+
+[oxygen.json](oxygen.json) 选取国际 Argo 计划和各参与国免费提供的四份单周期 S 剖面，来源与致谢见 [Argo GDAC](https://doi.org/10.17882/42182)。各文件链接和复算结果见[实测复算](../../../docs/oxygen.md#实测复算)。`sha256` 对应原始 NetCDF 字节，GDAC 后续修订可能改变摘要。
+
+每行 `samples` 按顺序保存从零开始的层号、压力（dbar）、原位温度（°C）、实用盐度、由固定版本 GSW-C 数表换算的绝对盐度（g/kg）、调整溶解氧及误差（μmol/kg）、温度和盐度调整质量码。仅保留压力及氧调整质量码均为 1 且氧压力偏移为零的配对层。被剔除的测氧层另列在 `rejected`，未测氧层仅计数。四条剖面共 912 个配对层。网页用同一套 MoonBit 函数重新计算深度、密度、氧诊断量和阈值交点。
