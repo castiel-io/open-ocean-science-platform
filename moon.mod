@@ -4,7 +4,7 @@ version = "0.2.0"
 
 license = "Apache-2.0"
 
-readme = "MOON.md"
+readme = "README.mbt.md"
 
 repository = "https://github.com/castiel-io/open-ocean-science-platform"
 

@@ -10,7 +10,7 @@
 !/README.zh-CN.md
 !/CITATION.cff
 !/.moonignore
-!/MOON.md
+!/README.mbt.md
 !/scripts/
 /scripts/*
 !/scripts/check_moon_package.py

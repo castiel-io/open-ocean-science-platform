@@ -67,7 +67,7 @@ Add Tethys from [mooncakes](https://mooncakes.io/docs/castiel-io/tethys) in an e
 moon add castiel-io/tethys@0.2.0
 ```
 
-[Calculate sound speed](MOON.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/castiel-io-tethys-0.2.0.zip)
+[Calculate sound speed](README.mbt.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/castiel-io-tethys-0.2.0.zip)
 
 In a Git checkout, run `python scripts/check_moon_package.py` to verify the archive contents and try the example on JS and Wasm GC.
 

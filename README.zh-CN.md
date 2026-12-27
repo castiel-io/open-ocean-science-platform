@@ -63,7 +63,7 @@ console.log(Object.fromEntries(fields.map((key, i) => [key, values[i]])))
 moon add castiel-io/tethys@0.2.0
 ```
 
-[用海水温盐计算声速](MOON.md#a-first-calculation) · [海水物性 API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [下载计算库 ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/castiel-io-tethys-0.2.0.zip)
+[用海水温盐计算声速](README.mbt.md#a-first-calculation) · [海水物性 API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [下载计算库 ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/castiel-io-tethys-0.2.0.zip)
 
 在 Git 工作区运行 `python scripts/check_moon_package.py`，可逐项核对归档内容并用 JS 和 Wasm GC 运行示例。
 

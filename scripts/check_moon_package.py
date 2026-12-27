@@ -18,7 +18,7 @@ def main():
     version = re.search(r'^version = "([^"]+)"', manifest, re.M)[1]
     package = root / "_build" / "publish" / f"castiel-io-tethys-{version}.zip"
     tracked = run("git", "ls-files", "-z").split("\0")
-    expected = {"moon.mod", "LICENSE", "MOON.md"}
+    expected = {"moon.mod", "LICENSE", "README.mbt.md"}
     expected.update(path for path in tracked
                     if re.fullmatch(r"[a-z]+/(moon\.pkg|[a-z0-9_]+\.mbt)", path)
                     and not path.startswith("bulk/")
@@ -42,7 +42,7 @@ def main():
         example.mkdir()
         (example / "moon.mod").write_text(
             f'name = "local/example"\nimport {{ "castiel-io/tethys@{version}", }}\n', encoding="utf-8")
-        guide = (library / "MOON.md").read_text(encoding="utf-8")
+        guide = (library / "README.mbt.md").read_text(encoding="utf-8")
         imports, program = re.findall(r"```moonbit\n(.+?)```", guide, re.S)
         (example / "moon.pkg").write_text(imports + 'pkgtype(kind: "executable")\n', encoding="utf-8")
         (example / "main.mbt").write_text(program, encoding="utf-8")
