@@ -130,6 +130,7 @@ The modules work independently or share a set of quality-controlled observations
 | Track particles in currents and simulate oil spills, drift and microplastic settling | [currents](currents) · [drift](drift) | [Currents](docs/currents.md) · [Drift experiments](docs/drift.md) |
 | Estimate tsunami travel times and storm surge, and analyze estuarine plumes | [coastal](coastal) · [estuary](estuary) | [Coastal experiments](docs/coastal.md) · [Estuaries](docs/estuary.md) |
 | Explore surface acidification scenarios and compare oxygen, hypoxic layers and water column structure across BGC-Argo cycles | [carbonate](carbonate) · [oxygen](oxygen) | [Carbonate equilibria](docs/carbonate.md) · [Dissolved oxygen](docs/oxygen.md) · [Compare two cycles](docs/oxygen.md#同一浮标跨周期比较) · [Workbench examples](browser/platform/README.md#实测溶解氧) |
+| Locate the chlorophyll a maximum and compare it with oxygen, temperature and density on paired BGC-Argo levels | [oxygen](oxygen) · [argo](argo) | [Gulf of Mexico profile](docs/oxygen.md#叶绿素与垂向生态结构) |
 | Calculate underwater light and screen for chlorophyll anomalies | [optics](optics) | [Ocean optics](docs/optics.md) |
 | Compare wind power density and wave energy flux | [series](series/energy.mbt) · [offshore](cmd/offshore) | [Offshore energy](docs/series.md#海上风能和波浪能) |
 | Check depths, stitch spherical terrain and project layered data | [terrain](terrain) · [globe](globe) · [surface](surface) | [3D globe](docs/globe.md) |
@@ -176,9 +177,9 @@ The table records tests with MoonBit 0.10.17 and Node.js 24. The Tests badge at 
 
 | Runtime | Passed | Reproduce |
 |---|---:|---|
-| WebAssembly GC | 352 / 352 | `moon test --target wasm-gc` |
-| JavaScript | 355 / 355 | `moon test --target js` |
-| Windows native | 352 / 352 | `moon test --target native` |
+| WebAssembly GC | 356 / 356 | `moon test --target wasm-gc` |
+| JavaScript | 359 / 359 | `moon test --target js` |
+| Windows native | 356 / 356 | `moon test --target native` |
 | Browser modules under Node.js | 54 / 54 | [Build and run module tests](docs/browser.md#在浏览器本地计算) |
 
 The backends share tests. Independent numerical comparisons use GSW-C and public observations. See [Argo examples and validation](docs/浮标案例与验证.md) and the module guides for sample sets, limitations and errors.

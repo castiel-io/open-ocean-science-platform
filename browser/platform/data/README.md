@@ -44,3 +44,5 @@
 每行 `samples` 按顺序保存从零开始的层号、压力（dbar）、原位温度（°C）、实用盐度、由固定版本 GSW-C 数表换算的绝对盐度（g/kg）、调整溶解氧及误差（μmol/kg）、温度和盐度调整质量码。仅保留压力及氧调整质量码均为 1 且氧压力偏移为零的配对层。被剔除的测氧层另列在 `rejected`，未测氧层仅计数。四条剖面共 912 个配对层。网页用同一套 MoonBit 函数重新计算深度、密度、氧诊断量和阈值交点。
 
 [oxygen-cycle.json](oxygen-cycle.json) 另存同一 Argo GDAC 来源的 [5905091 第 2 周期](https://data-argo.ifremer.fr/dac/aoml/5905091/profiles/SD5905091_002.nc)，沿用上述字段和质控规则。208 个有效测氧层与第 1 周期配成[跨周期示例](../../../docs/oxygen.md#同一浮标跨周期比较)。仅固定两次观测的输入，共同深度和变化量在运行时计算。
+
+[oxygen-chla.json](oxygen-chla.json) 是 [Argo GDAC 墨西哥湾 4903622 第 30 周期](https://data-argo.ifremer.fr/dac/aoml/4903622/profiles/SD4903622_030.nc)的配对示例。69 个测氧层沿用上述格式。`chlorophyll.samples` 的 43 行依次为原层号、CHLA 调整值和调整误差（mg/m³）。仅保留同层且压力偏移为零的合格观测，未配对原因另列。峰值、积分与温密结构在工作台内计算。参见[筛选与验证](../../../docs/oxygen.md#叶绿素与垂向生态结构)。

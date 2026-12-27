@@ -771,6 +771,8 @@
       'CYCLE_NUMBER', 'DIRECTION',
       ...(oxygen ? ['STATION_PARAMETERS', 'PARAMETER_DATA_MODE', 'DOXY', 'DOXY_QC', 'DOXY_dPRES',
         'DOXY_ADJUSTED', 'DOXY_ADJUSTED_QC', 'DOXY_ADJUSTED_ERROR'] : ['VERTICAL_SAMPLING_SCHEME', 'DATA_MODE']),
+      ...(oxygen && ar.links.has('CHLA_ADJUSTED') ? ['CHLA', 'CHLA_QC', 'CHLA_dPRES',
+        'CHLA_ADJUSTED', 'CHLA_ADJUSTED_QC', 'CHLA_ADJUSTED_ERROR'] : []),
       'LATITUDE', 'LONGITUDE', 'JULD', 'JULD_QC', 'POSITION_QC',
       ...['PRES', 'TEMP', 'PSAL'].flatMap(key => ['', '_QC', '_ERROR'].map(s => key + '_ADJUSTED' + s)),
     ]

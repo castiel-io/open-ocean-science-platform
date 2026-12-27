@@ -125,6 +125,8 @@ const Experiment=(()=>{
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
       oxygen:exportData.oxygenProfile&&result?.anchor&&topic==='oxygen'?oxygenChecks(exportData.oxygenProfile):undefined,
+      pigment:result?.peak&&result.joint?[result.peak.index,result.peak.mg_m3,result.peak.integral_mg_m2,
+        result.peak.oxygen_mg_l,result.peak.error_mg_m3,exportData.oxygenProfile.chlorophyll.accepted]:undefined,
       cycles:exportData.oxygenCycles?[oxygenChecks(exportData.oxygenCycles.earlier),
         oxygenChecks(exportData.oxygenCycles.later),exportData.oxygenCycles.comparison.common_m,
         exportData.oxygenCycles.comparison.mean_delta_mg_l]:undefined,
@@ -378,7 +380,7 @@ const Experiment=(()=>{
     try{
       if(sound){setSoundRows(readLocalSound(sound.text));localInputs.set(importedSound,[sound.file])}
       if(bed){setBedText(bed.text);localInputs.set(importedAcousticBed,[bed.file])}
-      if(staged.oxygen)undoLocal=oxygenLab.install(staged.oxygen.data,staged.oxygen.files)
+      if(staged.oxygen)undoLocal=oxygenLab.install(staged.oxygen.data,staged.oxygen.files,!checks?.pigment)
       ac=acoustics(v.topic,p,params)
       if(external){
         const installed=externalExperiment.apply(external)

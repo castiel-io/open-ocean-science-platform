@@ -71,6 +71,8 @@
 !/oxygen/layers.mbt
 !/oxygen/layers_wbtest.mbt
 !/oxygen/structure.mbt
+!/oxygen/ecology.mbt
+!/oxygen/ecology_wbtest.mbt
 !/oxygen/cycles.mbt
 !/oxygen/cycles_wbtest.mbt
 !/oxygen/structure_wbtest.mbt
@@ -487,6 +489,8 @@
 !/browser/platform/data/profiles.json
 !/browser/platform/data/oxygen.json
 !/browser/platform/data/oxygen-cycle.json
+!/browser/platform/data/oxygen-chla.json
+!/browser/platform/argo-classic.mjs
 !/browser/platform/data/transects.json
 !/browser/platform/data/track-bed.json
 !/browser/platform/data/nearby.json

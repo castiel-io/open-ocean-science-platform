@@ -347,6 +347,23 @@ function cycleSummary({earlier:a,later:b,comparison:c}){
     (u||v?row('低氧上界 m',u?.top_m,v?.top_m,delta.top_m)+row('低氧下界 m',u?.bottom_m,v?.bottom_m,delta.bottom_m)+
       row('低氧厚度 m',u?.thickness_m,v?.thickness_m,delta.thickness_m):'')+'</tbody></table></section>'
 }
+function pigmentSummary({peak:p,download:{oxygenProfile:o}}){
+  const s=p.structure,c=o.chlorophyll
+  const row=(title,value)=>'<div class="row"><span>'+title+'</span><strong>'+value+'</strong></div>'
+  const offset=z=>z==null?'—':(z>0?'+':'')+fmt(z,2)+' m'
+  const cline=(title,g,d)=>row(title,g?fmt(g.mid_m,2)+' m · Δ '+offset(d):'—')
+  const bounds=s.layers.length===1?s.layers[0]:null
+  return '<section id="pigmentSummary">'+heading('leaf','峰值所在段')+
+    row('配对深度',fmt(s.first.depth_m,1)+'–'+fmt(s.last.depth_m,1)+' m')+
+    row('段内配对层 / 全部配对层',s.count+' / '+c.accepted)+
+    row('峰值处调整误差',fmt(p.error_mg_m3,3)+' mg/m³')+
+    cline('温跃层候选',s.thermocline,p.thermocline_offset_m)+
+    cline('密跃层候选',s.pycnocline,p.pycnocline_offset_m)+
+    row('低氧上界',!s.layers.length?'未见低氧':bounds?.top_m!=null?
+      fmt(bounds.top_m,2)+' m · Δ '+offset(p.hypoxia_top_offset_m):s.layers.length>1?'多层':'未知')+
+    '<div class="meta">Δ 为峰值深度减去对应深度，正值表示峰值更深。</div>'+
+    (p.edge?'<div class="meta">最大值在观测段边缘，峰位可能超出覆盖。</div>':'')+'</section>'
+}
 function oxygenStructure({peaks,interpolated,focus}){
   const rows=peaks.map(({label,color,unit,peak:p},i)=>{
     const name='<span style="color:'+color+'">'+label+'</span>'
@@ -413,6 +430,17 @@ function calculate(){
         el('caption').textContent='BGC-Argo · '+a.wmo+' · '+a.cycle+' → '+b.cycle
         result.extra=table(['周期','有效层','剔除层','连续观测段'],[a,b].map(o=>[o.cycle,o.accepted,o.rejected.length,o.coverage.length]))+
           table(['起点 m','终点 m','共同深度点'],c.spans.map(s=>[fmt(s.earlier.first.depth_m,1),fmt(s.earlier.last.depth_m,1),s.rows.length]))
+      }else if(oxygen?.joint){
+        const o=oxygen.download.oxygenProfile
+        sourceText+=' '+coords(anchor)
+        el('caption').textContent='叶绿素与氧 · '+o.wmo+' / '+o.cycle+' · '+o.date
+        result.extra=table(['起点 m','终点 m','配对层','峰值 mg/m³'],o.ecology.map(p=>
+          [fmt(p.structure.first.depth_m,1),fmt(p.structure.last.depth_m,1),p.structure.count,fmt(p.mg_m3,3)]))
+        const counts=new Map()
+        for(const r of o.chlorophyll.rejected)counts.set(r.reason,(counts.get(r.reason)||0)+1)
+        const why={chla_range:'叶绿素超限',chla_qc:'叶绿素质控未通过',chla_missing:'缺少调整叶绿素',
+          chla_pressure:'叶绿素压力偏移',chla_uncertainty:'叶绿素误差无效',unpaired_oxygen:'无同层有效氧'}
+        if(counts.size)result.extra+=table(['剔除原因','层数'],Array.from(counts,([k,n])=>[why[k],n]))
       }else if(oxygen){
         const o=oxygen.download.oxygenProfile
         sourceText+=' '+coords(anchor)
@@ -475,7 +503,7 @@ function calculate(){
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
-    if(oxygen)html+=oxygen.cycleRows?cycleSummary(oxygen.download.oxygenCycles):oxygenStructure(oxygen)
+    if(oxygen)html+=oxygen.joint?pigmentSummary(oxygen):oxygen.cycleRows?cycleSummary(oxygen.download.oxygenCycles):oxygenStructure(oxygen)
     if(route){
       PathView.feature(result)
       PathView.attach(result)
@@ -568,7 +596,7 @@ function syncTimeline(){
       return
     }
     if(main.c.oxygen){
-      const rows=result.download.oxygenProfile.levels
+      const rows=result.joint||result.download.oxygenProfile.levels
       const i=picked?.c.oxygen?picked.series[0].points.indexOf(picked.point):Math.round(u*(rows.length-1))
       const r=rows[Math.max(0,i)]
       for(const q of plots)if(q.c.oxygen)q.move(q.series[0].points[Math.max(0,i)])
@@ -576,7 +604,9 @@ function syncTimeline(){
       t.textContent='采样深度';v.textContent=fmt(r.depth_m,1)+' m'
       el('pointX').textContent=v.textContent+' · '+Locale.translate('原层号')+' '+r.index
       el('readout').textContent=el('live0').textContent=fmt(main.series[0].points[Math.max(0,i)][1],3)+unit(main.c.yUnit)
-      el('waterPair').textContent='CT '+fmt(r.ct_c,3)+' °C · σ₀ '+fmt(r.sigma0_kg_m3,3)+' kg/m³'
+      const ts=['CT '+fmt(r.ct_c,3)+' °C','σ₀ '+fmt(r.sigma0_kg_m3,3)+' kg/m³']
+      const values=result.joint?['Chl a '+fmt(r.mg_m3,3)+' mg/m³','O₂ '+fmt(r.oxygen_mg_l,3)+' mg/L',...ts]:ts
+      el('waterPair').textContent=values.filter((_,k)=>!result.joint||k!==chartAt).join(' · ')
       if(el('live1'))el('live1').textContent=fmt(result.download.oxygenProfile.threshold_mg_l,2)+' mg/L'
       return
     }

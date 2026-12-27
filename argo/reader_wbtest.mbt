@@ -151,6 +151,18 @@ fn fixture(
     add("STATION_PARAMETERS", 2, [0, 10, 9], names.to_bytes(), "")
     add("PARAMETER_DATA_MODE", 2, [0, 10], b"DRDDD", "")
     let unit = "micromole/kg"
+    add("CHLA", 5, [0, 1], floats([8, 99999, 9, 2, 3]), "mg/m3")
+    add("CHLA_QC", 2, [0, 1], b"3 333", "")
+    add("CHLA_dPRES", 5, [0, 1], floats([0, 99999, 0, 0, 0]), "decibar")
+    add("CHLA_ADJUSTED", 5, [0, 1], floats([1, 99999, 0, 1, 2]), "mg/m3")
+    add("CHLA_ADJUSTED_QC", 2, [0, 1], b"1 111", "")
+    add(
+      "CHLA_ADJUSTED_ERROR",
+      5,
+      [0, 1],
+      floats([0.5, 99999, 1, 1, 1]),
+      "mg/m3",
+    )
     add("DOXY", 5, [0, 1], floats([99, 99999, 20, 40, 90]), unit)
     add("DOXY_QC", 2, [0, 1], b"3 333", "")
     add("DOXY_dPRES", 5, [0, 1], floats([0, 99999, 0, 0, 0]), "decibar")
@@ -579,5 +591,33 @@ test "reject wrong units, duplicate or non-delayed parameters and pressure rever
       _ => true
     }
     assert_true(failed)
+  }
+}
+
+///|
+test "CHLA uses its own mode, adjusted uncertainty, QC and pressure" {
+  for wide in [false, true] {
+    let b = fixture(oxygen=true, wide~)
+    let cols = parse_file(b).columns
+    let raw = read_oxygen(b).chlorophyll.unwrap()
+    assert_eq(raw.mode, "R")
+    assert_true(raw.paired.is_empty())
+    let d = replace_at(b, cols["PARAMETER_DATA_MODE"].offset + 1, b"D")
+    let c = read_oxygen(d).chlorophyll.unwrap()
+    assert_eq(c.unsampled, Some(1))
+    assert_eq(c.rows(), [[0, 1, 0.5], [2, 0, 1], [4, 2, 1]])
+    assert_eq(c.rejected[0].reason, "unpaired_oxygen")
+    for
+      (key, value, why) in [
+        ("CHLA_ADJUSTED", floats([99999]), "chla_missing"),
+        ("CHLA_ADJUSTED", floats([-0.01]), "chla_range"),
+        ("CHLA_ADJUSTED_QC", b"8", "chla_qc"),
+        ("CHLA_ADJUSTED_ERROR", floats([99999]), "chla_uncertainty"),
+        ("CHLA_dPRES", floats([0.1]), "chla_pressure"),
+      ] {
+      let p = read_oxygen(replace_at(d, cols[key].offset, value))
+      assert_eq(p.levels.length(), 3)
+      assert_eq(p.chlorophyll.unwrap().rejected[0].reason, why)
+    }
   }
 }

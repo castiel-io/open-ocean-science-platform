@@ -99,9 +99,10 @@ function chart(c,big=false){
     keys+='<span style="--c:'+color+'">'+label+' '+fmt(p.mid_m,1)+' m</span>'
   })
   if(big&&c.oxygen){
-    const [x,y]=series[0].points.find(p=>p[0]===c.minimumDepth)
+    const pigment=c.pigmentDepth!=null
+    const [x,y]=series[0].points.find(p=>p[0]===(pigment?c.pigmentDepth:c.minimumDepth))
     html+='<circle class="oxygenMinimum" cx="'+X(x)+'" cy="'+Y(y)+'" r="4.5" fill="#0b1928" stroke="#ffe795" stroke-width="2"/>'
-    keys+='<span style="--c:#ffe795">最低氧深度 '+fmt(x,1)+' m</span>'
+    keys+='<span style="--c:#ffe795">'+(pigment?'叶绿素峰值':'最低氧深度')+' '+fmt(x,1)+' m</span>'
   }
   html+='<g class="cursor" visibility="hidden"><line stroke="#ceeaff" opacity=".51" stroke-dasharray="3 3"/><circle r="3.7" stroke="#061923" stroke-width="1.3" fill="#fff"/></g>'
   plots.push({id,c,series,big,X,Y,W,H,L,T,R,B,xmin,xmax,ymin,ymax})

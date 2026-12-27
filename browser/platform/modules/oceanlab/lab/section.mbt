@@ -107,3 +107,12 @@ pub fn compare_cycles(
       is Some(c) else {return "null"}
   change_report(c,true).stringify()
 }
+
+///|
+#export_name("ecology")
+pub fn ecology(
+  points : Array[Array[Double]], pigments : Array[Array[Double]],
+  rejected : Array[Double], threshold : Double, gap : Double,
+) -> String {
+  ecology_report(paired_rows(points), pigments, rejected.map(i => i.to_int()), threshold, gap).stringify()
+}

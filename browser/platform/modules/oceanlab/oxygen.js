@@ -2,7 +2,7 @@
 // water properties in MoonBit and keep gaps out of both plots and the volume.
 const bgc=(()=>{
   const options=[["5905091","实测氧 · 阿拉伯海"],["5905142","实测氧 · 南大西洋"],
-    ["5904106","实测氧 · 北太平洋"],["5904851","实测氧 · 南太平洋"],["oxygen-cycles","跨周期 · 阿拉伯海"],["bgc-local","本地实测氧"]];
+    ["5904106","实测氧 · 北太平洋"],["5904851","实测氧 · 南太平洋"],["oxygen-cycles","跨周期 · 阿拉伯海"],["chla","叶绿素与氧 · 墨西哥湾"],["bgc-local","本地实测氧"]];
   const cache=new WeakMap();
   let local=null;
   function prepare(raw){
@@ -28,7 +28,13 @@ const bgc=(()=>{
     const raw=kind==="oxygen-cycles"?[oxygenCasts["5905091"],oxygenCasts.second]:
       kind==="bgc-local"?local?.data:oxygenCasts[kind];
     if(Array.isArray(raw))return compare(raw,threshold,gap);
-    return single(raw,threshold,gap);
+    const full=single(raw,threshold,gap);
+    const p=full.download.oxygenProfile;
+    if(kind==="bgc-local"&&local.legacy)return full;
+    if(p.ecology?.length)return ecology(full);
+    if(p.chlorophyll)full.source+=p.chlorophyll.mode==="D"?
+      "叶绿素与氧无合格同层观测。":"叶绿素未作延时校正，仅显示氧。";
+    return full;
   }
   function single(raw,threshold,gap){
     if(!raw)throw Error("请导入 BGC-Argo 溶解氧剖面。");
@@ -50,6 +56,9 @@ const bgc=(()=>{
     const date=new Date(Date.UTC(1950,0,1)+raw.juld*86400000).toISOString().slice(0,10);
     const profile={...metadata,date,kind:"argo_adjusted_oxygen",accepted:levels.length,
       threshold_mg_l:threshold,max_gap_m:gap,minimum,coverage,levels};
+    const c=raw.chlorophyll??null;
+    profile.chlorophyll=c;
+    profile.ecology=c?.mode==="D"?JSON.parse(kernels.ecology(data.points,c.samples,c.rejected.map(r=>r.index),threshold,gap)):null;
     const anchor={id:raw.wmo,cycle:raw.cycle,profile:0,lat:raw.lat,lon:raw.lon,date,
       rows:levels.map(r=>({level:r.index,z:r.depth_m,o2:r.oxygen_mg_l,breakBefore:starts.has(r.index)}))};
     const trace=(title,unit,key)=>({
@@ -74,6 +83,29 @@ const bgc=(()=>{
       levels.length+" 层有效测氧"+(raw.rejected.length?" · "+raw.rejected.length+" 层剔除":"")+"。"+(layers.length?"橙色标出低氧深度范围。":""),
       charts:[measured,trace("饱和度","%","saturation_pct"),trace("表观耗氧量","µmol/kg","aou_umol_kg")],
       download:{oxygenProfile:profile}};
+  }
+  function ecology(full){
+    const p=full.download.oxygenProfile;
+    const peak=p.ecology.reduce((a,b)=>a.mg_m3>=b.mg_m3?a:b);
+    const s=peak.structure;
+    const samples=new Map(p.chlorophyll.samples.map(([i,x,e])=>[i,{mg_m3:x,error_mg_m3:e}]));
+    const joint=p.levels.filter(r=>r.index>=s.first.index&&r.index<=s.last.index&&samples.has(r.index))
+      .map(r=>({...r,...samples.get(r.index)}));
+    const peaks=full.peaks.map((v,i)=>({...v,peak:i?s.pycnocline:s.thermocline}));
+    function trace(title,unit,key){
+      return {...chart(title,"m",unit,line(title,joint.map(r=>[r.depth_m,r[key]]))),
+        oxygen:true,peaks,pigmentDepth:peak.depth_m,
+        bands:s.layers.map(l=>[l.top_m??l.first.depth_m,l.bottom_m??l.last.depth_m])};
+    }
+    const charts=[trace("叶绿素 a","mg/m³","mg_m3"),trace("实测溶解氧","mg/L","oxygen_mg_l"),
+      trace("保守温度","°C","ct_c"),trace("位密度异常","kg/m³","sigma0_kg_m3")];
+    charts[1].series.push(line("低氧阈值",[[s.first.depth_m,p.threshold_mg_l],[s.last.depth_m,p.threshold_mg_l]]));
+    const metrics=[metric("叶绿素峰值",peak.mg_m3,"mg/m³",3),metric("峰值深度",peak.depth_m,"m",2),
+      metric("峰值处溶解氧",peak.oxygen_mg_l,"mg/L",3),peak.integral_mg_m2==null?
+        ["段内叶绿素积分","未知",""]:metric("段内叶绿素积分",peak.integral_mg_m2,"mg/m²",2)];
+    return {anchor:full.anchor,metrics,charts,peaks,joint,peak,download:full.download,
+      source:"BGC-Argo · "+p.wmo+" / "+p.cycle+" · "+p.date+" · "+
+        "曲线显示叶绿素峰值所在的连续配对段。三维水柱显示完整测氧剖面。"};
   }
   function compare(raw,threshold,gap){
     const [a,b]=[...raw].sort((x,y)=>x.cycle-y.cycle);
@@ -101,11 +133,11 @@ const bgc=(()=>{
   }
   return {options,active:p=>options.some(([key])=>key===p.kind),result,
     get local(){return local},
-    install(data,files){
+    install(data,files,legacy=false){
       if(Array.isArray(data))compare(data,2,60);
       else prepare(data);
       const old=local;
-      local={data,files};
+      local={data,files,legacy};
       return ()=>{local=old};
     }
   };

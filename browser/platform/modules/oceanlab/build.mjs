@@ -21,6 +21,7 @@ if (end < 0 || !report.includes("fn segment(")) throw Error("Unexpected BGC comm
 sources["lab/oxygen_report.mbt"] = report.slice(0, end);
 const measured = JSON.parse(local("../../data/oxygen.json"));
 measured.second = JSON.parse(local("../../data/oxygen-cycle.json"));
+measured.chla = JSON.parse(local("../../data/oxygen-chla.json"));
 const kernels = compileLab("oceanlab", [
   "hydro", "modes", "currents", "drift", "coastal", "estuary",
   "carbonate", "oxygen", "seawater", "optics", "moonbitlang/core/math",

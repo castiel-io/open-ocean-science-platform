@@ -20,6 +20,7 @@ pub(all) struct OxygenProfile {
   time_qc : Int32
   slots : Int32
   unsampled : Int32
+  chlorophyll : Chlorophyll?
   levels : Array[OxygenLevel]
   rejected : Array[Rejected]
 }
@@ -53,8 +54,13 @@ pub fn read_oxygen(data : Bytes) -> OxygenProfile raise {
   let names = f.field("STATION_PARAMETERS", 2, ["N_PROF", "N_PARAM", "STRING64"])
   let modes = f.field("PARAMETER_DATA_MODE", 2, ["N_PROF", "N_PARAM"])
   let seen : Map[String, Bool] = Map([])
+  let mut chla_mode = None
   for i in 0..<n {
     let name = text(data, names + 64 * i, 64)
+    if name == "CHLA" {
+      guard chla_mode is None else { fail("duplicate CHLA parameter") }
+      chla_mode = Some(text(data, modes + i, 1))
+    }
     if name == "PRES" || name == "TEMP" || name == "PSAL" || name == "DOXY" {
       guard !seen.contains(name) && data[modes + i] == b'D' else {
         fail("duplicate or non-delayed parameter " + name)
@@ -155,8 +161,112 @@ pub fn read_oxygen(data : Bytes) -> OxygenProfile raise {
     juld,
     time_qc,
     slots,
+    chlorophyll: match chla_mode {
+      Some(mode) => Some(read_pigment(f, data, mode, slots, levels))
+      None => None
+    },
     unsampled,
     levels,
     rejected,
+  }
+}
+
+///|
+pub(all) struct PigmentLevel {
+  index : Int32
+  mg_m3 : Double
+  error_mg_m3 : Double
+}
+
+///|
+/// Only exact, QC-screened pairs are eligible for the joint profile.
+pub(all) struct Chlorophyll {
+  mode : String
+  unsampled : Int32?
+  paired : Array[PigmentLevel]
+  rejected : Array[Rejected]
+}
+
+///|
+fn read_pigment(
+  f : File,
+  data : Bytes,
+  mode : String,
+  slots : Int32,
+  oxygen : Array[OxygenLevel],
+) -> Chlorophyll raise {
+  let paired = []
+  let rejected = []
+  guard mode == "D" else { return { mode, unsampled: None, paired, rejected, } }
+  let axes = ["N_PROF", "N_LEVELS"]
+  let c = f.parameter("CHLA_ADJUSTED", "mg/m3")
+  let raw = f.field("CHLA", 5, axes, units="mg/m3")
+  let qc = f.field("CHLA_QC", 2, axes)
+  let offset = f.field("CHLA_dPRES", 5, axes, units="decibar")
+  let mut unsampled = 0
+  let mut j = 0
+  for i in 0..<slots {
+    let k = 4 * i
+    let x = real32(data, c.value + k)
+    let e = real32(data, c.uncertainty + k)
+    let dp = real32(data, offset + k)
+    if x == 99999 &&
+      e == 99999 &&
+      dp == 99999 &&
+      data[c.qc + i] == b' ' &&
+      real32(data, raw + k) == 99999 &&
+      data[qc + i] == b' ' {
+      unsampled += 1
+      continue
+    }
+    while j < oxygen.length() && oxygen[j].water.index < i {
+      j += 1
+    }
+    let reason = if x == 99999 {
+      "chla_missing"
+    } else if data[c.qc + i] != b'1' {
+      "chla_qc"
+    } else if dp != 0 {
+      "chla_pressure"
+    } else if !(x >= 0 && x < 99999) {
+      "chla_range"
+    } else if !(e >= 0 && e < 99999) {
+      "chla_uncertainty"
+    } else if j == oxygen.length() || oxygen[j].water.index != i {
+      "unpaired_oxygen"
+    } else {
+      paired.push({ index: i, mg_m3: x, error_mg_m3: e, })
+      continue
+    }
+    rejected.push({ index: i, reason, })
+  }
+  { mode, unsampled: Some(unsampled), paired, rejected, }
+}
+
+///|
+/// Compact transport for the workbench, preserving the source level number.
+pub fn Chlorophyll::rows(self : Chlorophyll) -> Array[Array[Double]] {
+  self.paired.map(p => [p.index.to_double(), p.mg_m3, p.error_mg_m3])
+}
+
+///|
+pub fn Chlorophyll::report(self : Chlorophyll, levels~ : Bool = true) -> Json {
+  let rejected : Array[Json] = self.rejected.map(r => {
+    "index": Json(r.index),
+    "reason": Json(r.reason),
+  })
+  {
+    "mode": Json(self.mode),
+    "unsampled": match self.unsampled {
+      Some(n) => Json(n)
+      None => Json::null()
+    },
+    "accepted": Json(self.paired.length()),
+    "rejected": Json(rejected),
+    "samples": if levels {
+      Json(self.rows())
+    } else {
+      Json::array([])
+    },
   }
 }

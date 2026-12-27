@@ -139,6 +139,10 @@ pub fn open_observation_atlas(
         "unsampled": Json(p.unsampled),
         "rejected": Json(rejected),
         "samples": Json(rows),
+        "chlorophyll": match p.chlorophyll {
+          Some(c) => c.report()
+          None => Json::null()
+        },
       }
       cast.stringify()
     },

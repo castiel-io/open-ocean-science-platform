@@ -133,6 +133,62 @@ fn change_report(c : @oxygen.Changes, levels : Bool) -> Json {
 }
 
 ///|
+fn ecology_report(
+  samples : Array[@oxygen.PairedSample?],
+  rows : Array[Array[Double]],
+  rejected : Array[Int32],
+  threshold_mg_l : Double,
+  max_gap_m : Double,
+) -> Json {
+  let pigments : Array[@oxygen.Pigment] = rows.map(r => {
+    index: r[0].to_int(),
+    mg_m3: r[1],
+    error_mg_m3: r[2],
+  })
+  guard @oxygen.ecology(
+      samples,
+      pigments,
+      rejected,
+      threshold_mg_l~,
+      max_gap_m~,
+    )
+    is Some(spans) else {
+    return Json::null()
+  }
+  let out : Array[Json] = []
+  for span in spans {
+    let s = span.structure
+    let peak = span.peak
+    let p = peak.sample
+    let top = match s.coverage.layers {
+      [layer] => layer.top_m
+      _ => None
+    }
+    out.push({
+      "structure": segment(s),
+      "index": Json(p.index),
+      "depth_m": Json(p.depth_m),
+      "mg_m3": Json(span.pigment.mg_m3),
+      "error_mg_m3": Json(span.pigment.error_mg_m3),
+      "edge": Json(span.edge),
+      "oxygen_mg_l": Json(p.oxygen_mg_l),
+      "ct_c": Json(peak.ct_c),
+      "sigma0_kg_m3": Json(peak.sigma0_kg_m3),
+      "hypoxic": Json(p.oxygen_mg_l < threshold_mg_l),
+      "integral_mg_m2": boundary(span.integral_mg_m2),
+      "thermocline_offset_m": boundary(
+        s.thermocline.map(g => p.depth_m - g.mid_m),
+      ),
+      "pycnocline_offset_m": boundary(
+        s.pycnocline.map(g => p.depth_m - g.mid_m),
+      ),
+      "hypoxia_top_offset_m": boundary(top.map(z => p.depth_m - z)),
+    })
+  }
+  Json(out)
+}
+
+///|
 fn read_cast(
   path : String,
   atlas : @salinity.Atlas,
@@ -218,6 +274,21 @@ fn read_cast(
     "threshold_mg_l": Json(threshold_mg_l),
     "max_gap_m": Json(max_gap_m),
     "coverage": Json(coverage.map(segment)),
+    "chlorophyll": match p.chlorophyll {
+      Some(c) => c.report(levels~)
+      None => Json::null()
+    },
+    "ecology": match p.chlorophyll {
+      Some(c) if c.mode == "D" =>
+        ecology_report(
+          samples,
+          c.rows(),
+          c.rejected.map(r => r.index),
+          threshold_mg_l,
+          max_gap_m,
+        )
+      _ => Json::null()
+    },
     "levels": Json(rows),
   }
   let cast : @oxygen.Cast = {
@@ -236,7 +307,7 @@ fn read_cast(
 fn run() -> Unit raise {
   let args = @argparse.Command(
     "bgc",
-    about="Screen adjusted oxygen in one or two delayed-mode Argo S-profiles (CDF-1 or CDF-2).",
+    about="Screen adjusted oxygen and co-located chlorophyll in one or two delayed-mode Argo S-profiles (CDF-1 or CDF-2).",
     flags=[
       @argparse.FlagArg(
         "levels",
