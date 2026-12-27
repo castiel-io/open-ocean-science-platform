@@ -26,8 +26,8 @@ pub(all) enum Lookup {
 
 ///|
 /// A validated cast in increasing depth order, ready for repeated queries.
-pub struct Section {
-  priv rows : Array[Reading]
+struct Section {
+  rows : Array[Reading]
 }
 
 ///|

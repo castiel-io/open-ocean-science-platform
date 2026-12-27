@@ -27,12 +27,13 @@ pub struct ResultSet {
 ///|
 /// The heap root is the worst retained hit. A time query leaves km and
 /// path constant, so ties retain input order even when scanning tiles.
+#derive(Eq, Compare)
 priv struct Rank {
   km : Double
   stamp : Double
   path : String
   sequence : Int32
-} derive(Eq, Compare)
+}
 
 ///|
 priv struct Candidate {
@@ -54,29 +55,29 @@ impl Compare for Candidate with fn compare(a, b) {
 /// One pass over an uncompressed GDAC core profile index. Only the best
 /// limit hits and one partial line survive between calls. The input needs
 /// the eight-column header. Ocean, profiler type and institution are skipped.
-pub struct Scanner {
-  priv bounds : @profiles.Box?
-  priv area : @profiles.Near?
-  priv visits_area : ((Int32) -> Bool)?
-  priv id : Bytes?
-  priv cycle : Int32?
-  priv descending : Bool?
-  priv changed_from : Double?
-  priv changed_to : Double?
-  priv lower : Double?
-  priv upper : Double?
-  priv limit : Int32
-  priv nearest : Bool
-  priv queue : @priority_queue.PriorityQueue[Candidate]
-  priv pending : @buffer.Buffer
-  priv commas : FixedArray[Int32]
-  priv mut track : Bool
-  priv mut tiles : FixedArray[Tile]?
-  priv mut cache : CacheWriter?
-  priv mut has_header : Bool
-  priv mut scanned : Int32
-  priv mut matched : Int32
-  priv mut closed : Bool
+struct Scanner {
+  bounds : @profiles.Box?
+  area : @profiles.Near?
+  visits_area : ((Int32) -> Bool)?
+  id : Bytes?
+  cycle : Int32?
+  descending : Bool?
+  changed_from : Double?
+  changed_to : Double?
+  lower : Double?
+  upper : Double?
+  limit : Int32
+  nearest : Bool
+  queue : @priority_queue.PriorityQueue[Candidate]
+  pending : @buffer.Buffer
+  commas : FixedArray[Int32]
+  mut track : Bool
+  mut tiles : FixedArray[Tile]?
+  mut cache : CacheWriter?
+  mut has_header : Bool
+  mut scanned : Int32
+  mut matched : Int32
+  mut closed : Bool
 }
 
 ///|
@@ -365,7 +366,7 @@ pub fn Scanner::push(self : Scanner, chunk : Bytes) -> Unit raise {
     if self.pending.is_empty() {
       self.row(chunk[start:i])
     } else {
-      self.pending.write_bytes(chunk[start:i])
+      self.pending.write_bytesview(chunk[start:i])
       self.row(self.pending.to_bytes())
       self.pending.reset()
     }
@@ -375,7 +376,7 @@ pub fn Scanner::push(self : Scanner, chunk : Bytes) -> Unit raise {
     guard chunk.length() - start <= 4096 - self.pending.length() else {
       fail("index line too long")
     }
-    self.pending.write_bytes(chunk[start:])
+    self.pending.write_bytesview(chunk[start:])
   }
   self.closed = false
 }

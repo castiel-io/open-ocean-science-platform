@@ -88,8 +88,8 @@ priv struct Arc {
 ///|
 /// Independent polylines on a sphere of radius 6371 km. The source determines
 /// resolution and coverage. No land mask or inside/outside test is inferred.
-pub struct Coastline {
-  priv arcs : Array[Arc]
+struct Coastline {
+  arcs : Array[Arc]
 }
 
 ///|

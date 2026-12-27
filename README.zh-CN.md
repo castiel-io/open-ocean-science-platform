@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文** · [JavaScript 包](#javascript-包) · [MoonBit 计算库](#moonbit-计算库)
 
-[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.1.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.2.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 **[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点海域查附近观测，点光点打开实测剖面。支持简体中文和英文，无需安装。
 
@@ -34,7 +34,7 @@
 
 在「数据中心 → 联合分析」点击「联合复算」，可逐站比较混合层内外对垂直测距偏差的贡献。自己的文件只在浏览器内处理。工作台还可读取部分 NetCDF-4/HDF5 文件，将符合条件的全球规则网格画成[地球热图](docs/browser.md#工作台文件与全球网格)。
 
-**[下载 v0.1.0 单文件工作台](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)**，保存后用支持 WebGL 2 的现代浏览器打开，即可断网体验内置实验。区域变化等后续功能请使用在线版或从当前源码构建。导入新的 Argo 文件、联合分析和断面复算会按需联网获取并校验两份 GSW-C 数表。如需这些功能也能离线使用，请[使用数表在本机构建](browser/platform/README.md#构建单页)。
+**[下载 v0.2.0 单文件工作台](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/Tethys.html)**，保存后用支持 WebGL 2 的现代浏览器打开，即可断网体验内置实验。全球目录检索和按需剖面请使用在线版。导入新的 Argo 文件、联合分析和断面复算会按需联网获取并校验两份 GSW-C 数表。如需这些功能也能离线使用，请[使用数表在本机构建](browser/platform/README.md#构建单页)。
 
 ### JavaScript 包
 
@@ -60,16 +60,16 @@ console.log(Object.fromEntries(fields.map((key, i) => [key, values[i]])))
 在已有 MoonBit 项目中从 [mooncakes](https://mooncakes.io/docs/castiel-io/tethys) 添加 Tethys。计算库包含 29 个可导入的包，不含命令行、浏览器工作台或数据集。
 
 ```sh
-moon add castiel-io/tethys@0.1.0
+moon add castiel-io/tethys@0.2.0
 ```
 
-[用海水温盐计算声速](MOON.md#a-first-calculation) · [海水物性 API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [下载计算库 ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip)
+[用海水温盐计算声速](MOON.md#a-first-calculation) · [海水物性 API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [下载计算库 ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/castiel-io-tethys-0.2.0.zip)
 
 在 Git 工作区运行 `python scripts/check_moon_package.py`，可逐项核对归档内容并用 JS 和 Wasm GC 运行示例。
 
 ### 命令行示例
 
-安装 [MoonBit](https://www.moonbitlang.com/) 后，在仓库根目录运行第一个示例。
+安装 [MoonBit](https://www.moonbitlang.com/download/)（moonc 1.0.0-rc3 或更高版本）后，在仓库根目录运行第一个示例。
 
 ```sh
 moon run cmd/profile
@@ -102,6 +102,8 @@ moon run cmd/tides
 # 在含缺测的气候指数序列中识别连续暖段和冷段
 moon run cmd/enso
 ```
+
+用 Python Playwright 和本地工作台[在命令行批量复算保存的实验](browser/platform/README.md#命令行批量复算)。
 
 ## 模块地图
 
@@ -163,7 +165,7 @@ const rows = await analyze({ files, levels: true })
 
 **数值验证**　五项海水物理量已与 GSW-C 逐项比对，覆盖 [1,734 层有效观测和 98 个标准样本](docs/浮标案例与验证.md#从浮标文件到海水物理量)。依据 ONI 和 RONI 复算的 [1,844 项冷暖季分类](docs/series.md#连续几个季节才标记暖段)均与 NOAA 历史表一致。
 
-下表为使用 MoonBit 0.10.17 和 Node.js 24 的测试记录。最新自动测试状态见页首 Tests 徽章。
+下表为使用 MoonBit 1.0.0-rc3 和 Node.js 24 的测试记录。最新自动测试状态见页首 Tests 徽章。
 
 | 运行环境 | 通过 | 复验命令 |
 |---|---:|---|
@@ -176,6 +178,6 @@ const rows = await analyze({ files, levels: true })
 
 ## 许可
 
-[v0.1.0 发行页](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0) · [软件引用信息](CITATION.cff)。请另行引用实际使用的数据集。
+[v0.2.0 发行页](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.2.0) · [软件引用信息](CITATION.cff)。请另行引用实际使用的数据集。
 
 源码采用 [Apache License 2.0](LICENSE)。第三方观测、数表和参考资料沿用各自条款，详见[数据与复现](docs/浮标案例与验证.md#数据与复现)。

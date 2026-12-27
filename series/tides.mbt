@@ -166,20 +166,13 @@ fn tide_records(
   forecast : String,
   detail : Bool,
 ) -> Array[Json] raise {
-  let obs = @json.parse(
-    observed,
-    reject_duplicate_keys=true,
-    max_nesting_depth=8,
-  )
+  let obs = parse_bounded(observed)
   let station = text_field(field(obs, "metadata"), "id")
   guard !station.trim().is_empty() && station.length() <= 16 else {
     fail("Invalid station ID.")
   }
   let a = hourly(obs, true)
-  let b = hourly(
-    @json.parse(forecast, reject_duplicate_keys=true, max_nesting_depth=8),
-    false,
-  )
+  let b = hourly(parse_bounded(forecast), false)
   let train : Array[@tides.Sample] = []
   let hold : Array[@tides.Sample] = []
   let verified : Map[Int32, Double] = Map([])
@@ -281,4 +274,12 @@ fn tide_records(
     },
   }
   out
+}
+
+///|
+/// RC3 deprecates the depth label without a replacement. Keep the tighter
+/// input limit here instead of accepting the parser default of 128.
+#warnings("-deprecated")
+fn parse_bounded(text : String) -> Json raise {
+  @json.parse(text, reject_duplicate_keys=true, max_nesting_depth=8)
 }

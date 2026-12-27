@@ -25,21 +25,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - name: Prepare MoonBit 0.10.17+093cb8f9c
+      - name: Prepare MoonBit 1.0.0-rc3+59b6157b9
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
           sdk="$RUNNER_TEMP/moon"
           mkdir -p "$sdk/lib"
-          curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/0.10.17%2B093cb8f9c/moonbit-linux-x86_64.tar.gz' -o moon.tar.gz
-          curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-0.10.17%2B093cb8f9c.tar.gz' -o core.tar.gz
-          echo 'e9a52300d137d43d122f26b78d307e08aaaaa644b9fad50ebfd709d7ae927cf6  moon.tar.gz' | sha256sum -c -
-          echo 'a83410b3e337edf275176291a4532604997f9180fd5ed7a5ba7cf521ff0898e0  core.tar.gz' | sha256sum -c -
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-x86_64.tar.gz' -o moon.tar.gz
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.tar.gz' -o core.tar.gz
+          echo '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74  moon.tar.gz' | sha256sum -c -
+          echo '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8  core.tar.gz' | sha256sum -c -
           tar -xzf moon.tar.gz -C "$sdk"
           tar -xzf core.tar.gz -C "$sdk/lib"
           chmod +x "$sdk"/bin/* "$sdk/bin/internal/tcc"
           export PATH="$sdk/bin:$PATH"
-          unset MOON_HOME MOON_TOOLCHAIN_ROOT
+          moon version --all
+          moonc -v 2>&1 | grep -F 'v1.0.0-rc3+59b6157b9'
+          export MOON_HOME="$sdk" MOON_TOOLCHAIN_ROOT="$sdk"
           moon -C "$sdk/lib/core" bundle --warn-list -a --all
           moon -C "$sdk/lib/core" bundle --warn-list -a --target wasm-gc --quiet
           echo "$sdk/bin" >> "$GITHUB_PATH"

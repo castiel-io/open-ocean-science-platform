@@ -51,7 +51,7 @@ test "CDF-1 and CDF-2 fixed and interleaved record arrays agree" {
 fn packed_matrix() -> Bytes {
   fn header(begin : Int32) -> Bytes {
     let b = @buffer.Buffer()
-    b.write_bytes(b"CDF\x01")
+    b.write_bytesview(b"CDF\x01")
     for n in [2, 10, 2] {
       b.write_int_be(n)
     }
@@ -91,8 +91,8 @@ fn packed_matrix() -> Bytes {
     b.to_bytes()
   }
   let b = @buffer.Buffer()
-  b.write_bytes(header(header(0).length()))
-  b.write_bytes(b"\xff\x9c\x00\x00\x00\x32\x00\x65\xfc\x19\xff\xd4")
+  b.write_bytesview(header(header(0).length()))
+  b.write_bytesview(b"\xff\x9c\x00\x00\x00\x32\x00\x65\xfc\x19\xff\xd4")
   b.to_bytes()
 }
 

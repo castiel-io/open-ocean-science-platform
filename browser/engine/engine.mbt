@@ -15,7 +15,7 @@ pub fn boundaries_hash() -> String {
 /// quality checks, conversions and cycle pairing share the CLI code.
 #export_name("runBatch")
 pub fn run_batch(
-  files : Array[Bytes],
+  files : FixedArray[Bytes],
   grid : String,
   boundaries : String,
   levels : Bool,
@@ -32,7 +32,16 @@ pub fn run_batch(
       Some(@salinity.Atlas::read(grid, boundaries))
     }
   }
-  analyze_profiles(files, load, levels, compare, depths, path, bearing, emit)
+  analyze_profiles(
+    Array::from_fixed_array(files),
+    load,
+    levels,
+    compare,
+    depths,
+    path,
+    bearing,
+    emit,
+  )
 }
 
 ///|
@@ -43,7 +52,7 @@ pub fn open_profile_atlas(
   grid : String,
   boundaries : String,
   ready : (
-    (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
+    (FixedArray[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
   ) -> Unit,
 ) -> Bool {
   open_workspace_atlas(grid, boundaries, (profile, _) => ready(profile))
@@ -57,8 +66,8 @@ pub fn open_workspace_atlas(
   grid : String,
   boundaries : String,
   ready : (
-    (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
-    (Array[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
+    (FixedArray[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
+    (FixedArray[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
   ) -> Unit,
 ) -> Bool {
   open_observation_atlas(grid, boundaries, (profile, study, _) => {
@@ -73,8 +82,8 @@ pub fn open_observation_atlas(
   grid : String,
   boundaries : String,
   ready : (
-    (Array[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
-    (Array[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
+    (FixedArray[Bytes], Bool, Bool, String, String, String, (String) -> Unit) -> String,
+    (FixedArray[Bytes], String, String, String, Bool, Bool, (String) -> Unit) -> String,
     (Bytes) -> String,
   ) -> Unit,
 ) -> Bool {
@@ -84,7 +93,7 @@ pub fn open_observation_atlas(
   ready(
     (files, levels, compare, depths, path, bearing, emit) => {
       analyze_profiles(
-        files,
+        Array::from_fixed_array(files),
         () => Some(atlas),
         levels,
         compare,
@@ -96,7 +105,14 @@ pub fn open_observation_atlas(
     },
     (files, depths, path, bearing, levels, diagnostics, emit) => {
       study_with_atlas(
-        files, atlas, depths, path, bearing, levels, diagnostics, emit,
+        Array::from_fixed_array(files),
+        atlas,
+        depths,
+        path,
+        bearing,
+        levels,
+        diagnostics,
+        emit,
       )
     },
     bytes => {

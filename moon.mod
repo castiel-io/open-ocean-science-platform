@@ -1,6 +1,6 @@
 name = "castiel-io/tethys"
 
-version = "0.1.0"
+version = "0.2.0"
 
 license = "Apache-2.0"
 
@@ -10,4 +10,4 @@ repository = "https://github.com/castiel-io/open-ocean-science-platform"
 
 description = "Ocean science libraries for seawater properties, Argo profiles, acoustics, tides and ocean dynamics"
 
-keywords = ["oceanography", "science", "seawater", "acoustics", "argo"]
+keywords = [ "oceanography", "science", "seawater", "acoustics", "argo" ]

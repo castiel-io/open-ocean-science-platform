@@ -155,7 +155,7 @@ test "projection preserves original levels and ray stops without changing scienc
       "upper": {
         "stop": String("gap"),
         "vertices": Array(
-          [{ "range_m": Number(0, ..), "time_s": Number(0, ..), .. }]
+          [{ "range_m": Number(0, ..), "time_s": Number(0, ..), .. }],
         ),
         ..
       },

@@ -76,7 +76,7 @@ test "modal dispersion is opt-in and accompanies every resolved mode" {
           [
             { "status": String("short_wave"), .. },
             { "status": String("ok"), .. },
-          ]
+          ],
         ),
         ..
       },

@@ -1,7 +1,7 @@
 ///|
 #export_name("runStudy")
 pub fn run_study(
-  files : Array[Bytes],
+  files : FixedArray[Bytes],
   grid : String,
   boundaries : String,
   section : String,
@@ -11,7 +11,15 @@ pub fn run_study(
   emit : (String) -> Unit,
 ) -> String {
   study_batch(
-    files, grid, boundaries, section, path, bearing, levels, false, emit,
+    Array::from_fixed_array(files),
+    grid,
+    boundaries,
+    section,
+    path,
+    bearing,
+    levels,
+    false,
+    emit,
   )
 }
 
@@ -19,7 +27,7 @@ pub fn run_study(
 /// Include the relative transport and CT front screen in the same survey.
 #export_name("runTransect")
 pub fn run_transect(
-  files : Array[Bytes],
+  files : FixedArray[Bytes],
   grid : String,
   boundaries : String,
   section : String,
@@ -29,7 +37,15 @@ pub fn run_transect(
   emit : (String) -> Unit,
 ) -> String {
   study_batch(
-    files, grid, boundaries, section, path, bearing, levels, true, emit,
+    Array::from_fixed_array(files),
+    grid,
+    boundaries,
+    section,
+    path,
+    bearing,
+    levels,
+    true,
+    emit,
   )
 }
 

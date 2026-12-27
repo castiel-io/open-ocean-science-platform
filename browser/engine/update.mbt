@@ -4,16 +4,21 @@ pub fn start_cache_edit(
   trailer : Bytes,
   directory : Bytes,
   body_size : Int32,
-  upsert : Array[String],
-  remove : Array[String],
-  ready : (Array[Int32], (Bytes) -> Bool, () -> Bool) -> Unit,
+  upsert : FixedArray[String],
+  remove : FixedArray[String],
+  ready : (FixedArray[Int32], (Bytes) -> Bool, () -> Bool) -> Unit,
   splice : (Int32, Int32, Bytes) -> Unit,
   report : (Int32, Int32, Int32, Int32, Int32) -> Unit,
 ) -> Bool {
   let cache = @catalog.Cache::open(trailer, directory, body_size) catch {
     _ => return false
   }
-  let update = cache.update(upsert, remove) catch { _ => return false }
+  let update = cache.update(
+    Array::from_fixed_array(upsert),
+    Array::from_fixed_array(remove),
+  ) catch {
+    _ => return false
+  }
   fn push(data : Bytes) -> Bool {
     update.push(data) catch {
       _ => return false
@@ -39,6 +44,6 @@ pub fn start_cache_edit(
     spans.push(span.offset)
     spans.push(span.size)
   }
-  ready(spans, push, finish)
+  ready(FixedArray::from_array(spans), push, finish)
   true
 }

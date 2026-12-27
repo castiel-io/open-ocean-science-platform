@@ -245,7 +245,7 @@ fn selection_windows(
 
 ///|
 fn select_terms(text : String, detail : Bool) -> Array[Json] raise {
-  let doc = @json.parse(text, reject_duplicate_keys=true, max_nesting_depth=8)
+  let doc = parse_bounded(text)
   let station = text_field(field(doc, "metadata"), "id")
   guard !station.is_empty() &&
     station.trim() == station[:] &&

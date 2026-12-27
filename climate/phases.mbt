@@ -1,10 +1,11 @@
 ///|
+#derive(Eq)
 pub(all) enum Phase {
   Warm
   Cold
   Unmarked
   Missing
-} derive(Eq)
+}
 
 ///|
 pub extend Phase with Eq::{not_equal, equal}

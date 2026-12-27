@@ -8,10 +8,10 @@ pub(all) struct Sample {
 
 ///|
 /// Fixed harmonics and a constant offset. Not for navigation.
-pub struct Model {
-  priv frequencies : Array[Double]
-  priv beta : Array[Double]
-  priv last_hour : Double
+struct Model {
+  frequencies : Array[Double]
+  beta : Array[Double]
+  last_hour : Double
 }
 
 ///|

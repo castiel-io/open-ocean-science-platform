@@ -32,24 +32,24 @@ priv struct Block {
 
 ///|
 /// A change set is atomic. Only finish() can expose replacement bytes.
-pub struct Update {
-  priv actions : Map[String, Action]
-  priv order : Array[Action]
-  priv source : Bytes
-  priv body : Int32
-  priv blocks : Array[Block]
-  priv reads : Array[Span]
-  priv rebuilt : CacheBuilder
-  priv tail : @buffer.Buffer
-  priv check : Scanner
-  priv edits : Array[Splice]
-  priv mut received : Int32
-  priv mut consumed : Int32
-  priv mut dir_pos : Int32
-  priv mut replaced : Int32
-  priv mut removed : Int32
-  priv mut unchanged : Int32
-  priv mut closed : Bool
+struct Update {
+  actions : Map[String, Action]
+  order : Array[Action]
+  source : Bytes
+  body : Int32
+  blocks : Array[Block]
+  reads : Array[Span]
+  rebuilt : CacheBuilder
+  tail : @buffer.Buffer
+  check : Scanner
+  edits : Array[Splice]
+  mut received : Int32
+  mut consumed : Int32
+  mut dir_pos : Int32
+  mut replaced : Int32
+  mut removed : Int32
+  mut unchanged : Int32
+  mut closed : Bool
 }
 
 ///|
@@ -132,7 +132,7 @@ pub fn Cache::update(
     reads.push({ offset: offset - span, size: span, })
   }
   let tail = @buffer.Buffer()
-  let rebuilt = CacheBuilder::new(chunk => tail.write_bytes(chunk))
+  let rebuilt = CacheBuilder::new(chunk => tail.write_bytesview(chunk))
   rebuilt.scanner.has_header = true
   {
     actions,
@@ -221,7 +221,7 @@ fn Update::block(self : Update, block : Block, page : BytesView) -> Unit raise {
     return
   }
   let writer = self.rebuilt.scanner.cache.unwrap()
-  writer.directory.write_bytes(dir[self.dir_pos:pos])
+  writer.directory.write_bytesview(dir[self.dir_pos:pos])
   self.dir_pos = pos + 30 + dir[pos + 29].to_int() * 2
   // A replacement never increases the number of rows in this block.
   // The builder therefore cannot flush a full output chunk mid-block.
@@ -271,7 +271,7 @@ pub fn Update::finish(self : Update) -> Changes raise {
     fail("Missing update blocks.")
   }
   let writer = self.rebuilt.scanner.cache.unwrap()
-  writer.directory.write_bytes(self.source[self.dir_pos:])
+  writer.directory.write_bytesview(self.source[self.dir_pos:])
   let mut inserted = 0
   for action in self.order {
     if !action.seen {

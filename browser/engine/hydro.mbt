@@ -1,7 +1,7 @@
 ///|
 #export_name("runHydro")
 pub fn run_hydro(
-  files : Array[Bytes],
+  files : FixedArray[Bytes],
   grid : String,
   boundaries : String,
   window : String,
@@ -13,7 +13,14 @@ pub fn run_hydro(
   let atlas = @salinity.Atlas::read(grid, boundaries) catch {
     _ => return "Could not read the salinity atlas."
   }
-  let rows = @hydro.run(files, atlas, window, flow, section~, front~) catch {
+  let rows = @hydro.run(
+    Array::from_fixed_array(files),
+    atlas,
+    window,
+    flow,
+    section~,
+    front~,
+  ) catch {
     @pipeline.Invalid(message) => return message
     _ => return "Invalid hydrographic section."
   }

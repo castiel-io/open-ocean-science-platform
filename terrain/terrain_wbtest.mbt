@@ -53,12 +53,12 @@ fn shape(split~ : Int32 = 2, end~ : Double = 20.0) -> Bytes {
     }
   }
   b.write_int_be(9994)
-  b.write_bytes(Bytes::make(20, 0))
+  b.write_bytesview(Bytes::make(20, 0))
   b.write_int_be(112)
   b.write_int_le(1000)
   b.write_int_le(3)
   bounds()
-  b.write_bytes(Bytes::make(32, 0))
+  b.write_bytesview(Bytes::make(32, 0))
   b.write_int_be(1)
   b.write_int_be(58)
   b.write_int_le(3)

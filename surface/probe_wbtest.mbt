@@ -40,7 +40,7 @@ test "ray measures true distance and retains a scalar lying on the seabed" {
             "hit": { "value": Number(6, ..), "distance_m": Number(b, ..), .. },
             ..
           },
-        ]
+        ],
       ),
       ..
     } else {
@@ -91,7 +91,7 @@ test "the section along a shared edge has one vertex per node and respects its b
     is {
       "terrain": { "segments": Array([_, _]), "points": Array([_, _, _]), .. },
       "layers": Array(
-        [{ "segments": Array([_, _]), .. }, { "segments": Array([]), .. }]
+        [{ "segments": Array([_, _]), .. }, { "segments": Array([]), .. }],
       ),
       ..
     } else {

@@ -3,7 +3,7 @@
 #export_name("runSeries")
 pub fn run_series(
   kind : String,
-  files : Array[Bytes],
+  files : FixedArray[Bytes],
   detail : Bool,
   emit : (String) -> Unit,
 ) -> String {

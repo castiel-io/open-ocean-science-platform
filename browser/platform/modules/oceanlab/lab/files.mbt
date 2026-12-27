@@ -1,6 +1,15 @@
 ///|
 #export_name("coastalLine")
 pub fn coastal_line(
+  data : FixedArray[FixedArray[Double]], setup : Bool, pressure : Double,
+  reference : Double, wind : Double, drag : Double,
+) -> FixedArray[FixedArray[Double]] {
+  let data = read_rows(data)
+  write_rows(coastal_line_rows(data, setup, pressure, reference, wind, drag))
+}
+
+///|
+fn coastal_line_rows(
   data : Array[Array[Double]], setup : Bool, pressure : Double,
   reference : Double, wind : Double, drag : Double,
 ) -> Array[Array[Double]] {
@@ -34,9 +43,10 @@ pub fn coastal_line(
 ///|
 #export_name("estuaryLine")
 pub fn estuary_line(
-  data : Array[Array[Double]], river : Double, sea : Double, threshold : Double,
+  data : FixedArray[FixedArray[Double]], river : Double, sea : Double, threshold : Double,
   max_gap : Double, discharge : Double, inflow : Double, outflow : Double,
 ) -> String {
+  let data = read_rows(data)
   let stations : Array[@estuary.Station] = data.map(r => {
     { km: r[0], salinity: if r.length() == 2 { Some(r[1]) } else { None } }
   })
@@ -60,7 +70,7 @@ pub fn estuary_line(
 ///|
 /// Keep a private immutable field per successful import. Empty means invalid.
 #export_name("openDriftGrid")
-pub fn open_drift_grid(text : String) -> Array[@currents.Field] {
+pub fn open_drift_grid(text : String) -> FixedArray[@currents.Field] {
   let field = @currents.parse_grid(text) catch { _ => return [] }
   [field]
 }
@@ -108,8 +118,11 @@ fn compute_scenario(
 ///|
 #export_name("driftCase")
 pub fn drift_case(
-  fields : Array[@currents.Field], kind : String, options : Array[Double], params : Array[Double],
+  fields : FixedArray[@currents.Field], kind : String, options : FixedArray[Double], params : FixedArray[Double],
 ) -> String {
+  let fields = Array::from_fixed_array(fields)
+  let options = Array::from_fixed_array(options)
+  let params = Array::from_fixed_array(params)
   let output = compute_scenario(fields, kind, options, params) catch { _ => return "null" }
   output.stringify()
 }

@@ -4,7 +4,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [JavaScript package](#javascript-package) · [MoonBit library](#moonbit-library)
 
-[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.1.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://www.npmjs.com/package/@castiel-io/tethys) [![mooncakes](https://img.shields.io/badge/mooncakes-0.2.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 **[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**. Click the ocean to search nearby Argo observations, or a marker to open a profile. Available in English and Simplified Chinese. No installation required.
 
@@ -38,7 +38,7 @@ In the online workbench, open **Data → Joint analysis → Multi-station sectio
 
 In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](docs/browser.md#工作台文件与全球网格).
 
-**[Download the v0.1.0 single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/Tethys.html)** and open it in a modern WebGL 2 browser. For newer views, including regional change, use the live site or build from source. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](browser/platform/README.md#构建单页).
+**[Download the v0.2.0 single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/Tethys.html)** and open it in a modern WebGL 2 browser. For global catalog searches and on-demand casts, use the live site. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](browser/platform/README.md#构建单页).
 
 ### JavaScript package
 
@@ -64,16 +64,16 @@ Each input row holds Absolute Salinity (g/kg), ITS-90 in-situ temperature (°C),
 Add Tethys from [mooncakes](https://mooncakes.io/docs/castiel-io/tethys) in an existing MoonBit project. You get 29 library packages without the CLI, web app or datasets.
 
 ```sh
-moon add castiel-io/tethys@0.1.0
+moon add castiel-io/tethys@0.2.0
 ```
 
-[Calculate sound speed](MOON.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/castiel-io-tethys-0.1.0.zip)
+[Calculate sound speed](MOON.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/castiel-io-tethys-0.2.0.zip)
 
 In a Git checkout, run `python scripts/check_moon_package.py` to verify the archive contents and try the example on JS and Wasm GC.
 
 ### Command line
 
-Install [MoonBit](https://www.moonbitlang.com/) and run this example at the repository root.
+Install [MoonBit](https://www.moonbitlang.com/download/) (moonc 1.0.0-rc3 or later) and run this example at the repository root.
 
 ```sh
 moon run cmd/profile
@@ -103,6 +103,14 @@ moon run cmd/tides
 # Identify warm and cold episodes in a climate index with gaps
 moon run cmd/enso
 ```
+
+To rerun saved experiments, use Python 3.10+, Playwright and Edge or Chrome. Save two experiments with **File → Save experiment** and place the [v0.2.0 workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.0/Tethys.html) in the repository root.
+
+```sh
+python scripts/replay_experiments.py --workbench Tethys.html --out results north.json south.json
+```
+
+Use a new output directory. Pass each original data file with `--input` if required. The command checks each experiment independently and exits with a nonzero status if any fail. The standalone file cannot load online-only casts.
 
 <a id="模块地图"></a>
 
@@ -173,7 +181,7 @@ The browser processes these files locally. To run from a source checkout, build 
 
 Five seawater properties were compared with GSW-C across [1,734 quality-controlled levels and 98 reference samples](docs/浮标案例与验证.md#从浮标文件到海水物理量). All [1,844 seasonal classifications](docs/series.md#连续几个季节才标记暖段) computed from the published ONI and RONI indices matched the NOAA historical tables used for the comparison.
 
-The table records tests with MoonBit 0.10.17 and Node.js 24. The Tests badge at the top shows the latest automated status.
+The table records tests with MoonBit 1.0.0-rc3 and Node.js 24. The Tests badge at the top shows the latest automated status.
 
 | Runtime | Passed | Reproduce |
 |---|---:|---|
@@ -188,6 +196,6 @@ The backends share tests. Independent numerical comparisons use GSW-C and public
 
 ## License
 
-[Version 0.1.0](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0) · [Citation metadata](CITATION.cff). Cite the datasets you use separately.
+[Version 0.2.0](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.2.0) · [Citation metadata](CITATION.cff). Cite the datasets you use separately.
 
 The source code is licensed under the [Apache License 2.0](LICENSE). Third-party observations, lookup tables and reference materials retain their own terms. See [data and reproducibility](docs/浮标案例与验证.md#数据与复现).

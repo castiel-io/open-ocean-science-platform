@@ -2,6 +2,9 @@
 from argparse import ArgumentParser
 import json
 from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from playwright.sync_api import expect, sync_playwright
@@ -116,6 +119,25 @@ def verify(page):
     print('Station, section, depth, gaps, export and replay passed')
 
 
+def check_batch(saved, expected, originals):
+    with TemporaryDirectory(dir=root / 'tmp') as tmp:
+        folder = Path(tmp)
+        config, invalid = folder / 'section.json', folder / 'invalid.json'
+        config.write_bytes(saved['buffer'])
+        invalid.write_bytes(saved['buffer'].replace(b'Tethys experiment', b'invalid experiment'))
+        command = [sys.executable, str(root.parents[1] / 'scripts/replay_experiments.py'),
+                   '--out', str(folder / 'results'), str(invalid), str(config)]
+        for item in reversed(originals):
+            command.extend(['--input', str(data / item['name'])])
+        run_cli = subprocess.run(command, timeout=180)
+        assert run_cli.returncode == 1
+        assert not (folder / 'results/0001-invalid.json').exists()
+        actual = json.loads((folder / 'results/0002-section.json').read_bytes())
+        assert actual['transect'] == expected['transect']
+        assert actual['combined'] == expected['combined']
+        print('Batch replay rejected invalid input and reproduced the imported section')
+
+
 def imported(page, url):
     # Start with a reversed pair that does not match demo files 1 and 2.
     originals = [dict(name=name, mimeType='application/x-netcdf', buffer=(data / name).read_bytes())
@@ -127,6 +149,8 @@ def imported(page, url):
     assert abs(run(page, 'custom', '1,2')['left_relative_sv']+4.56867091495) < 1e-8
     saved = save(page)
     assert json.loads(saved['buffer'])['source']['kind'] == 'files'
+    if url == (root / 'Tethys.html').as_uri():
+        check_batch(saved, page.evaluate('exportData'), originals)
     page.click('#shareExperiment')
     expect(page.locator('#sceneURL')).to_be_hidden()
     page.goto('about:blank')

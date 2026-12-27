@@ -11,6 +11,13 @@ fn equilibrium_row(s : @carbonate.Equilibrium) -> Array[Double] {
 #export_name("carbon")
 pub fn carbon(
   dic : Double, alk : Double, add : Double, temp : Double, salinity : Double,
+) -> FixedArray[FixedArray[Double]] {
+  write_rows(carbon_rows(dic, alk, add, temp, salinity))
+}
+
+///|
+fn carbon_rows(
+  dic : Double, alk : Double, add : Double, temp : Double, salinity : Double,
 ) -> Array[Array[Double]] {
   guard @carbonate.add_carbon(salinity, temp, alk, dic, add) is Some(change) else {
     return []
@@ -34,6 +41,13 @@ pub fn carbon(
 #export_name("o2")
 pub fn o2(
   oxygen : Double, temp : Double, salinity : Double, threshold : Double,
+) -> FixedArray[FixedArray[Double]] {
+  write_rows(o2_rows(oxygen, temp, salinity, threshold))
+}
+
+///|
+fn o2_rows(
+  oxygen : Double, temp : Double, salinity : Double, threshold : Double,
 ) -> Array[Array[Double]] {
   let sample = @oxygen.diagnose(
     salinity, temp, 1025, @oxygen.MilligramsPerLitre(oxygen), threshold_mg_l=threshold,
@@ -53,7 +67,12 @@ pub fn o2(
 
 ///|
 #export_name("light")
-pub fn light(depth : Double, kd : Double, upper : Double) -> Array[Array[Double]] {
+pub fn light(depth : Double, kd : Double, upper : Double) -> FixedArray[FixedArray[Double]] {
+  write_rows(light_rows(depth, kd, upper))
+}
+
+///|
+fn light_rows(depth : Double, kd : Double, upper : Double) -> Array[Array[Double]] {
   let layers : Array[@optics.Layer] = [
     { bottom_m: upper, kd_m_inv: kd },
     { bottom_m: 500, kd_m_inv: 0.025 },
@@ -70,7 +89,12 @@ pub fn light(depth : Double, kd : Double, upper : Double) -> Array[Array[Double]
 
 ///|
 #export_name("chlorophyll")
-pub fn chlorophyll(month : Double, peak : Double, factor : Double) -> Array[Array[Double]] {
+pub fn chlorophyll(month : Double, peak : Double, factor : Double) -> FixedArray[FixedArray[Double]] {
+  write_rows(chlorophyll_rows(month, peak, factor))
+}
+
+///|
+fn chlorophyll_rows(month : Double, peak : Double, factor : Double) -> Array[Array[Double]] {
   let signal : Array[Double?] = Array::makei(48, i => {
     let m = (i % 12 + 1).to_double()
     let baseline = 0.8 + 0.26 * @math.cos((m - 5) * @math.PI / 6)

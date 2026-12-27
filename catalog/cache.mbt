@@ -94,7 +94,7 @@ fn CacheWriter::seal(self : CacheWriter) -> Unit raise {
     dir.write_byte((tile >> 8).to_byte())
     dir.write_byte((tile & 255).to_byte())
   }
-  self.output.write_bytes(page)
+  self.output.write_bytesview(page)
   if self.output.length() >= READ_LIMIT {
     (self.emit)(self.output.to_bytes())
     self.output.reset()
@@ -135,14 +135,14 @@ fn CacheWriter::append(
     self.cells.push(tile)
   }
   self.count += 1
-  self.page.write_bytes(line)
+  self.page.write_bytesview(line)
   self.page.write_byte(b'\n')
 }
 
 ///|
 /// Stream cache chunks to temporary storage. Publish only after finish succeeds.
-pub struct CacheBuilder {
-  priv scanner : Scanner
+struct CacheBuilder {
+  scanner : Scanner
 }
 
 ///|
@@ -181,7 +181,7 @@ pub fn CacheBuilder::finish(self : CacheBuilder) -> Unit raise {
   }
   let dir = writer.directory.to_bytes()
   let trailer = @buffer.Buffer()
-  trailer.write_bytes(cache_magic)
+  trailer.write_bytesview(cache_magic)
   trailer.write_int_be(dir.length())
   trailer.write_int_be(checksum(dir))
   if !dir.is_empty() {
@@ -283,14 +283,14 @@ pub struct Span {
 }
 
 ///|
-pub struct CacheQuery {
-  priv scanner : Scanner
-  priv directory : Bytes
-  priv selected : Array[Int32]
-  priv reads : Array[Span]
-  priv mut consumed : Int32
-  priv mut received : Int32
-  priv mut closed : Bool
+struct CacheQuery {
+  scanner : Scanner
+  directory : Bytes
+  selected : Array[Int32]
+  reads : Array[Span]
+  mut consumed : Int32
+  mut received : Int32
+  mut closed : Bool
 }
 
 ///|

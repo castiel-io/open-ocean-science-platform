@@ -17,8 +17,8 @@ pub fn satellite(chl : String, kd : String, start : Int, baseline : Int, factor 
 
 ///|
 #export_name("ice")
-pub fn polar(text : Array[String], first : Int, last : Int) -> String {
-  let tables = text.map(s => @seaice.parse(s)) catch { _ => return "null" }
+pub fn polar(text : FixedArray[String], first : Int, last : Int) -> String {
+  let tables = Array::from_fixed_array(text).map(s => @seaice.parse(s)) catch { _ => return "null" }
   let out = @seaice.analyze(tables,first~,last~,detail=true) catch { _ => return "null" }
   Json::array(out).stringify()
 }
@@ -33,7 +33,7 @@ pub fn levels(text : String, first : Int, last : Int) -> String {
 
 ///|
 #export_name("bottom")
-pub fn bottom(samples : Array[Double], degrees : Double, bed : Array[Double]) -> String {
+pub fn bottom(samples : FixedArray[Double], degrees : Double, bed : FixedArray[Double]) -> String {
   let cast : Array[@acoustics.Sample] = []
   for i in 0..<(samples.length()/3) {
     cast.push({level:samples[3*i].to_int(),depth_m:samples[3*i+1],speed_m_s:samples[3*i+2],})
@@ -50,7 +50,7 @@ pub fn bottom(samples : Array[Double], degrees : Double, bed : Array[Double]) ->
 
 ///|
 #export_name("channel")
-pub fn channel(samples : Array[Double], level : Int, angle : Double, water : Double, range : Double, limit : Int) -> String {
+pub fn channel(samples : FixedArray[Double], level : Int, angle : Double, water : Double, range : Double, limit : Int) -> String {
   let cast : Array[@acoustics.Sample] = []
   for i in 0..<(samples.length()/3) {
     cast.push({level:samples[3*i].to_int(),depth_m:samples[3*i+1],speed_m_s:samples[3*i+2],})
@@ -61,13 +61,13 @@ pub fn channel(samples : Array[Double], level : Int, angle : Double, water : Dou
 
 ///|
 #export_name("coverage")
-pub fn coverage(p : Array[Double], depths : Array[Double]) -> String {
+pub fn coverage(p : FixedArray[Double], depths : FixedArray[Double]) -> String {
   let flat : @acoustics.FlatChannel = {
     water_m:p[0], source_m:p[1], range_m:p[2], speed_m_s:p[3],
     min_deg:p[4], max_deg:p[5], reflections:p[6].to_int(), absorption_db_km:p[7],
     surface_db:p[8], bottom_db:p[9],
   }
   let limit_db = if p[10]<0 { None } else { Some(p[10]) }
-  guard @acoustics.multipath(flat,depths,limit_db~) is Some(rows) else {return "null"}
+  guard @acoustics.multipath(flat,Array::from_fixed_array(depths),limit_db~) is Some(rows) else {return "null"}
   Json::array(rows.map(receiver)).stringify()
 }

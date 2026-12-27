@@ -26,21 +26,23 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Prepare MoonBit 0.10.17+093cb8f9c
+      - name: Prepare MoonBit 1.0.0-rc3+59b6157b9
         id: moon
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
           sdk="$RUNNER_TEMP/moon"
           mkdir -p "$sdk/lib"
-          curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/0.10.17%2B093cb8f9c/moonbit-linux-x86_64.tar.gz' -o moon.tar.gz
-          curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-0.10.17%2B093cb8f9c.tar.gz' -o core.tar.gz
-          echo 'e9a52300d137d43d122f26b78d307e08aaaaa644b9fad50ebfd709d7ae927cf6  moon.tar.gz' | sha256sum -c -
-          echo 'a83410b3e337edf275176291a4532604997f9180fd5ed7a5ba7cf521ff0898e0  core.tar.gz' | sha256sum -c -
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-x86_64.tar.gz' -o moon.tar.gz
+          curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.tar.gz' -o core.tar.gz
+          echo '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74  moon.tar.gz' | sha256sum -c -
+          echo '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8  core.tar.gz' | sha256sum -c -
           tar -xzf moon.tar.gz -C "$sdk"
           tar -xzf core.tar.gz -C "$sdk/lib"
           chmod +x "$sdk"/bin/* "$sdk/bin/internal/tcc"
           export PATH="$sdk/bin:$PATH"
+          moon version --all
+          moonc -v 2>&1 | grep -F 'v1.0.0-rc3+59b6157b9'
           export MOON_HOME="$sdk" MOON_TOOLCHAIN_ROOT="$sdk"
           # moon package runs a separate check on the default Wasm target.
           moon -C "$sdk/lib/core" bundle --warn-list -a --target wasm --frozen
@@ -49,11 +51,25 @@ jobs:
           echo "$sdk/bin" >> "$GITHUB_PATH"
           echo "MOON_HOME=$sdk" >> "$GITHUB_ENV"
           echo "MOON_TOOLCHAIN_ROOT=$sdk" >> "$GITHUB_ENV"
+      - name: Check formatting
+        run: moon fmt --check
+      - name: Check and build
+        run: |
+          for target in wasm-gc js; do
+            moon check --target "$target" --deny-warn --frozen
+            moon build --target "$target" --release --frozen
+          done
+      - name: Run the documented profile example
+        run: moon run cmd/profile --frozen
       - name: Test Wasm-GC
-        run: moon test --target wasm-gc --frozen
+        run: |
+          moon test --target wasm-gc --frozen
+          moon test --target wasm-gc --release --frozen
       - name: Test JavaScript
         if: ${{ !cancelled() && steps.moon.outcome == 'success' }}
-        run: moon test --target js --frozen
+        run: |
+          moon test --target js --frozen
+          moon test --target js --release --frozen
       - name: Check MoonBit library archive and consumer
         run: python3 scripts/check_moon_package.py
       - name: Test browser modules on Node.js 24
@@ -73,29 +89,72 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Prepare MoonBit 0.10.17+093cb8f9c
+      - name: Prepare MoonBit 1.0.0-rc3+59b6157b9
         working-directory: ${{ runner.temp }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $sdk = Join-Path $env:RUNNER_TEMP 'moon'
-          curl.exe -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/0.10.17%2B093cb8f9c/moonbit-windows-x86_64.zip' -o moon.zip
-          curl.exe -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-0.10.17%2B093cb8f9c.zip' -o core.zip
-          if ((Get-FileHash -LiteralPath moon.zip -Algorithm SHA256).Hash -ne '95a11e895ce199ca04f843a37ed9b6ff634ba56794e6b8a1cc2576705279920a') {
+          curl.exe -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-windows-x86_64.zip' -o moon.zip
+          curl.exe -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.zip' -o core.zip
+          if ((Get-FileHash -LiteralPath moon.zip -Algorithm SHA256).Hash -ne '185e2d51d0e8f64fbd08b78927f5f3ef10c88b7207adcb3771ecd3222edae1b2') {
             throw 'MoonBit SDK checksum mismatch'
           }
-          if ((Get-FileHash -LiteralPath core.zip -Algorithm SHA256).Hash -ne '161b8260eed8e167d9f57e598912a8a64c2bb34998e9f2fc84a80c1492c68fa8') {
+          if ((Get-FileHash -LiteralPath core.zip -Algorithm SHA256).Hash -ne 'c296c4cc51ad9f683c655687c7675af5aee628d781f499fe08b64330d9dc01ff') {
             throw 'MoonBit core checksum mismatch'
           }
           Expand-Archive -LiteralPath moon.zip -DestinationPath $sdk
           Expand-Archive -LiteralPath core.zip -DestinationPath "$sdk/lib"
           $env:PATH = "$sdk/bin;$env:PATH"
           $env:MOON_HOME = $env:MOON_TOOLCHAIN_ROOT = $sdk
+          moon version --all
+          if ((moonc -v 2>&1 | Out-String) -notmatch 'v1\.0\.0-rc3\+59b6157b9') { throw 'Unexpected compiler' }
           moon -C "$sdk/lib/core" bundle --warn-list -a --target native --frozen
           "$sdk/bin" >> $env:GITHUB_PATH
           "MOON_HOME=$sdk" >> $env:GITHUB_ENV
           "MOON_TOOLCHAIN_ROOT=$sdk" >> $env:GITHUB_ENV
+      - name: Check and build Windows Native
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          moon check --target native --deny-warn --frozen
+          moon build --target native --release --frozen
       - name: Test Windows Native
         shell: pwsh
-        run: moon test --target native --frozen
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          moon test --target native --frozen
+          moon test --target native --release --frozen
+
+  macos:
+    name: macOS Native
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check, build and test on Apple Silicon
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/moon"
+          mkdir -p "$sdk/lib"
+          (
+            cd "$RUNNER_TEMP"
+            curl -fsSL --retry 3 'https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-darwin-aarch64.tar.gz' -o moon.tar.gz
+            curl -fsSL --retry 3 'https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.tar.gz' -o core.tar.gz
+            echo 'a9cd546ac6b2580eb84a897d47e4796089521678b9ff52c2a1f753619238bcda  moon.tar.gz' | shasum -a 256 -c -
+            echo '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8  core.tar.gz' | shasum -a 256 -c -
+            tar -xzf moon.tar.gz -C "$sdk"
+            tar -xzf core.tar.gz -C "$sdk/lib"
+          )
+          chmod +x "$sdk"/bin/* "$sdk/bin/internal/tcc"
+          export PATH="$sdk/bin:$PATH" MOON_HOME="$sdk" MOON_TOOLCHAIN_ROOT="$sdk"
+          moon version --all
+          moonc -v 2>&1 | grep -F 'v1.0.0-rc3+59b6157b9'
+          moon -C "$sdk/lib/core" bundle --warn-list -a --target native --frozen
+          moon check --target native --deny-warn --frozen
+          moon build --target native --release --frozen
+          moon test --target native --frozen
+          moon test --target native --release --frozen

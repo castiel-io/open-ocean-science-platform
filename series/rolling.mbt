@@ -116,7 +116,7 @@ fn backtest(files : Array[String], detail : Bool) -> Array[Json] raise {
   let out = [Json::null()]
   let stations = []
   for text in files {
-    let doc = @json.parse(text, reject_duplicate_keys=true, max_nesting_depth=8)
+    let doc = parse_bounded(text)
     let station = text_field(field(doc, "metadata"), "id")
     guard station.trim() == station[:] &&
       !station.is_empty() &&

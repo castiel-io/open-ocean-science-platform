@@ -9,7 +9,7 @@ pub fn wave(period : Double, height : Double, depth : Double) -> String {
 
 ///|
 #export_name("tide")
-pub fn tide(observations : Array[Double], days : Int, terms : Int) -> String {
+pub fn tide(observations : FixedArray[Double], days : Int, terms : Int) -> String {
   let train : Array[@tides.Sample] = []
   let holdout : Array[@tides.Sample] = []
   let origin = (60 - days) * 24

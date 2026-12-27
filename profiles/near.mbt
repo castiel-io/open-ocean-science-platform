@@ -89,8 +89,8 @@ pub fn Near::contains(self : Near, lon : Double, lat : Double) -> Bool {
 
 ///|
 /// Store valid positions in sparse five-degree cells for repeated searches.
-pub struct SpatialIndex {
-  priv cells : Map[Int32, Array[(Int32, Position)]]
+struct SpatialIndex {
+  cells : Map[Int32, Array[(Int32, Position)]]
 }
 
 ///|

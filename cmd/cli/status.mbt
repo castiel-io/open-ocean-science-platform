@@ -12,7 +12,7 @@ extern "js" fn status(code : Int32) -> Unit =
   #| code => { process.exitCode = code; }
 
 ///|
-#cfg(any(target="native", target="llvm"))
+#cfg(target="native")
 extern "c" fn status(code : Int32) -> Unit = "exit"
 
 ///|

@@ -44,7 +44,7 @@ test "interior fractions use each adjacent pair, station errors and inherited ga
             ..
           },
           ..,
-        ]
+        ],
       ),
       ..
     },
@@ -60,7 +60,7 @@ test "interior fractions use each adjacent pair, station errors and inherited ga
             ..
           },
           ..,
-        ]
+        ],
       ),
       ..
     },
@@ -96,7 +96,7 @@ test "distance, time, repetition and empty columns cannot be bypassed" {
               "standard_uncertainty": Null,
               ..
             },
-          ]
+          ],
         ),
         ..
       },

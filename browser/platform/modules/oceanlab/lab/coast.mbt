@@ -1,6 +1,11 @@
 ///|
 #export_name("tsunami")
-pub fn tsunami(distance : Double, deep : Double, coast : Double) -> Array[Array[Double]] {
+pub fn tsunami(distance : Double, deep : Double, coast : Double) -> FixedArray[FixedArray[Double]] {
+  write_rows(tsunami_rows(distance, deep, coast))
+}
+
+///|
+fn tsunami_rows(distance : Double, deep : Double, coast : Double) -> Array[Array[Double]] {
   // Smooth idealised shelf break over the last 40% of the path.
   let line : Array[@coastal.Station] = Array::makei(101, i => {
     let x = i.to_double() / 100
@@ -17,6 +22,13 @@ pub fn tsunami(distance : Double, deep : Double, coast : Double) -> Array[Array[
 ///|
 #export_name("surge")
 pub fn surge(
+  wind : Double, pressure : Double, depth : Double, distance : Double,
+) -> FixedArray[FixedArray[Double]] {
+  write_rows(surge_rows(wind, pressure, depth, distance))
+}
+
+///|
+fn surge_rows(
   wind : Double, pressure : Double, depth : Double, distance : Double,
 ) -> Array[Array[Double]] {
   let line : Array[@coastal.Station] = [{ distance_m: 0, depth_m: 2 * depth }]

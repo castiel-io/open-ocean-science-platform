@@ -5,11 +5,11 @@ title: "Tethys · Open Ocean Science Platform"
 authors:
   - name: "castiel-io"
     website: "https://github.com/castiel-io"
-version: "0.1.0"
-date-released: "2026-12-25"
+version: "0.2.0"
+date-released: "2026-12-27"
 license: Apache-2.0
 repository-code: "https://github.com/castiel-io/open-ocean-science-platform"
-url: "https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.1.0"
+url: "https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.2.0"
 keywords:
   - oceanography
   - seawater

@@ -102,11 +102,7 @@ fn mesh_request(fields : Map[String, Json]) -> Mesh raise {
 /// op=sphere takes origin_m and direction, also optional as a pair for meshes.
 pub fn execute(request : String) -> Json raise {
   guard request.length() <= 262144 else { fail("Surface request too large.") }
-  let doc = @json.parse(
-    request,
-    max_nesting_depth=16,
-    reject_duplicate_keys=true,
-  )
+  let doc = parse_bounded(request)
   guard doc is Object(fields) && fields.get("op") is Some(String(op)) else {
     fail("Expected a surface operation.")
   }
@@ -159,4 +155,12 @@ pub fn execute(request : String) -> Json raise {
     "triangles": Json::array(triangles),
     "hit": hit_json(hit),
   }
+}
+
+///|
+/// RC3 deprecates the depth label without a replacement. Keep the tighter
+/// input limit here instead of accepting the parser default of 128.
+#warnings("-deprecated")
+fn parse_bounded(text : String) -> Json raise {
+  @json.parse(text, reject_duplicate_keys=true, max_nesting_depth=16)
 }

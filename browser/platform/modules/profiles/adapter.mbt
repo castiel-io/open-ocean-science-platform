@@ -15,13 +15,13 @@ pub fn sigma(s : Double, t : Double, p : Double) -> Double {
 ///|
 #export_name("analyze")
 pub fn analyze(
-  rows : Array[Double],
+  rows : FixedArray[Double],
   lat : Double,
   top : Double,
   bottom : Double,
   source : Int32,
   receiver : Double,
-  angles : Array[Double],
+  angles : FixedArray[Double],
   water : Double,
   range : Double,
   absorption : Double,
@@ -29,7 +29,7 @@ pub fn analyze(
   result : (String, Double) -> Unit,
   stratification : (Double, Double) -> Unit,
   path : (Double, Double, Double, Double, String) -> Unit,
-  arrival : (Int32, Double, Double, Double, Double, Int32, Int32, Array[Double]) -> Unit,
+  arrival : (Int32, Double, Double, Double, Double, Int32, Int32, FixedArray[Double]) -> Unit,
 ) -> Bool {
   let sounds : Array[@acoustics.Sample] = []
   let cast : Array[@column.Sample] = []
@@ -156,7 +156,7 @@ pub fn analyze(
         a.loss_db,
         a.surface_hits,
         a.bottom_hits,
-        vertices,
+        FixedArray::from_array(vertices),
       )
     }
   }

@@ -39,9 +39,9 @@ pub fn open_cache_index(
     Int32,
     Int32,
     (
-      Array[String],
-      Array[String],
-      (Array[Int32], (Bytes) -> Bool, () -> Bool) -> Unit,
+      FixedArray[String],
+      FixedArray[String],
+      (FixedArray[Int32], (Bytes) -> Bool, () -> Bool) -> Unit,
       (String) -> Unit,
     ) -> Bool,
   ) -> Unit,
@@ -50,9 +50,9 @@ pub fn open_cache_index(
     _ => return false
   }
   fn plan(
-    names : Array[String],
-    values : Array[String],
-    ready : (Array[Int32], (Bytes) -> Bool, () -> Bool) -> Unit,
+    names : FixedArray[String],
+    values : FixedArray[String],
+    ready : (FixedArray[Int32], (Bytes) -> Bool, () -> Bool) -> Unit,
     emit : (String) -> Unit,
   ) -> Bool {
     guard filters(names, values) is Some(options) else { return false }
@@ -73,7 +73,7 @@ pub fn open_cache_index(
       spans.push(span.offset)
       spans.push(span.size)
     }
-    ready(spans, push, finish)
+    ready(FixedArray::from_array(spans), push, finish)
     true
   }
   publish(cache.total, cache.blocks, plan)

@@ -1,7 +1,7 @@
 ///|
 fn cache_file(source : Bytes) -> Bytes raise {
   let buf = @buffer.Buffer()
-  let builder = CacheBuilder::new(b => buf.write_bytes(b))
+  let builder = CacheBuilder::new(b => buf.write_bytesview(b))
   for i = 0; i < source.length(); i = i + 23 {
     builder.push(source[i:(i + 23).min(source.length())].to_owned())
   }
@@ -137,7 +137,7 @@ test "cache checksums include the complete block and directory" {
   let size = q.spans()[0].size
   let invalid = @buffer.Buffer()
   invalid.write_byte(b'x')
-  invalid.write_bytes(data[1:size])
+  invalid.write_bytesview(data[1:size])
   assert_true((Some(q.push(invalid.to_bytes())) catch { _ => None }) is None)
   assert_true((Some(q.finish()) catch { _ => None }) is None)
   assert_eq(cached(data, cache.query({})).matched, 8)

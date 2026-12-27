@@ -1,7 +1,7 @@
 ///|
 /// A 3 by 3 patch of terrain elevations, in metres relative to sea level.
-pub struct Grid {
-  priv values : Array[Double]
+struct Grid {
+  values : Array[Double]
 }
 
 ///|
@@ -167,7 +167,7 @@ fn elevation(value : Json) -> Double raise {
 pub fn etopo1(text : String, lon : Double, lat : Double) -> Grid raise {
   guard text.length() <= 65536 else { fail("sample response too large") }
   let points = etopo1_points(lon, lat)
-  let doc = @json.parse(text, max_nesting_depth=12, reject_duplicate_keys=true)
+  let doc = parse_bounded(text)
   guard doc is { "samples": Array(samples), .. } && samples.length() == 10 else {
     fail("expected ten terrain samples")
   }
@@ -217,4 +217,12 @@ pub fn etopo1(text : String, lon : Double, lat : Double) -> Grid raise {
 /// Copy of the validated samples, west to east and then south to north.
 pub fn Grid::elevations_m(self : Grid) -> Array[Double] {
   self.values.copy()
+}
+
+///|
+/// RC3 deprecates the depth label without a replacement. Keep the tighter
+/// input limit here instead of accepting the parser default of 128.
+#warnings("-deprecated")
+fn parse_bounded(text : String) -> Json raise {
+  @json.parse(text, reject_duplicate_keys=true, max_nesting_depth=12)
 }

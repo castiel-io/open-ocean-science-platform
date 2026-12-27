@@ -35,7 +35,7 @@ test "a coarse side meets both fine tiles using the actual measured midpoints" {
           { "indices": Array(left), .. },
           { "indices": Array(right), .. },
           { "indices": Array(coarse), .. },
-        ]
+        ],
       ),
       ..
     } else {

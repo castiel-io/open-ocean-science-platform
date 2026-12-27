@@ -1,13 +1,13 @@
 ///|
 /// A read-only 4 degree SAAR grid. All data, including geographic boundaries,
 /// come from the caller. No table is built into the program.
-pub struct Atlas {
-  priv pressure : Array[Double]
-  priv levels : Array[Int32]
-  priv ratios : Array[Double]
-  priv divide : Line
-  priv west : Line
-  priv east : Line
+struct Atlas {
+  pressure : Array[Double]
+  levels : Array[Int32]
+  ratios : Array[Double]
+  divide : Line
+  west : Line
+  east : Line
 }
 
 ///|

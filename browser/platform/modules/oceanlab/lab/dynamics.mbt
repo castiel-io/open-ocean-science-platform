@@ -5,6 +5,22 @@ pub fn section(
   delta : Double,
   latitude : Double,
   reference : Double,
+  pressure : FixedArray[Double],
+  salt : FixedArray[Double],
+  temp : FixedArray[Double],
+) -> FixedArray[FixedArray[Double]] {
+  let pressure = Array::from_fixed_array(pressure)
+  let salt = Array::from_fixed_array(salt)
+  let temp = Array::from_fixed_array(temp)
+  write_rows(section_rows(distance, delta, latitude, reference, pressure, salt, temp))
+}
+
+///|
+fn section_rows(
+  distance : Double,
+  delta : Double,
+  latitude : Double,
+  reference : Double,
   pressure : Array[Double],
   salt : Array[Double],
   temp : Array[Double],
@@ -14,13 +30,25 @@ pub fn section(
 
 ///|
 #export_name("mix")
-pub fn mix(warm : Double, fresh : Double, temp : Double) -> Array[Array[Double]] {
+pub fn mix(warm : Double, fresh : Double, temp : Double) -> FixedArray[FixedArray[Double]] {
+  write_rows(mix_rows(warm, fresh, temp))
+}
+
+///|
+fn mix_rows(warm : Double, fresh : Double, temp : Double) -> Array[Array[Double]] {
   try! @hydro.lab_mixing(warm, fresh, temp)
 }
 
 ///|
 #export_name("modeShapes")
 pub fn mode_shapes(
+  depth : Double, upper : Double, lower : Double, split : Double,
+) -> FixedArray[FixedArray[Double]] {
+  write_rows(mode_shapes_rows(depth, upper, lower, split))
+}
+
+///|
+fn mode_shapes_rows(
   depth : Double, upper : Double, lower : Double, split : Double,
 ) -> Array[Array[Double]] {
   let z = depth * split / 100
@@ -57,6 +85,14 @@ fn synthetic_field(east : Double, north : Double, shear : Double) -> @currents.F
 /// supplied field share the original command's drift reports.
 #export_name("paths")
 pub fn paths(
+  _kind : Int, east : Double, north : Double,
+  shear : Double, hours : Double, diffusion : Double,
+) -> FixedArray[FixedArray[Double]] {
+  write_rows(paths_rows(_kind, east, north, shear, hours, diffusion))
+}
+
+///|
+fn paths_rows(
   _kind : Int, east : Double, north : Double,
   shear : Double, hours : Double, diffusion : Double,
 ) -> Array[Array[Double]] {

@@ -12,8 +12,8 @@ fn revise(
   let out = @buffer.Buffer()
   let mut cursor = 0
   for piece in changes.edits {
-    out.write_bytes(data[cursor:piece.offset])
-    out.write_bytes(piece.data)
+    out.write_bytesview(data[cursor:piece.offset])
+    out.write_bytesview(piece.data)
     cursor = piece.offset + piece.size
   }
   assert_eq(cursor, data.length())
@@ -143,7 +143,7 @@ test "an incomplete or corrupt update cannot produce a partial result" {
   let invalid = cache.update([], remove)
   let corrupt = @buffer.Buffer()
   corrupt.write_byte(b'R')
-  corrupt.write_bytes(bytes[1:])
+  corrupt.write_bytesview(bytes[1:])
   assert_true(
     (Some(invalid.push(corrupt.to_bytes())) catch { _ => None }) is None,
   )

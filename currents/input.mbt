@@ -2,7 +2,7 @@
 /// For compact examples. Use Field::new directly for full-size arrays.
 pub fn parse_grid(text : String) -> Field raise {
   guard text.length() <= 1048576 else { fail("Grid text too long.") }
-  let doc = @json.parse(text, max_nesting_depth=6, reject_duplicate_keys=true)
+  let doc = parse_bounded(text)
   guard doc
     is {
       "west": Number(west, ..),
@@ -52,4 +52,12 @@ pub fn parse_grid(text : String) -> Field raise {
     cells,
     periodic=f["periodic"] is True,
   )
+}
+
+///|
+/// RC3 deprecates the depth label without a replacement. Keep the tighter
+/// input limit here instead of accepting the parser default of 128.
+#warnings("-deprecated")
+fn parse_bounded(text : String) -> Json raise {
+  @json.parse(text, reject_duplicate_keys=true, max_nesting_depth=6)
 }

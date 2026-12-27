@@ -34,7 +34,7 @@ fn Tile::append(self : Tile, sequence : Int32, line : BytesView) -> Unit {
   self.current.write_int_be(sequence)
   self.current.write_byte((line.length() >> 8).to_byte())
   self.current.write_byte((line.length() & 255).to_byte())
-  self.current.write_bytes(line)
+  self.current.write_bytesview(line)
   self.count += 1
 }
 
@@ -57,8 +57,8 @@ fn Tile::scan(self : Tile, scanner : Scanner) -> Unit raise {
 
 ///|
 /// Use for repeated spatial searches. The one-shot Scanner retains less data.
-pub struct GridBuilder {
-  priv scanner : Scanner
+struct GridBuilder {
+  scanner : Scanner
 }
 
 ///|

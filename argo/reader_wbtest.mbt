@@ -37,7 +37,7 @@ fn floats(xs : Array[Double]) -> Bytes {
 
 ///|
 fn put(b : @buffer.Buffer, raw : Bytes) -> Unit {
-  b.write_bytes(raw)
+  b.write_bytesview(raw)
   while b.length() % 4 != 0 {
     b.write_byte(0)
   }
@@ -95,8 +95,8 @@ fn fixture(
   add("DATA_MODE", 2, [0], b"DD", "")
   add("DIRECTION", 2, [0], b"AA", "")
   let schemes = @buffer.Buffer()
-  schemes.write_bytes(fixed_string("Primary sampling: discrete", 256))
-  schemes.write_bytes(fixed_string("Secondary sampling: discrete", 256))
+  schemes.write_bytesview(fixed_string("Primary sampling: discrete", 256))
+  schemes.write_bytesview(fixed_string("Secondary sampling: discrete", 256))
   add("VERTICAL_SAMPLING_SCHEME", 2, [0, 5], schemes.to_bytes(), "")
   add("LATITUDE", 6, [0], doubles([-10, -10]), "degree_north")
   add("LONGITUDE", 6, [0], doubles([179, 179]), "degree_east")
@@ -146,7 +146,7 @@ fn fixture(
     }
     let names = @buffer.Buffer()
     for name in ["DOXY", "CHLA", "PRES", "PSAL", "TEMP"] {
-      names.write_bytes(fixed_string(name, 64))
+      names.write_bytesview(fixed_string(name, 64))
     }
     add("STATION_PARAMETERS", 2, [0, 10, 9], names.to_bytes(), "")
     add("PARAMETER_DATA_MODE", 2, [0, 10], b"DRDDD", "")
@@ -183,7 +183,7 @@ fn fixture(
   }
   fn header(start : Int32) -> Bytes {
     let b = @buffer.Buffer()
-    b.write_bytes(if wide { b"CDF\x02" } else { b"CDF\x01" })
+    b.write_bytesview(if wide { b"CDF\x02" } else { b"CDF\x01" })
     b.write_int_be(records)
     b.write_int_be(10)
     b.write_int_be(dims.length())
@@ -257,7 +257,7 @@ fn fixture(
     b.to_bytes()
   }
   let bytes = @buffer.Buffer()
-  bytes.write_bytes(header(header(0).length()))
+  bytes.write_bytesview(header(header(0).length()))
   for field in fields {
     if !record(field) {
       put(bytes, field.raw)

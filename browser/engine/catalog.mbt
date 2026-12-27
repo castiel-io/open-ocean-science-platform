@@ -1,7 +1,7 @@
 ///|
 fn filters(
-  names : Array[String],
-  values : Array[String],
+  names : FixedArray[String],
+  values : FixedArray[String],
 ) -> Map[String, String]? {
   guard names.length() == values.length() else { return None }
   let options : Map[String, String] = Map([])
@@ -17,8 +17,8 @@ fn filters(
 /// The host drives the stream. No output is published until finish succeeds.
 #export_name("openIndex")
 pub fn open_index(
-  names : Array[String],
-  values : Array[String],
+  names : FixedArray[String],
+  values : FixedArray[String],
   ready : ((Bytes) -> Bool, () -> Bool) -> Unit,
   emit : (String) -> Unit,
 ) -> Bool {
@@ -47,8 +47,8 @@ pub fn open_grid(
   publish : (
     Int32,
     Int32,
-    Array[Int32],
-    (Array[String], Array[String], (String) -> Unit) -> Bool,
+    FixedArray[Int32],
+    (FixedArray[String], FixedArray[String], (String) -> Unit) -> Bool,
   ) -> Unit,
 ) -> Bool {
   let builder = @catalog.GridBuilder::new() catch { _ => return false }
@@ -61,8 +61,8 @@ pub fn open_grid(
   fn finish() -> Bool {
     let grid = builder.finish() catch { _ => return false }
     fn query(
-      names : Array[String],
-      values : Array[String],
+      names : FixedArray[String],
+      values : FixedArray[String],
       emit : (String) -> Unit,
     ) -> Bool {
       guard filters(names, values) is Some(options) else { return false }
@@ -70,7 +70,12 @@ pub fn open_grid(
       hits.report(emit)
       true
     }
-    publish(grid.total, grid.unlocated, grid.counts(), query)
+    publish(
+      grid.total,
+      grid.unlocated,
+      FixedArray::from_array(grid.counts()),
+      query,
+    )
     true
   }
   ready(push, finish)

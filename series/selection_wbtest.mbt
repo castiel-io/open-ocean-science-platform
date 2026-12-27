@@ -68,7 +68,7 @@ test "near ties favor seven terms, held-out offsets and missing hours do not alt
           },
           { "status": String("test_coverage"), "errors": Null, .. },
           ..,
-        ]
+        ],
       ),
       ..
     } else {
