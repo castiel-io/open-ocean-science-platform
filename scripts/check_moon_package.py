@@ -1,4 +1,5 @@
 """Check exactly what moon package ships, then run the documented example."""
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -18,7 +19,7 @@ def main():
     version = re.search(r'^version = "([^"]+)"', manifest, re.M)[1]
     package = root / "_build" / "publish" / f"castiel-io-tethys-{version}.zip"
     tracked = run("git", "ls-files", "-z").split("\0")
-    expected = {"moon.mod", "LICENSE", "README.mbt.md"}
+    expected = {"moon.mod", "LICENSE", "README.md", "README.mbt.md"}
     expected.update(path for path in tracked
                     if re.fullmatch(r"[a-z]+/(moon\.pkg|[a-z0-9_]+\.mbt)", path)
                     and not path.startswith("bulk/")
@@ -36,6 +37,13 @@ def main():
                 dest = library / path
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 dest.write_bytes(data)
+
+        # A module with no root package needs README.md for its registry page.
+        run("moon", "doc", "--frozen", cwd=library)
+        resource = library / "_build/doc/castiel-io/tethys/resource.json"
+        page = json.loads(resource.read_text(encoding="utf-8"))["readme_content"]
+        if not page or f"moon add castiel-io/tethys@{version}" not in page:
+            raise ValueError("Missing registry README or installation example")
 
         (workspace / "moon.work").write_text('members = ["library", "example"]\n', encoding="utf-8")
         example = workspace / "example"

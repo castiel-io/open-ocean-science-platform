@@ -1,10 +1,10 @@
 name = "castiel-io/tethys"
 
-version = "0.2.0"
+version = "0.2.1"
 
 license = "Apache-2.0"
 
-readme = "README.mbt.md"
+readme = "README.md"
 
 repository = "https://github.com/castiel-io/open-ocean-science-platform"
 
