@@ -1,4 +1,6 @@
 import {
+  "moonbitlang/core/cmp",
+  "castiel-io/tethys/profiles",
   "castiel-io/tethys/seawater",
   "moonbitlang/core/math",
 }

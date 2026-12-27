@@ -24,7 +24,7 @@ async function ask(action,payload={}){
   })
 }
 const getFileHint=k=>({
-  files:'核心剖面最多 32 份，或单独打开一份带溶解氧的 SD 剖面。支持部分 NetCDF-4，单份字段最多 16 MiB，文件合计最多 64 MiB。',
+  files:'核心剖面最多 32 份，或打开一份测氧 SD 剖面。对比时同时选取同一浮标的两个周期。支持部分 NetCDF-4，单份字段最多 16 MiB，文件合计最多 64 MiB。',
   cast:'每份包含一条剖面。支持 Tethys 14 列 CSV 或 lon,lat|level,p_dbar,SA_g_kg,CT_C|…，最多 32 份。',
   'sound-csv':'一份 CSV，表头为 level,depth_m,speed_m_s。只读取声速、深度和原始层号。',
   variable:'CDF-1、CDF-2 最大 16 MiB。NetCDF-4 / HDF5 最大 64 MiB，可选数值变量。',
@@ -81,7 +81,7 @@ async function openData(files,type){
         throw Error('最多 32 个文件，合计不超过 64 MiB。')
       const data=await ask('files',{files})
       if(data.oxygen){
-        oxygenLab.install(data.oxygen,files[0])
+        oxygenLab.install(data.oxygen,files)
         Object.assign(labValues.oxygen,{kind:'bgc-local',gap:60,threshold:2})
         chartFolded=false
         changeTopic('oxygen')

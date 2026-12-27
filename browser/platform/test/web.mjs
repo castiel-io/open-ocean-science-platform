@@ -124,3 +124,15 @@ const atlantic = measured('5905142').coverage[0]
 assert.ok(Math.abs(atlantic.thermocline.mid_m - atlantic.pycnocline.mid_m - 377.6144725) < 1e-6)
 const isolated = measured('5905091', 20).coverage.filter(g => g.count === 1)
 assert.ok(isolated.length > 0 && isolated.every(g => g.thermocline === null && g.pycnocline === null))
+
+const cycles = (gap=60, threshold=2) => oxygen.calc({kind:'oxygen-cycles',threshold,gap}).download.oxygenCycles
+const pair = cycles()
+const common = pair.comparison
+assert.deepEqual([pair.earlier.cycle,pair.later.cycle],[1,2])
+assert.equal(common.spans.length,1)
+assert.equal(common.spans[0].rows.length,414)
+assert.ok(Math.abs(common.mean_delta_mg_l + 0.0493902906766) < 1e-9)
+assert.ok(Math.abs(common.spans[0].delta.thickness_m - 65.2073765554) < 1e-7)
+assert.equal(cycles(20).comparison.spans[0].delta.thickness_m,null)
+assert.equal(cycles(60,1).comparison.mean_delta_mg_l,common.mean_delta_mg_l)
+assert.ok(cycles(5).comparison.common_m < common.common_m)

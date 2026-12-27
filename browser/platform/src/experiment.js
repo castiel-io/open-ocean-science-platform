@@ -124,7 +124,10 @@ const Experiment=(()=>{
     if(coarse&&topic==='terrain')charts.push([sample(latitudeHeights(p))])
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
-      oxygen:result?.anchor&&topic==='oxygen'?oxygenChecks(exportData.oxygenProfile):undefined,
+      oxygen:exportData.oxygenProfile&&result?.anchor&&topic==='oxygen'?oxygenChecks(exportData.oxygenProfile):undefined,
+      cycles:exportData.oxygenCycles?[oxygenChecks(exportData.oxygenCycles.earlier),
+        oxygenChecks(exportData.oxygenCycles.later),exportData.oxygenCycles.comparison.common_m,
+        exportData.oxygenCycles.comparison.mean_delta_mg_l]:undefined,
       clines:topic==='oxygen'&&result?.peaks?result.peaks.map(({peak:p})=>p&&
         [p.upper_index,p.lower_index,p.mid_m,p.gradient,p.minimum_offset_m,p.oxygen_mg_l,p.hypoxic]):undefined,
       regional:result?.regional?Regional.checks():undefined,
@@ -155,7 +158,7 @@ const Experiment=(()=>{
     if(topic==='oxygen'&&labValues.oxygen.kind==='bgc-local'){
       check(oxygenLab.local,'unsupported')
       attachment={kind:'oxygen',params:labParams(topic,labValues.oxygen)}
-      files.push(oxygenLab.local.file)
+      files.push(...oxygenLab.local.files)
     }else if(labValues[topic]?.externalSource==='local'){
       if(Object.hasOwn(lineTypes,topic)){
         const file=loadOceanLine.input(topic)
@@ -327,10 +330,10 @@ const Experiment=(()=>{
     if(doc.attachment){
       const {kind,params}=doc.attachment
       if(kind==='oxygen'){
-        check(v.topic==='oxygen'&&more.length===1&&params.kind==='bgc-local')
+        check(v.topic==='oxygen'&&(more.length===1||more.length===2)&&params.kind==='bgc-local')
         const reply=await ask('files',{files:more,preview:true})
         check(reply.oxygen,'data')
-        oxygen={data:reply.oxygen,file:more[0]}
+        oxygen={data:reply.oxygen,files:more}
         doc.lab=labParams(v.topic,params)
       }else if(kind==='line'){
         check(Object.hasOwn(lineTypes,v.topic)&&more.length===1&&params.externalSource==='local')
@@ -375,7 +378,7 @@ const Experiment=(()=>{
     try{
       if(sound){setSoundRows(readLocalSound(sound.text));localInputs.set(importedSound,[sound.file])}
       if(bed){setBedText(bed.text);localInputs.set(importedAcousticBed,[bed.file])}
-      if(staged.oxygen)undoLocal=oxygenLab.install(staged.oxygen.data,staged.oxygen.file)
+      if(staged.oxygen)undoLocal=oxygenLab.install(staged.oxygen.data,staged.oxygen.files)
       ac=acoustics(v.topic,p,params)
       if(external){
         const installed=externalExperiment.apply(external)

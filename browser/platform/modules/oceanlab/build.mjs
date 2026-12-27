@@ -16,10 +16,11 @@ sources["lab/drift_reports.mbt"] = drift.slice(0, stop).replaceAll("@model.", "@
 
 // Keep the boundary/null encoding identical to cmd/bgc.
 const report = read(join(root, "cmd/bgc/main.mbt"));
-const end = report.indexOf("fn run()");
+const end = report.indexOf("fn read_cast(");
 if (end < 0 || !report.includes("fn segment(")) throw Error("Unexpected BGC command layout");
 sources["lab/oxygen_report.mbt"] = report.slice(0, end);
 const measured = JSON.parse(local("../../data/oxygen.json"));
+measured.second = JSON.parse(local("../../data/oxygen-cycle.json"));
 const kernels = compileLab("oceanlab", [
   "hydro", "modes", "currents", "drift", "coastal", "estuary",
   "carbonate", "oxygen", "seawater", "optics", "moonbitlang/core/math",

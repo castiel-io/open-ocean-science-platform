@@ -54,52 +54,93 @@ fn segment(group : @oxygen.Structure) -> Json {
 }
 
 ///|
-fn run() -> Unit raise {
-  let args = @argparse.Command(
-    "bgc",
-    about="Screen adjusted oxygen in one delayed-mode Argo S-profile (CDF-1 or CDF-2).",
-    flags=[
-      @argparse.FlagArg(
-        "levels",
-        long="levels",
-        about="Include paired water samples and oxygen diagnostics",
-      ),
-    ],
-    options=[
-      @argparse.OptionArg(
-        "atlas",
-        long="atlas",
-        about="Required GSW-C atlas directory",
-      ),
-      @argparse.OptionArg(
-        "threshold",
-        long="threshold",
-        about="Strict oxygen threshold in mg/L",
-        default_values=["2"],
-      ),
-      @argparse.OptionArg(
-        "gap",
-        long="gap",
-        about="Maximum interval in metres between oxygen samples",
-        default_values=["60"],
-      ),
-    ],
-    positionals=[@argparse.PositionArg("file", about="Local SD profile file")],
-  ).parse()
-  guard args.values.get("atlas") is Some([dir]) &&
-    args.values.get("file") is Some([path]) else {
-    fail("Expected --atlas and one local S-profile file.")
+fn estimate_json(p : @oxygen.Estimate) -> Json {
+  {
+    "upper": Json(p.upper),
+    "lower": Json(p.lower),
+    "oxygen_mg_l": Json(p.oxygen_mg_l),
+    "ct_c": Json(p.ct_c),
+    "sigma0_kg_m3": Json(p.sigma0_kg_m3),
   }
-  let threshold_mg_l = @string.parse_double(args.values["threshold"][0])
-  let max_gap_m = @string.parse_double(args.values["gap"][0])
-  guard threshold_mg_l > 0 &&
-    threshold_mg_l <= 20 &&
-    max_gap_m > 0 &&
-    !max_gap_m.is_inf() else {
-    fail("Expected threshold in (0,20] and a positive finite gap.")
+}
+
+///|
+fn depth_change(a : Double?, b : Double?) -> Json {
+  guard a is Some(x) && b is Some(y) else { return Json::null() }
+  Json(y - x)
+}
+
+///|
+fn change_report(c : @oxygen.Changes, levels : Bool) -> Json {
+  let spans : Array[Json] = c.spans.map(s => {
+    let rows : Array[Json] = if levels {
+      s.rows.map(r => {
+        "depth_m": Json(r.depth_m),
+        "earlier": estimate_json(r.earlier),
+        "later": estimate_json(r.later),
+        "delta_mg_l": Json(r.later.oxygen_mg_l - r.earlier.oxygen_mg_l),
+        "delta_ct_c": Json(r.later.ct_c - r.earlier.ct_c),
+        "delta_sigma0_kg_m3": Json(
+          r.later.sigma0_kg_m3 - r.earlier.sigma0_kg_m3,
+        ),
+      })
+    } else {
+      []
+    }
+    let x = s.earlier.coverage
+    let y = s.later.coverage
+    let one = if x.layers.length() == 1 { Some(x.layers[0]) } else { None }
+    let two = if y.layers.length() == 1 { Some(y.layers[0]) } else { None }
+    let delta : Json = {
+      "minimum_mg_l": Json(y.minimum.oxygen_mg_l - x.minimum.oxygen_mg_l),
+      "minimum_depth_m": Json(y.minimum.depth_m - x.minimum.depth_m),
+      "thermocline_m": depth_change(
+        s.earlier.thermocline.map(p => p.mid_m),
+        s.later.thermocline.map(p => p.mid_m),
+      ),
+      "pycnocline_m": depth_change(
+        s.earlier.pycnocline.map(p => p.mid_m),
+        s.later.pycnocline.map(p => p.mid_m),
+      ),
+      "layer_count": Json(y.layers.length() - x.layers.length()),
+      "top_m": depth_change(one.bind(p => p.top_m), two.bind(p => p.top_m)),
+      "bottom_m": depth_change(
+        one.bind(p => p.bottom_m),
+        two.bind(p => p.bottom_m),
+      ),
+      "thickness_m": depth_change(
+        one.bind(p => p.thickness_m),
+        two.bind(p => p.thickness_m),
+      ),
+    }
+    let item : Json = {
+      "earlier": segment(s.earlier),
+      "later": segment(s.later),
+      "delta": delta,
+      "rows": Json(rows),
+    }
+    item
+  })
+  {
+    "earlier_cycle": Json(c.earlier_cycle),
+    "later_cycle": Json(c.later_cycle),
+    "days": Json(c.days),
+    "distance_km": Json(c.distance_km),
+    "common_m": Json(c.common_m),
+    "mean_delta_mg_l": boundary(c.mean_delta_mg_l),
+    "spans": Json(spans),
   }
+}
+
+///|
+fn read_cast(
+  path : String,
+  atlas : @salinity.Atlas,
+  threshold_mg_l : Double,
+  max_gap_m : Double,
+  levels : Bool,
+) -> (@oxygen.Cast, Json) raise {
   let p = @argo.read_oxygen(@localfile.read_file(path))
-  let atlas = @localatlas.read_atlas(dir)
   let samples : Array[@oxygen.PairedSample?] = []
   let rows : Array[Json] = []
   let mut rejected = 0
@@ -130,7 +171,7 @@ fn run() -> Unit raise {
         sigma0_kg_m3: pair.sigma0_kg_m3,
       }),
     )
-    if args.flags.get("levels") == Some(true) {
+    if levels {
       rows.push({
         "index": Json(w.index),
         "depth_m": Json(depth),
@@ -178,6 +219,93 @@ fn run() -> Unit raise {
     "max_gap_m": Json(max_gap_m),
     "coverage": Json(coverage.map(segment)),
     "levels": Json(rows),
+  }
+  let cast : @oxygen.Cast = {
+    wmo: p.wmo,
+    cycle: p.cycle,
+    direction: p.direction,
+    juld: p.juld,
+    lat: p.lat,
+    lon: p.lon,
+    samples,
+  }
+  (cast, result)
+}
+
+///|
+fn run() -> Unit raise {
+  let args = @argparse.Command(
+    "bgc",
+    about="Screen adjusted oxygen in one or two delayed-mode Argo S-profiles (CDF-1 or CDF-2).",
+    flags=[
+      @argparse.FlagArg(
+        "levels",
+        long="levels",
+        about="Include paired water samples and oxygen diagnostics",
+      ),
+    ],
+    options=[
+      @argparse.OptionArg(
+        "compare",
+        long="compare",
+        about="Another cycle of the same float and direction",
+      ),
+      @argparse.OptionArg(
+        "atlas",
+        long="atlas",
+        about="Required GSW-C atlas directory",
+      ),
+      @argparse.OptionArg(
+        "threshold",
+        long="threshold",
+        about="Strict oxygen threshold in mg/L",
+        default_values=["2"],
+      ),
+      @argparse.OptionArg(
+        "gap",
+        long="gap",
+        about="Maximum interval in metres between oxygen samples",
+        default_values=["60"],
+      ),
+    ],
+    positionals=[@argparse.PositionArg("file", about="Local SD profile file")],
+  ).parse()
+  guard args.values.get("atlas") is Some([dir]) &&
+    args.values.get("file") is Some([path]) else {
+    fail("Expected --atlas and one local S-profile file.")
+  }
+  let threshold_mg_l = @string.parse_double(args.values["threshold"][0])
+  let max_gap_m = @string.parse_double(args.values["gap"][0])
+  guard threshold_mg_l > 0 &&
+    threshold_mg_l <= 20 &&
+    max_gap_m > 0 &&
+    !max_gap_m.is_inf() else {
+    fail("Expected threshold in (0,20] and a positive finite gap.")
+  }
+  let atlas = @localatlas.read_atlas(dir)
+  let levels = args.flags.get("levels") == Some(true)
+  let (a, one) = read_cast(path, atlas, threshold_mg_l, max_gap_m, levels)
+  guard args.values.get("compare") is Some([other]) else {
+    println(one.stringify())
+    return
+  }
+  let (b, two) = read_cast(other, atlas, threshold_mg_l, max_gap_m, levels)
+  guard @oxygen.compare_cycles(a, b, threshold_mg_l~, max_gap_m~) is Some(c) else {
+    fail("Expected distinct chronological cycles of one float and direction.")
+  }
+  let result : Json = {
+    "kind": "argo_oxygen_cycles",
+    "earlier": if a.cycle < b.cycle {
+      one
+    } else {
+      two
+    },
+    "later": if a.cycle < b.cycle {
+      two
+    } else {
+      one
+    },
+    "comparison": change_report(c, levels),
   }
   println(result.stringify())
 }

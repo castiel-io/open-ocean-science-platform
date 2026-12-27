@@ -71,6 +71,8 @@
 !/oxygen/layers.mbt
 !/oxygen/layers_wbtest.mbt
 !/oxygen/structure.mbt
+!/oxygen/cycles.mbt
+!/oxygen/cycles_wbtest.mbt
 !/oxygen/structure_wbtest.mbt
 !/cmd/bgc/
 /cmd/bgc/*
@@ -484,6 +486,7 @@
 !/browser/platform/data/prepare_earth.py
 !/browser/platform/data/profiles.json
 !/browser/platform/data/oxygen.json
+!/browser/platform/data/oxygen-cycle.json
 !/browser/platform/data/transects.json
 !/browser/platform/data/track-bed.json
 !/browser/platform/data/nearby.json

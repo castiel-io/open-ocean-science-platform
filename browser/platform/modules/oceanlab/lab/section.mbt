@@ -71,9 +71,8 @@ pub fn oxygen_cast(rows : Array[Array[Double]], lat : Double) -> Array[Array[Dou
 }
 
 ///|
-#export_name("hypoxia")
-pub fn hypoxia(points : Array[Array[Double]], threshold : Double, gap : Double) -> String {
-  let samples : Array[@oxygen.PairedSample?] = points.map(r => {
+fn paired_rows(points : Array[Array[Double]]) -> Array[@oxygen.PairedSample?] {
+  points.map(r => {
     if r.length() == 5 {
       Some({
         sample: {index:r[0].to_int(), depth_m:r[1], oxygen_mg_l:r[2]},
@@ -81,8 +80,30 @@ pub fn hypoxia(points : Array[Array[Double]], threshold : Double, gap : Double) 
       })
     } else { None }
   })
+}
+
+///|
+#export_name("hypoxia")
+pub fn hypoxia(points : Array[Array[Double]], threshold : Double, gap : Double) -> String {
+  let samples = paired_rows(points)
   guard @oxygen.structure(samples, threshold_mg_l=threshold, max_gap_m=gap) is Some(groups) else {
     return "null"
   }
   Json(groups.map(segment)).stringify()
+}
+
+///|
+#export_name("compareCycles")
+pub fn compare_cycles(
+  wmo : String, direction : String, meta : Array[Double],
+  first : Array[Array[Double]], second : Array[Array[Double]], threshold : Double, gap : Double,
+) -> String {
+  fn cast(i : Int, rows : Array[Array[Double]]) -> @oxygen.Cast {
+    {wmo,direction,cycle:meta[i].to_int(),juld:meta[i+1],lon:meta[i+2],lat:meta[i+3],
+      samples:paired_rows(rows)}
+  }
+  guard meta.length()==8 &&
+    @oxygen.compare_cycles(cast(0,first),cast(4,second),threshold_mg_l=threshold,max_gap_m=gap)
+      is Some(c) else {return "null"}
+  change_report(c,true).stringify()
 }

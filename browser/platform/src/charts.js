@@ -134,7 +134,7 @@ function attachPlots(){
       const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse())
       const h=host.getBoundingClientRect(),dx=e.clientX-h.left
       let best=Infinity,hit
-      for(const s of c.oxygen?[series[0]]:series)for(const p of s.points){
+      for(const s of c.oxygen?[series[0]]:c.cycles?series.slice(0,2):series)for(const p of s.points){
         const d=(X(p[0])-x)**2+(Y(p[1])-y)**2
         if(d<best){best=d;hit=[s,p]}
       }
@@ -157,10 +157,14 @@ function attachPlots(){
         if(c.stationDepths)tip.append(' · '+fmt(q.depth,1)+' m')
         alignDepth(q.depth)
       }
-      if(q.big||c.oxygen||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
+      if(c.cycles){
+        q.cycleIndex=s.points.indexOf(p)
+        q.cycleSeries=series.indexOf(s)
+      }
+      if(q.big||c.oxygen||c.cycles||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
         q.point=p
         syncTimeline()
-        if(motion||c.oxygen)redraw()
+        if(motion||c.oxygen||c.cycles)redraw()
       }
       if(c.bearing!==undefined){
         const {eastKm,northKm}=GeoFrame.along(c.bearing,p[0])

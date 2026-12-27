@@ -83,29 +83,43 @@ pub fn structure(
   let result = []
   let mut start = 0
   for coverage in groups {
-    let mut thermocline : GradientPeak? = None
-    let mut pycnocline : GradientPeak? = None
     let end = start + coverage.count
-    for i = start + 1; i < end; i = i + 1 {
-      let a = pairs[i - 1]
-      let b = pairs[i]
-      let dz = b.sample.depth_m - a.sample.depth_m
-      let cooling = (a.ct_c - b.ct_c) / dz
-      let denser = (b.sigma0_kg_m3 - a.sigma0_kg_m3) / dz
-      guard !cooling.is_inf() && !denser.is_inf() else { return None }
-      if cooling > thermocline.map(p => p.gradient).unwrap_or(0.0) {
-        thermocline = Some(
-          peak(a.sample, b.sample, cooling, coverage.minimum, threshold_mg_l),
-        )
-      }
-      if denser > pycnocline.map(p => p.gradient).unwrap_or(0.0) {
-        pycnocline = Some(
-          peak(a.sample, b.sample, denser, coverage.minimum, threshold_mg_l),
-        )
-      }
+    guard gradients(coverage, pairs, start, end, threshold_mg_l) is Some(s) else {
+      return None
     }
-    result.push({ coverage, thermocline, pycnocline, })
+    result.push(s)
     start = end
   }
   Some(result)
+}
+
+///|
+fn gradients(
+  coverage : Coverage,
+  pairs : Array[PairedSample],
+  start : Int32,
+  end : Int32,
+  threshold_mg_l : Double,
+) -> Structure? {
+  let mut thermocline : GradientPeak? = None
+  let mut pycnocline : GradientPeak? = None
+  for i = start + 1; i < end; i = i + 1 {
+    let a = pairs[i - 1]
+    let b = pairs[i]
+    let dz = b.sample.depth_m - a.sample.depth_m
+    let cooling = (a.ct_c - b.ct_c) / dz
+    let denser = (b.sigma0_kg_m3 - a.sigma0_kg_m3) / dz
+    guard !cooling.is_inf() && !denser.is_inf() else { return None }
+    if cooling > thermocline.map(p => p.gradient).unwrap_or(0.0) {
+      thermocline = Some(
+        peak(a.sample, b.sample, cooling, coverage.minimum, threshold_mg_l),
+      )
+    }
+    if denser > pycnocline.map(p => p.gradient).unwrap_or(0.0) {
+      pycnocline = Some(
+        peak(a.sample, b.sample, denser, coverage.minimum, threshold_mg_l),
+      )
+    }
+  }
+  Some({ coverage, thermocline, pycnocline, })
 }

@@ -2,7 +2,7 @@
 // water properties in MoonBit and keep gaps out of both plots and the volume.
 const bgc=(()=>{
   const options=[["5905091","实测氧 · 阿拉伯海"],["5905142","实测氧 · 南大西洋"],
-    ["5904106","实测氧 · 北太平洋"],["5904851","实测氧 · 南太平洋"],["bgc-local","本地实测氧"]];
+    ["5904106","实测氧 · 北太平洋"],["5904851","实测氧 · 南太平洋"],["oxygen-cycles","跨周期 · 阿拉伯海"],["bgc-local","本地实测氧"]];
   const cache=new WeakMap();
   let local=null;
   function prepare(raw){
@@ -25,7 +25,12 @@ const bgc=(()=>{
     return data;
   }
   function result({kind,threshold,gap=60}){
-    const raw=kind==="bgc-local"?local?.data:oxygenCasts[kind];
+    const raw=kind==="oxygen-cycles"?[oxygenCasts["5905091"],oxygenCasts.second]:
+      kind==="bgc-local"?local?.data:oxygenCasts[kind];
+    if(Array.isArray(raw))return compare(raw,threshold,gap);
+    return single(raw,threshold,gap);
+  }
+  function single(raw,threshold,gap){
     if(!raw)throw Error("请导入 BGC-Argo 溶解氧剖面。");
     const data=prepare(raw);
     const coverage=JSON.parse(kernels.hypoxia(data.points,threshold,gap));
@@ -70,12 +75,37 @@ const bgc=(()=>{
       charts:[measured,trace("饱和度","%","saturation_pct"),trace("表观耗氧量","µmol/kg","aou_umol_kg")],
       download:{oxygenProfile:profile}};
   }
+  function compare(raw,threshold,gap){
+    const [a,b]=[...raw].sort((x,y)=>x.cycle-y.cycle);
+    if(a.wmo!==b.wmo||a.direction!==b.direction||a.cycle===b.cycle||!(b.juld>a.juld))
+      throw Error("请选择同一浮标、同一方向、时间先后明确的两个不同周期。");
+    const meta=[a,b].flatMap(r=>[r.cycle,r.juld,r.lon,r.lat]);
+    const comparison=JSON.parse(kernels.compareCycles(a.wmo,a.direction,meta,prepare(a).points,prepare(b).points,threshold,gap));
+    if(!comparison)throw Error("请核对测氧深度和间隔。");
+    const before=single(a,threshold,gap),after=single(b,threshold,gap);
+    const earlier=before.download.oxygenProfile,later=after.download.oxygenProfile;
+    const {days,distance_km,common_m,mean_delta_mg_l:mean,spans}=comparison;
+    const rows=spans.flatMap(s=>s.rows.map((r,i)=>({...r,start:i===0})));
+    const trace=(title,unit,key)=>{
+      const series=(which,cast)=>line("周期 "+cast.cycle,rows.map(r=>[r.depth_m,r[which][key],r.start]));
+      return {...chart(title,"m",unit,series("earlier",a),series("later",b)),cycles:true};
+    };
+    const charts=rows.length?[trace("实测溶解氧","mg/L","oxygen_mg_l"),trace("保守温度","°C","ct_c"),
+      trace("位密度异常","kg/m³","sigma0_kg_m3")]:[];
+    if(charts.length)charts[0].series.push(line("低氧阈值",[[rows[0].depth_m,threshold],[rows.at(-1).depth_m,threshold]]));
+    const metrics=[mean==null?["平均氧变化","未知",""]:metric("平均氧变化",mean,"mg/L",4),
+      metric("共同覆盖厚度",common_m,"m",1),metric("观测间隔",days,"天"),metric("站位距离",distance_km,"km")];
+    return {anchor:after.anchor,metrics,charts,cycleRows:rows,
+      source:"BGC-Argo · "+a.wmo+" · "+earlier.date+" → "+later.date+"。后期减前期，按共同深度加权。三维水柱显示后期观测。",
+      download:{oxygenCycles:{kind:"argo_oxygen_cycles",earlier,later,comparison}}};
+  }
   return {options,active:p=>options.some(([key])=>key===p.kind),result,
     get local(){return local},
-    install(data,file){
-      prepare(data);
+    install(data,files){
+      if(Array.isArray(data))compare(data,2,60);
+      else prepare(data);
       const old=local;
-      local={data,file};
+      local={data,files};
       return ()=>{local=old};
     }
   };

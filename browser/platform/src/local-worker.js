@@ -227,17 +227,22 @@ async function dispatch(d){
         if(total>64*1024*1024)throw Error('核心数据解压后合计超过 64 MiB，请分批导入。')
         files.push(converted)
       }
-      for(const file of files){
+      const casts=[]
+      for(const [i,file] of files.entries()){
         if(file.size>16*1024*1024)throw Error('单份剖面不能超过 16 MiB。')
         const bytes=new Uint8Array(await file.arrayBuffer())
         if(!hasOxygenProfile(bytes))continue
-        if(files.length!==1)throw Error('请单独打开一份 BGC-Argo 溶解氧剖面。')
+        if(files.length>2)throw Error('请打开一份或两份溶解氧剖面。')
         const raw=localOxygen(bytes)
         if(!raw.startsWith('{'))throw Error('需要延时模式的单周期溶解氧剖面。'+raw)
         const oxygen=JSON.parse(raw)
         if(!oxygen.samples.length)throw Error('没有通过质控的测氧层。')
-        oxygen.sha256=await fingerprint(await d.files[0].arrayBuffer())
-        return {oxygen}
+        oxygen.sha256=await fingerprint(await d.files[i].arrayBuffer())
+        casts.push(oxygen)
+      }
+      if(casts.length){
+        if(casts.length!==files.length)throw Error('溶解氧剖面不能与核心剖面混合导入。')
+        return {oxygen:casts.length===1?casts[0]:casts}
       }
       return analyzeData(files,null,d.files,null,d.preview)
     }

@@ -325,6 +325,28 @@ function metricsHTML(rows){
   const entry=([k,v,u])=>'<div class="row"><span>'+esc(k)+'</span><span><strong>'+esc(v)+'</strong> <small>'+esc(u)+'</small></span></div>'
   return '<div class="metrics">'+rows.slice(0,4).map(entry).join('')+'</div>'+(rows.length>4?'<details><summary>更多指标 · '+(rows.length-4)+'</summary><div class="metrics">'+rows.slice(4).map(entry).join('')+'</div></details>':'')
 }
+function cycleSummary({earlier:a,later:b,comparison:c}){
+  if(!c.spans.length)return '<section class="hint">没有共同连续深度，请检查测氧间隔和观测范围。</section>'
+  const length=s=>s.later.last.depth_m-s.later.first.depth_m
+  const span=c.spans.reduce((best,s)=>length(s)>length(best)?s:best)
+  const x=span.earlier,y=span.later
+  const number=(v,d=1)=>v==null?'—':fmt(v,d)
+  const row=(name,p,q,diff,d=1)=>'<tr><td>'+name+'</td><td>'+number(p,d)+'</td><td>'+number(q,d)+'</td><td>'+
+    (diff>0?'+':'')+number(diff,d)+'</td></tr>'
+  const delta=span.delta
+  const layer=s=>s.layers.length===1?s.layers[0]:null
+  const u=layer(x),v=layer(y)
+  return '<section id="cycleSummary">'+heading('layers',c.spans.length===1?'共同深度':'最长共同段')+
+    '<div class="meta">'+fmt(x.first.depth_m,1)+'–'+fmt(x.last.depth_m,1)+' m</div>'+
+    '<table><thead><tr><th></th><th>周期 '+a.cycle+'</th><th>周期 '+b.cycle+'</th><th>Δ</th></tr></thead><tbody>'+
+    row('最低氧 mg/L',x.minimum.oxygen_mg_l,y.minimum.oxygen_mg_l,delta.minimum_mg_l,3)+
+    row('最低氧深度 m',x.minimum.depth_m,y.minimum.depth_m,delta.minimum_depth_m)+
+    row('温跃层候选 m',x.thermocline?.mid_m,y.thermocline?.mid_m,delta.thermocline_m)+
+    row('密跃层候选 m',x.pycnocline?.mid_m,y.pycnocline?.mid_m,delta.pycnocline_m)+
+    row('低氧层数',x.layers.length,y.layers.length,delta.layer_count,0)+
+    (u||v?row('低氧上界 m',u?.top_m,v?.top_m,delta.top_m)+row('低氧下界 m',u?.bottom_m,v?.bottom_m,delta.bottom_m)+
+      row('低氧厚度 m',u?.thickness_m,v?.thickness_m,delta.thickness_m):'')+'</tbody></table></section>'
+}
 function oxygenStructure({peaks,interpolated,focus}){
   const rows=peaks.map(({label,color,unit,peak:p},i)=>{
     const name='<span style="color:'+color+'">'+label+'</span>'
@@ -386,7 +408,12 @@ function calculate(){
       sourceText=lab.source
       result=oxygen||lab.calc(labValues[topic],station,topic==='hydro'&&labValues.hydro.kind==='observed'?stations[other]:undefined)
       sourceText=result.source||lab.source
-      if(oxygen){
+      if(oxygen?.cycleRows){
+        const {earlier:a,later:b,comparison:c}=oxygen.download.oxygenCycles
+        el('caption').textContent='BGC-Argo · '+a.wmo+' · '+a.cycle+' → '+b.cycle
+        result.extra=table(['周期','有效层','剔除层','连续观测段'],[a,b].map(o=>[o.cycle,o.accepted,o.rejected.length,o.coverage.length]))+
+          table(['起点 m','终点 m','共同深度点'],c.spans.map(s=>[fmt(s.earlier.first.depth_m,1),fmt(s.earlier.last.depth_m,1),s.rows.length]))
+      }else if(oxygen){
         const o=oxygen.download.oxygenProfile
         sourceText+=' '+coords(anchor)
         el('caption').textContent='溶解氧 · '+o.wmo+' / '+o.cycle+' · '+o.date
@@ -448,7 +475,7 @@ function calculate(){
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
-    if(oxygen)html+=oxygenStructure(oxygen)
+    if(oxygen)html+=oxygen.cycleRows?cycleSummary(oxygen.download.oxygenCycles):oxygenStructure(oxygen)
     if(route){
       PathView.feature(result)
       PathView.attach(result)
@@ -522,6 +549,24 @@ function syncTimeline(){
     const u=motion?.arrival?arrivalPosition(x):x
     const picked=plots.find(q=>q.hover&&q.point)
     let point=main.point
+    if(main.c.cycles){
+      const rows=result.cycleRows
+      const i=picked?.c.cycles?picked.cycleIndex:Math.round(u*(rows.length-1))
+      const r=rows[i]
+      for(const q of plots)if(q.c.cycles)q.move(q.series[q.hover?q.cycleSeries:1].points[i])
+      scene.focus=r.depth_m
+      t.textContent='共同深度';v.textContent=fmt(r.depth_m,2)+' m'
+      const ids=s=>s.upper===s.lower?s.upper:s.upper+'–'+s.lower
+      el('pointX').textContent=v.textContent+' · '+Locale.translate('原层号')+' '+ids(r.earlier)+' / '+ids(r.later)
+      const values=main.series.slice(0,2).map(s=>s.points[i][1])
+      const delta=values[1]-values[0]
+      const change='Δ '+(delta>0?'+':'')+fmt(delta,4)+unit(main.c.yUnit)
+      el('readout').textContent=change
+      el('waterPair').textContent=change
+      values.forEach((value,k)=>el('live'+k).textContent=fmt(value,4)+unit(main.c.yUnit))
+      if(el('live2'))el('live2').textContent=fmt(labValues.oxygen.threshold,2)+' mg/L'
+      return
+    }
     if(main.c.oxygen){
       const rows=result.download.oxygenProfile.levels
       const i=picked?.c.oxygen?picked.series[0].points.indexOf(picked.point):Math.round(u*(rows.length-1))
