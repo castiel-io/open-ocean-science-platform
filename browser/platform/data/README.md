@@ -46,3 +46,9 @@
 [oxygen-cycle.json](oxygen-cycle.json) 另存同一 Argo GDAC 来源的 [5905091 第 2 周期](https://data-argo.ifremer.fr/dac/aoml/5905091/profiles/SD5905091_002.nc)，沿用上述字段和质控规则。208 个有效测氧层与第 1 周期配成[跨周期示例](../../../docs/oxygen.md#同一浮标跨周期比较)。仅固定两次观测的输入，共同深度和变化量在运行时计算。
 
 [oxygen-chla.json](oxygen-chla.json) 是 [Argo GDAC 墨西哥湾 4903622 第 30 周期](https://data-argo.ifremer.fr/dac/aoml/4903622/profiles/SD4903622_030.nc)的配对示例。69 个测氧层沿用上述格式。`chlorophyll.samples` 的 43 行依次为原层号、CHLA 调整值和调整误差（mg/m³）。仅保留同层且压力偏移为零的合格观测，未配对原因另列。峰值、积分与温密结构在工作台内计算。参见[筛选与验证](../../../docs/oxygen.md#叶绿素与垂向生态结构)。
+
+## 水下光照样本
+
+[par.json](par.json) 收录 Argo GDAC 的两份单周期 S 剖面节选。[巴芬湾 4901802 第 1 周期](https://data-argo.ifremer.fr/dac/coriolis/4901802/profiles/SD4901802_001.nc)含 214 条光照和 277 条叶绿素观测，[地中海 6901769 第 2 周期](https://data-argo.ifremer.fr/dac/coriolis/6901769/profiles/SD6901769_002.nc)分别为 239 条和 204 条。原件可能更新，`sha256` 对应所用的 NetCDF-4 文件。数据来自国际 [Argo 计划及各国参与项目](https://doi.org/10.17882/42182)，由 Argo 全球数据中心提供。
+
+`par` 和 `chla` 独立保留合格的调整值。`samples` 依次为从零开始的原层号、调整压力（dbar）、调整值、调整误差、压力偏移（dbar）和此前是否断开（1 或 0）。光照单位为 µmol photons m⁻² s⁻¹，叶绿素为 mg/m³。`rejected` 给出剔除层号与原因，`unsampled` 只统计未采样槽位。工作台按[光照筛选规则](../../../docs/optics.md#实测光照与叶绿素)实时计算深度和各项结果。

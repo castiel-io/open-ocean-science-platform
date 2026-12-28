@@ -210,3 +210,13 @@ fn analyze_profiles(
   }
   ""
 }
+
+///|
+#export_name("readPAR")
+pub fn read_par(bytes : Bytes) -> String {
+  let p = @argo.read_radiometry(bytes) catch {
+    Failure(msg) => return msg
+    _ => return "invalid S-profile"
+  }
+  p.report().stringify()
+}

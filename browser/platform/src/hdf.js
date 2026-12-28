@@ -758,7 +758,7 @@
       for (let j = 0; j < w; j++) bytes[i + j] = data[i + w - j - 1]
     return bytes
   }
-  async function argo(file) {
+  async function argo(file, optical = false) {
     const head = new Uint8Array(await file.slice(0, 8).arrayBuffer())
     if (head[0] === 67 && head[1] === 68 && head[2] === 70) return file
     check(file.size <= maxFile, '单文件上限为 64 MiB')
@@ -769,12 +769,15 @@
     const required = [
       'DATA_TYPE', 'FORMAT_VERSION', 'REFERENCE_DATE_TIME', 'PLATFORM_NUMBER',
       'CYCLE_NUMBER', 'DIRECTION',
-      ...(oxygen ? ['STATION_PARAMETERS', 'PARAMETER_DATA_MODE', 'DOXY', 'DOXY_QC', 'DOXY_dPRES',
+      ...(optical ? ['STATION_PARAMETERS', 'PARAMETER_DATA_MODE',
+        ...['DOWNWELLING_PAR', ...(ar.links.has('CHLA_ADJUSTED') ? ['CHLA'] : [])]
+          .flatMap(k => ['', '_QC', '_dPRES', '_ADJUSTED', '_ADJUSTED_QC', '_ADJUSTED_ERROR'].map(s => k + s))]
+        : oxygen ? ['STATION_PARAMETERS', 'PARAMETER_DATA_MODE', 'DOXY', 'DOXY_QC', 'DOXY_dPRES',
         'DOXY_ADJUSTED', 'DOXY_ADJUSTED_QC', 'DOXY_ADJUSTED_ERROR'] : ['VERTICAL_SAMPLING_SCHEME', 'DATA_MODE']),
-      ...(oxygen && ar.links.has('CHLA_ADJUSTED') ? ['CHLA', 'CHLA_QC', 'CHLA_dPRES',
+      ...(!optical && oxygen && ar.links.has('CHLA_ADJUSTED') ? ['CHLA', 'CHLA_QC', 'CHLA_dPRES',
         'CHLA_ADJUSTED', 'CHLA_ADJUSTED_QC', 'CHLA_ADJUSTED_ERROR'] : []),
       'LATITUDE', 'LONGITUDE', 'JULD', 'JULD_QC', 'POSITION_QC',
-      ...['PRES', 'TEMP', 'PSAL'].flatMap(key => ['', '_QC', '_ERROR'].map(s => key + '_ADJUSTED' + s)),
+      ...(optical ? ['PRES'] : ['PRES', 'TEMP', 'PSAL']).flatMap(key => ['', '_QC', '_ERROR'].map(s => key + '_ADJUSTED' + s)),
     ]
     const dims = new Map(), fields = []
     let bytesUsed = 0

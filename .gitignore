@@ -136,6 +136,13 @@
 !/optics/
 /optics/*
 !/optics/optics.mbt
+!/optics/par.mbt
+!/optics/par_wbtest.mbt
+!/cmd/par/
+/cmd/par/*
+!/cmd/par/main.mbt
+!/cmd/par/report.mbt
+!/cmd/par/moon.pkg
 !/optics/optics_wbtest.mbt
 !/optics/moon.pkg
 !/cmd/optics/
@@ -247,6 +254,7 @@
 !/argo/cf_wbtest.mbt
 !/argo/profile.mbt
 !/argo/oxygen.mbt
+!/argo/radiometry.mbt
 !/argo/reader_wbtest.mbt
 !/observations/
 /observations/*
@@ -491,6 +499,7 @@
 !/browser/platform/data/oxygen.json
 !/browser/platform/data/oxygen-cycle.json
 !/browser/platform/data/oxygen-chla.json
+!/browser/platform/data/par.json
 !/browser/platform/argo-classic.mjs
 !/browser/platform/data/transects.json
 !/browser/platform/data/track-bed.json
@@ -526,6 +535,7 @@
 !/browser/platform/modules/oceanlab/local-data.js
 !/browser/platform/modules/oceanlab/observations.js
 !/browser/platform/modules/oceanlab/oxygen.js
+!/browser/platform/modules/oceanlab/par.js
 !/browser/platform/modules/oceanlab/verify.mjs
 !/browser/platform/modules/oceanlab/lab/
 /browser/platform/modules/oceanlab/lab/*

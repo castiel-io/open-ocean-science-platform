@@ -53,7 +53,8 @@ const Experiment=(()=>{
     check(object(params))
     const values={}
     for(const d of [...lab.params,...extra]){
-      const x=id==='oxygen'&&d.key==='gap'&&params.gap===undefined?60:params[d.key]
+      const x=id==='optics'&&['kind','gap','fit'].includes(d.key)&&params[d.key]===undefined?d.value:
+        id==='oxygen'&&d.key==='gap'&&params.gap===undefined?60:params[d.key]
       if(d.options)check(d.options.some(([value])=>value===x))
       else if(id==='modes'&&['top','bottom'].includes(d.key))check(between(x,0,13000))
       else check(between(x,d.min,d.max)||x===d.value)
@@ -124,6 +125,7 @@ const Experiment=(()=>{
     if(coarse&&topic==='terrain')charts.push([sample(latitudeHeights(p))])
     return {mld:p.mld_m,heat:p.heat_j_m2,levels:p.rows.length,checked:currentData.check.checked,
       columns,studyRows:topic==='study'?jobOutput?.rows.length:undefined,
+      light:exportData.lightProfile?lightLab.checks(exportData.lightProfile):undefined,
       oxygen:exportData.oxygenProfile&&result?.anchor&&topic==='oxygen'?oxygenChecks(exportData.oxygenProfile):undefined,
       pigment:result?.peak&&result.joint?[result.peak.index,result.peak.mg_m3,result.peak.integral_mg_m2,
         result.peak.oxygen_mg_l,result.peak.error_mg_m3,exportData.oxygenProfile.chlorophyll.accepted]:undefined,
@@ -157,7 +159,11 @@ const Experiment=(()=>{
       index_date:nearbySource?.index_date??station.origin?.index_date}
     const {files,options}=captureDataView()
     let attachment=null
-    if(topic==='oxygen'&&labValues.oxygen.kind==='bgc-local'){
+    if(topic==='optics'&&labValues.optics.kind==='par-local'){
+      check(lightLab.local,'unsupported')
+      attachment={kind:'par',params:labParams(topic,labValues.optics)}
+      files.push(lightLab.local.file)
+    }else if(topic==='oxygen'&&labValues.oxygen.kind==='bgc-local'){
       check(oxygenLab.local,'unsupported')
       attachment={kind:'oxygen',params:labParams(topic,labValues.oxygen)}
       files.push(...oxygenLab.local.files)
@@ -254,7 +260,7 @@ const Experiment=(()=>{
     if(doc.attachment)check(!shared&&files.length>n&&doc.lab===null)
     else{
       doc.lab=labParams(doc.view.topic,doc.lab)
-      check(doc.lab?.externalSource!=='local'&&doc.lab?.kind!=='bgc-local')
+      check(doc.lab?.externalSource!=='local'&&doc.lab?.kind!=='bgc-local'&&doc.lab?.kind!=='par-local')
     }
     return doc
   }
@@ -328,10 +334,14 @@ const Experiment=(()=>{
     }
     const sound=params.soundSource==='file'?await text():null
     const bed=params.bedMode==='file'?await text():null
-    let more=files.slice(pos),line,external,oxygen
+    let more=files.slice(pos),line,external,oxygen,light
     if(doc.attachment){
       const {kind,params}=doc.attachment
-      if(kind==='oxygen'){
+      if(kind==='par'){
+        check(v.topic==='optics'&&more.length===1&&params.kind==='par-local')
+        light={data:await ask('par',{file:more[0]}),file:more[0]}
+        doc.lab=labParams(v.topic,params)
+      }else if(kind==='oxygen'){
         check(v.topic==='oxygen'&&(more.length===1||more.length===2)&&params.kind==='bgc-local')
         const reply=await ask('files',{files:more,preview:true})
         check(reply.oxygen,'data')
@@ -350,7 +360,7 @@ const Experiment=(()=>{
     check(['variable','series'].includes(v.topic)||!more.length)
     if(!input&&['variable','catalog','study','propagation'].includes(v.topic)&&data.builtin)input=await ask('demoInput')
     const prepared=await prepareDataView(v.topic,doc.options,more,input?.originals??[],data,p,input?.index,input?.files)
-    return {data,input,source,p,sound,bed,prepared,line,external,oxygen}
+    return {data,input,source,p,sound,bed,prepared,line,external,oxygen,light}
   }
   function display(v){
     const c=v.camera,t=v.playback
@@ -380,6 +390,7 @@ const Experiment=(()=>{
     try{
       if(sound){setSoundRows(readLocalSound(sound.text));localInputs.set(importedSound,[sound.file])}
       if(bed){setBedText(bed.text);localInputs.set(importedAcousticBed,[bed.file])}
+      if(staged.light)undoLocal=lightLab.install(staged.light.data,staged.light.file)
       if(staged.oxygen)undoLocal=oxygenLab.install(staged.oxygen.data,staged.oxygen.files,!checks?.pigment)
       ac=acoustics(v.topic,p,params)
       if(external){

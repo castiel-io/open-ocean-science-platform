@@ -413,14 +413,24 @@ const oxygen = {
 };
 
 const optics = {
-  id:"optics",name:"海水透光",
+  id:"optics",name:"海水透光",radiometry,
   source:"合成双层水体，按单波长计算透射率。下层衰减系数 0.025 m⁻¹。",
   params:[
+    menu("kind","水样来源",[["model","双层水体"],["bay","光照与叶绿素 · 巴芬湾"],
+      ["med","光照与叶绿素 · 地中海"],["par-local","本地实测光照"]],"model"),
+    range("fit","表层拟合深度","m",5,20,1,10),
+    range("gap","最大采样间隔","m",1,20,1,5),
     range("depth","目标深度","m",0,250,1,45),
     range("kd","上层衰减系数","m⁻¹",.02,.18,.005,.07),
     range("upper","上层厚度","m",4,100,2,30)
   ],
-  calc({depth,kd,upper}) {
+  visibleParams(v) {
+    return this.params.filter(d=>d.key==="kind"||(["fit","gap"].includes(d.key)===(v.kind!=="model")))
+      .map(d=>d.key==="kind"&&!radiometry.local?{...d,options:d.options.slice(0,-1)}:d);
+  },
+  calc(p) {
+    if(p.kind&&p.kind!=="model")return radiometry.result(p);
+    const {depth,kd,upper}=p;
     const [a,...rows]=kernels.light(depth,kd,upper);
     const percent=a[0]>0&&a[0]<.001?["透射率",a[0].toExponential(2),"%"]:metric("透射率",a[0],"%",3);
     return {

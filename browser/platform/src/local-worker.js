@@ -218,6 +218,14 @@ async function dispatch(d){
       if(!TethysHDF.detect(bytes))throw Error('文件不含可识别的 HDF5 数据。')
       return gridVariable(bytes,d.name,d.unit)
     }
+    case 'par':{
+      if(!d.file?.size||d.file.size>67108864)throw Error('请选择一份不超过 64 MiB 的光照剖面。')
+      const file=await TethysHDF.argo(d.file,true)
+      if(file.size>16777216)throw Error('单份剖面不能超过 16 MiB。')
+      const raw=engine.readPAR(new Uint8Array(await file.arrayBuffer()))
+      if(!raw.startsWith('{'))throw Error('需要含有效延时校正 PAR 的单周期剖面。'+raw)
+      return {...JSON.parse(raw),sha256:await fingerprint(await d.file.arrayBuffer())}
+    }
     case 'files':{
       const files=[]
       let total=0

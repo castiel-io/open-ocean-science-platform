@@ -30,64 +30,8 @@ pub(all) struct OxygenProfile {
 /// parameter modes by name, independently of parameter order and filename.
 pub fn read_oxygen(data : Bytes) -> OxygenProfile raise {
   let f = parse_file(data)
-  guard f.sizes.get("N_PROF") == Some(1) &&
-    f.sizes.get("N_LEVELS") is Some(slots) &&
-    slots > 0 &&
-    slots <= 10000 &&
-    f.sizes.get("N_PARAM") is Some(n) &&
-    n > 0 &&
-    n <= 256 &&
-    f.sizes.get("DATE_TIME") == Some(14) &&
-    f.sizes.get("STRING4") == Some(4) &&
-    f.sizes.get("STRING8") == Some(8) &&
-    f.sizes.get("STRING32") == Some(32) &&
-    f.sizes.get("STRING64") == Some(64) else {
-    fail("expected one Argo S-profile")
-  }
-  guard text(data, f.field("DATA_TYPE", 2, ["STRING32"]), 32) ==
-    "Argo synthetic profile" &&
-    text(data, f.field("FORMAT_VERSION", 2, ["STRING4"]), 4) == "1.0" &&
-    text(data, f.field("REFERENCE_DATE_TIME", 2, ["DATE_TIME"]), 14) ==
-    "19500101000000" else {
-    fail("unsupported S-profile schema or time origin")
-  }
-  let names = f.field("STATION_PARAMETERS", 2, ["N_PROF", "N_PARAM", "STRING64"])
-  let modes = f.field("PARAMETER_DATA_MODE", 2, ["N_PROF", "N_PARAM"])
-  let seen : Map[String, Bool] = Map([])
-  let mut chla_mode = None
-  for i in 0..<n {
-    let name = text(data, names + 64 * i, 64)
-    if name == "CHLA" {
-      guard chla_mode is None else { fail("duplicate CHLA parameter") }
-      chla_mode = Some(text(data, modes + i, 1))
-    }
-    if name == "PRES" || name == "TEMP" || name == "PSAL" || name == "DOXY" {
-      guard !seen.contains(name) && data[modes + i] == b'D' else {
-        fail("duplicate or non-delayed parameter " + name)
-      }
-      seen[name] = true
-    }
-  }
-  guard seen.length() == 4 else { fail("missing CTD or DOXY parameter") }
-  let axis = ["N_PROF"]
-  let wmo = text(data, f.field("PLATFORM_NUMBER", 2, ["N_PROF", "STRING8"]), 8)
-  let cycle = be32(data, f.field("CYCLE_NUMBER", 4, axis))
-  let direction = text(data, f.field("DIRECTION", 2, axis), 1)
-  check_identity(wmo, cycle, direction)
-  let lat = real64(data, f.field("LATITUDE", 6, axis, units="degree_north"))
-  let lon = real64(data, f.field("LONGITUDE", 6, axis, units="degree_east"))
-  let juld = real64(
-    data,
-    f.field("JULD", 6, axis, units="days since 1950-01-01 00:00:00 UTC"),
-  )
-  let time_qc = quality_code(data[f.field("JULD_QC", 2, axis)])
-  guard lat.abs() <= 90 &&
-    lon.abs() <= 180 &&
-    juld.abs() < 99999 &&
-    data[f.field("POSITION_QC", 2, axis)] == b'1' &&
-    (time_qc == 1 || time_qc == 8) else {
-    fail("invalid S-profile location or time")
-  }
+  let h = synthetic_header(f, data, ["PRES", "TEMP", "PSAL", "DOXY"])
+  let { slots, wmo, cycle, direction, lat, lon, juld, time_qc, chla_mode, } = h
   let p = f.parameter("PRES_ADJUSTED", "decibar")
   let t = f.parameter("TEMP_ADJUSTED", "degree_Celsius")
   let s = f.parameter("PSAL_ADJUSTED", "psu")

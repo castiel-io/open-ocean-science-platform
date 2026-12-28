@@ -1,4 +1,4 @@
-const formats=[['files','Argo 核心或溶解氧剖面 · NetCDF'],['variable','NetCDF 变量与单位'],['cast','温盐剖面 · CSV / TXT'],['sound-csv','声速剖面 · CSV'],['index','Argo 浮标目录 · TXT / GZ'],['cache','浮标目录缓存 · BIN'],['patch','目录更新或补丁 · JSON'],['snapshot','断面快照回放 · JSON'],['terrain-ref','海岸线与地形采样'],['bed','声学海床断面 · CSV'],['estuary-line','河口盐度断面 · CSV'],['coast-line','近岸水深断面 · CSV'],...externalFormats,['waves','波浪观测'],['wave-events','波浪事件'],['wave-spectrum','波谱'],['wind-power','风功率密度'],['wave-power','波浪能流'],['tides','潮汐预报对比'],['backtest','潮汐回测'],['constituents','分潮拟合'],['tide-selection','分潮筛选'],['enso','ONI 与 RONI'],['heat','海洋热含量'],['marine-heatwaves','海洋热浪'],['marine-extremes','极端海温'],['sst-trend','海温趋势']]
+const formats=[['files','Argo 核心或溶解氧剖面 · NetCDF'],['par','光照与叶绿素 · NetCDF'],['variable','NetCDF 变量与单位'],['cast','温盐剖面 · CSV / TXT'],['sound-csv','声速剖面 · CSV'],['index','Argo 浮标目录 · TXT / GZ'],['cache','浮标目录缓存 · BIN'],['patch','目录更新或补丁 · JSON'],['snapshot','断面快照回放 · JSON'],['terrain-ref','海岸线与地形采样'],['bed','声学海床断面 · CSV'],['estuary-line','河口盐度断面 · CSV'],['coast-line','近岸水深断面 · CSV'],...externalFormats,['waves','波浪观测'],['wave-events','波浪事件'],['wave-spectrum','波谱'],['wind-power','风功率密度'],['wave-power','波浪能流'],['tides','潮汐预报对比'],['backtest','潮汐回测'],['constituents','分潮拟合'],['tide-selection','分潮筛选'],['enso','ONI 与 RONI'],['heat','海洋热含量'],['marine-heatwaves','海洋热浪'],['marine-extremes','极端海温'],['sst-trend','海温趋势']]
 let worker,seq=0,storeTasks=new Map(),busy=false,geo,terrainJob,workerBackend='',surfaceData
 let remoteTables=false,atlasReady=false,atlasRequest
 async function ask(action,payload={}){
@@ -24,6 +24,7 @@ async function ask(action,payload={}){
   })
 }
 const getFileHint=k=>({
+  par:'选择一份含延时校正光合有效辐射（PAR）的 Argo SD 剖面。叶绿素可选。',
   files:'核心剖面最多 32 份，或打开一份测氧 SD 剖面。含合格叶绿素时自动配对。对比时同时选取同一浮标的两个周期。支持部分 NetCDF-4，单份字段最多 16 MiB，文件合计最多 64 MiB。',
   cast:'每份包含一条剖面。支持 Tethys 14 列 CSV 或 lon,lat|level,p_dbar,SA_g_kg,CT_C|…，最多 32 份。',
   'sound-csv':'一份 CSV，表头为 level,depth_m,speed_m_s。只读取声速、深度和原始层号。',
@@ -76,7 +77,13 @@ async function openData(files,type){
   const dialog=el('files')
   el('importMsg').textContent='正在本机读取并校验文件…'
   try{
-    if(type==='files'){
+    if(type==='par'){
+      if(files.length!==1)throw Error('请选择一份不超过 64 MiB 的光照剖面。')
+      lightLab.install(await ask('par',{file:files[0]}),files[0])
+      Object.assign(labValues.optics,{kind:'par-local',fit:10,gap:5})
+      chartFolded=false
+      changeTopic('optics')
+    }else if(type==='files'){
       if(files.length>32||files.some(f=>!f.size||f.size>67108864)||files.reduce((n,f)=>n+f.size,0)>67108864)
         throw Error('最多 32 个文件，合计不超过 64 MiB。')
       const data=await ask('files',{files})
@@ -184,8 +191,8 @@ function initData(pending){
     Experiment.reset()
     const k=type.value
     el('fileHint').textContent=getFileHint(k)
-    el('pick').accept=({files:'.nc,.nc4,.h5,.hdf5',variable:'.nc,.cdf,.h5,.hdf5,.nc4',index:'.txt,.gz,.csv',cache:'.bin,.cache',patch:'.json',snapshot:'.json','terrain-ref':'.shp,.json',bed:'.csv','ext-currents':'.json'})[k]||'.csv,.txt,.dat,.tsv,.json,.html,.htm'
-    el('pick').multiple=!['index','cache','patch','snapshot','variable','bed','ext-currents','ext-levels'].includes(k)
+    el('pick').accept=({par:'.nc,.cdf,.nc4,.h5,.hdf5',files:'.nc,.nc4,.h5,.hdf5',variable:'.nc,.cdf,.h5,.hdf5,.nc4',index:'.txt,.gz,.csv',cache:'.bin,.cache',patch:'.json',snapshot:'.json','terrain-ref':'.shp,.json',bed:'.csv','ext-currents':'.json'})[k]||'.csv,.txt,.dat,.tsv,.json,.html,.htm'
+    el('pick').multiple=!['par','index','cache','patch','snapshot','variable','bed','ext-currents','ext-levels'].includes(k)
     el('importMsg').textContent='文件在当前浏览器中处理。'
   }
   type.onchange()

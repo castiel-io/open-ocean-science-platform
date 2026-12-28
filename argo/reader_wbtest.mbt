@@ -66,6 +66,7 @@ fn fixture(
   wide~ : Bool = false,
   profiles~ : Bool = false,
   oxygen~ : Bool = false,
+  optical~ : Bool = false,
 ) -> Bytes {
   let dims = [
     ("N_PROF", if profiles { 0 } else { 2 }),
@@ -123,7 +124,7 @@ fn fixture(
     add(name + "_QC", 2, [0, 1], b"1111111111", "")
     add(name + "_ERROR", 5, [0, 1], floats(Array::make(10, 0.125)), unit)
   }
-  if oxygen {
+  if oxygen || optical {
     dims[0] = ("N_PROF", 1)
     dims.push(("STRING32", 32))
     dims.push(("STRING64", 64))
@@ -145,12 +146,13 @@ fn fixture(
       }
     }
     let names = @buffer.Buffer()
-    for name in ["DOXY", "CHLA", "PRES", "PSAL", "TEMP"] {
+    let sensor = if optical { "DOWNWELLING_PAR" } else { "DOXY" }
+    for name in [sensor, "CHLA", "PRES", "PSAL", "TEMP"] {
       names.write_bytesview(fixed_string(name, 64))
     }
     add("STATION_PARAMETERS", 2, [0, 10, 9], names.to_bytes(), "")
     add("PARAMETER_DATA_MODE", 2, [0, 10], b"DRDDD", "")
-    let unit = "micromole/kg"
+    let unit = if optical { "microMoleQuanta/m^2/sec" } else { "micromole/kg" }
     add("CHLA", 5, [0, 1], floats([8, 99999, 9, 2, 3]), "mg/m3")
     add("CHLA_QC", 2, [0, 1], b"3 333", "")
     add("CHLA_dPRES", 5, [0, 1], floats([0, 99999, 0, 0, 0]), "decibar")
@@ -163,12 +165,24 @@ fn fixture(
       floats([0.5, 99999, 1, 1, 1]),
       "mg/m3",
     )
-    add("DOXY", 5, [0, 1], floats([99, 99999, 20, 40, 90]), unit)
-    add("DOXY_QC", 2, [0, 1], b"3 333", "")
-    add("DOXY_dPRES", 5, [0, 1], floats([0, 99999, 0, 0, 0]), "decibar")
-    add("DOXY_ADJUSTED", 5, [0, 1], floats([110, 99999, 21, 99999, 96]), unit)
-    add("DOXY_ADJUSTED_QC", 2, [0, 1], b"1 141", "")
-    add("DOXY_ADJUSTED_ERROR", 5, [0, 1], floats([2, 99999, 2, 99999, 2]), unit)
+    add(sensor, 5, [0, 1], floats([99, 99999, 20, 40, 90]), unit)
+    add(sensor + "_QC", 2, [0, 1], b"3 333", "")
+    add(sensor + "_dPRES", 5, [0, 1], floats([0, 99999, 0, 0, 0]), "decibar")
+    add(
+      sensor + "_ADJUSTED",
+      5,
+      [0, 1],
+      floats([110, 99999, 21, 99999, 96]),
+      unit,
+    )
+    add(sensor + "_ADJUSTED_QC", 2, [0, 1], b"1 141", "")
+    add(
+      sensor + "_ADJUSTED_ERROR",
+      5,
+      [0, 1],
+      floats([2, 99999, 2, 99999, 2]),
+      unit,
+    )
   }
   add("HISTORY_STEP", 4, [7], int_bytes(1), "")
   let records = if profiles { 2 } else { 1 }
@@ -618,6 +632,58 @@ test "CHLA uses its own mode, adjusted uncertainty, QC and pressure" {
       let p = read_oxygen(replace_at(d, cols[key].offset, value))
       assert_eq(p.levels.length(), 3)
       assert_eq(p.chlorophyll.unwrap().rejected[0].reason, why)
+    }
+  }
+}
+
+///|
+test "PAR independently screens delayed sensors, displaced and interpolated levels" {
+  for wide in [false, true] {
+    let b = fixture(optical=true, wide~)
+    let cols = parse_file(b).columns
+    let p = read_radiometry(b)
+    assert_eq(p.par.unsampled, 1)
+    assert_eq(p.par.samples.map(r => r[0]), [0.0, 2, 4])
+    assert_eq(p.par.samples.map(r => r[5]), [0.0, 0, 1])
+    assert_true(p.chla is None)
+    let both = replace_at(b, cols["PARAMETER_DATA_MODE"].offset, b"DD")
+    assert_eq(read_radiometry(both).chla.unwrap().samples.length(), 4)
+    for
+      (field, value, reason) in [
+        ("DOWNWELLING_PAR_ADJUSTED_ERROR", floats([110]), "below_error"),
+        ("DOWNWELLING_PAR_dPRES", floats([-0.51]), "displacement"),
+        ("DOWNWELLING_PAR_ADJUSTED_QC", b"8", "interpolated"),
+        ("PRES_ADJUSTED_QC", b"8", "pressure"),
+      ] {
+      let c = read_radiometry(replace_at(both, cols[field].offset, value))
+      assert_eq(c.par.rejected[0].reason, reason)
+      assert_eq(
+        c.par.samples[0][5],
+        if reason == "interpolated" {
+          0.0
+        } else {
+          1.0
+        },
+      )
+    }
+    for
+      bad in [
+        fixture(oxygen=true),
+        replace_at(b, cols["PARAMETER_DATA_MODE"].offset, b"A"),
+        replace_at(
+          b,
+          cols["DOWNWELLING_PAR_ADJUSTED"].attributes["units"].offset,
+          b"X",
+        ),
+        replace_at(b, cols["DOWNWELLING_PAR_ADJUSTED_QC"].offset, b"4 444"),
+      ] {
+      let rejected = try {
+        ignore(read_radiometry(bad))
+        false
+      } catch {
+        _ => true
+      }
+      assert_true(rejected)
     }
   }
 }

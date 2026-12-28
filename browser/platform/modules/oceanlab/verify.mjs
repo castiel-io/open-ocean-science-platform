@@ -18,7 +18,7 @@ const combinations = params => params.reduce((list,p)=>{
 },[{}]);
 let count=0;
 for(const lab of labs) {
-  const split=["hydro","modes","mixing","oxygen"].includes(lab.id);
+  const split=["hydro","modes","mixing","oxygen","optics"].includes(lab.id);
   const active=lab.visibleParams?.({kind:"model"})??lab.params;
   const modelParams=active.filter(d=>!["kind","top","bottom","count","wavelength"].includes(d.key));
   const cases=split?combinations(modelParams).map(p=>({...p,kind:"model"})):combinations(active);

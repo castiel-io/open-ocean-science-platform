@@ -117,3 +117,12 @@ fn chlorophyll_rows(month : Double, peak : Double, factor : Double) -> Array[Arr
     ]
   })
 }
+
+///|
+#export_name("parProfile")
+pub fn par_profile(
+  par : FixedArray[FixedArray[Double]], chla : FixedArray[FixedArray[Double]],
+  lat : Double, fit : Double, gap : Double,
+) -> String {
+  par_report(read_rows(par),read_rows(chla),lat,fit,gap).stringify()
+}

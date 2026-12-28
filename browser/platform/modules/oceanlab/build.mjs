@@ -19,6 +19,8 @@ const report = read(join(root, "cmd/bgc/main.mbt"));
 const end = report.indexOf("fn read_cast(");
 if (end < 0 || !report.includes("fn segment(")) throw Error("Unexpected BGC command layout");
 sources["lab/oxygen_report.mbt"] = report.slice(0, end);
+sources["lab/par_report.mbt"] = read(join(root, "cmd/par/report.mbt"));
+const radiometry = JSON.parse(local("../../data/par.json"));
 const measured = JSON.parse(local("../../data/oxygen.json"));
 measured.second = JSON.parse(local("../../data/oxygen-cycle.json"));
 measured.chla = JSON.parse(local("../../data/oxygen-chla.json"));
@@ -31,5 +33,6 @@ saveLab(import.meta.url, [
   ";(function(){", '"use strict";',
   "const kernels=" + kernels + ";",
   "const oxygenCasts=" + JSON.stringify(measured) + ";", local("oxygen.js"),
+  "const parCasts=" + JSON.stringify(radiometry) + ";", local("par.js"),
   local("observations.js"), local("local-data.js"), local("labs.js"), "})();\n",
 ].join("\n"));

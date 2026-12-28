@@ -130,6 +130,7 @@ moon run cmd/enso
 | 估算海啸长波走时与风暴增水，分析河口羽流 | [coastal](coastal) · [estuary](estuary) | [近岸实验](docs/coastal.md) · [河口](docs/estuary.md) |
 | 比较表层海水酸化情景，跨周期对照 BGC-Argo 溶解氧、低氧层与温密结构 | [carbonate](carbonate) · [oxygen](oxygen) | [碳酸盐平衡](docs/carbonate.md) · [溶解氧](docs/oxygen.md) · [跨周期比较](docs/oxygen.md#同一浮标跨周期比较) · [工作台实测示例](browser/platform/README.md#实测溶解氧) |
 | 用 BGC-Argo 同层观测对照叶绿素峰值、溶解氧与温密结构 | [oxygen](oxygen) · [argo](argo) | [墨西哥湾实测剖面](docs/oxygen.md#叶绿素与垂向生态结构) |
+| 从浮标实测光照估算真光层深度和衰减，对照叶绿素峰值 | [optics](optics) · [argo](argo) | [巴芬湾与地中海](docs/optics.md#实测光照与叶绿素) |
 | 计算水下光照，筛查叶绿素异常 | [optics](optics) | [海洋光学](docs/optics.md) |
 | 比较风功率密度和波浪能流 | [series](series/energy.mbt) · [offshore](cmd/offshore) | [海上能源](docs/series.md#海上风能和波浪能) |
 | 核查水深，拼接球面地形，投影分层数据 | [terrain](terrain) · [globe](globe) · [surface](surface) | [三维地球](docs/globe.md) |
@@ -169,9 +170,9 @@ const rows = await analyze({ files, levels: true })
 
 | 运行环境 | 通过 | 复验命令 |
 |---|---:|---|
-| WebAssembly GC | 356 / 356 | `moon test --target wasm-gc` |
-| JavaScript | 359 / 359 | `moon test --target js` |
-| Windows 原生 | 356 / 356 | `moon test --target native` |
+| WebAssembly GC | 359 / 359 | `moon test --target wasm-gc` |
+| JavaScript | 362 / 362 | `moon test --target js` |
+| Windows 原生 | 359 / 359 | `moon test --target native` |
 | Node.js 浏览器模块 | 54 / 54 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
 
 各后端包含共用测试。独立数值对照使用 GSW-C 和公开海洋观测，具体样本、适用条件及误差见[浮标案例与验证](docs/浮标案例与验证.md)和各模块指南。

@@ -150,3 +150,20 @@ assert.ok(Math.abs(gulf(60,5).peak.hypoxia_top_offset_m + 1.35608253) < 1e-7)
 assert.equal(gulf(60,4.2).peak.hypoxia_top_offset_m,null)
 assert.ok(gulf(5).joint.length < bloom.joint.length)
 for (const c of bloom.charts) assert.deepEqual(c.series[0].points.map(p=>p[0]),bloom.joint.map(p=>p.depth_m))
+
+const optics = labs.oceanLabs.find(lab => lab.id === 'optics')
+for (const [kind, depth, offset, count] of [['bay',45.14199285,-5.51096779,214],['med',75.16483995,5.42272829,239]]) {
+  const view = optics.calc({kind,fit:10,gap:5})
+  const {source,analysis:a} = view.download.lightProfile
+  assert.equal(a.status,'ok')
+  assert.equal(a.par.length,count)
+  assert.equal(source.par.samples.length + source.par.rejected.length + source.par.unsampled,source.slots)
+  assert.ok(Math.abs(a.one_percent_m - depth) < 1e-7)
+  assert.ok(Math.abs(a.offset_m - offset) < 1e-7)
+  assert.ok(Math.abs(a.mean_kd * a.one_percent_m - Math.log(100)) < 1e-10)
+  const percent = view.charts[0].series[0].points
+  assert.ok(percent[a.bracket-1][1]>1 && percent[a.bracket][1]<=1)
+  assert.equal(view.charts[1].series[0].points[a.peak][0],a.chla[a.peak][0])
+  assert.ok(view.charts.every(c=>c.limit===view.charts[0].limit && c.marks.length===2))
+  assert.equal(view.anchor.id,source.wmo)
+}

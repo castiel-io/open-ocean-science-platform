@@ -46,10 +46,15 @@ function chart(c,big=false){
   for(const [x,y] of points){xmin=Math.min(x,xmin);xmax=Math.max(x,xmax);ymin=Math.min(y,ymin);ymax=Math.max(y,ymax)}
   const wave=modePeriod>0&&c===result.charts[0]
   if(wave){ymin=-1;ymax=1}
+  if(c.par){xmin=0;xmax=c.limit}
+  if(c.logScale){
+    ymin=Math.floor(Math.log10(ymin))
+    ymax=Math.max(ymin+1,Math.ceil(Math.log10(ymax)))
+  }
   if(xmin===xmax){xmin-=.5;xmax+=.5}
   if(ymin===ymax){ymin-=.5;ymax+=.5}
   if(c.depth)ymin=Math.min(ymin,0)
-  const X=v=>L+(v-xmin)/(xmax-xmin)*(W-L-R),Y=v=>T+(c.depth?(v-ymin):(ymax-v))/(ymax-ymin)*(H-T-B)
+  const X=v=>L+(v-xmin)/(xmax-xmin)*(W-L-R),Y=v=>T+(c.depth?(v-ymin):(ymax-(c.logScale?Math.log10(v):v)))/(ymax-ymin)*(H-T-B)
   let html='',keys=''
   if(c.oxygen)for(const [top,bottom] of c.bands){
     html+='<rect x="'+X(top)+'" y="'+T+'" width="'+Math.max(.9,X(bottom)-X(top))+'" height="'+(H-B-T)+'" fill="#ff9f43" opacity=".15"/>'
@@ -63,8 +68,9 @@ function chart(c,big=false){
     const v=xmin+j/ticks*(xmax-xmin),x=X(v)
     html+='<line class="grid" x1="'+x+'" x2="'+x+'" y1="'+T+'" y2="'+(H-B)+'"/><text x="'+x+'" y="'+(H-8)+'" text-anchor="'+(j===ticks?'end':j===0?'start':'middle')+'">'+esc(c.xTick?c.xTick(v):c.xUnit==='年'?yearLabel(v):tick(v,(xmax-xmin)/ticks))+'</text>'
   }
-  for(let j=0;j<=4;j++){
-    const v=ymin+j/4*(ymax-ymin),y=Y(v)
+  const ny=c.logScale?Math.min(6,ymax-ymin):4
+  for(let j=0;j<=ny;j++){
+    const raw=ymin+j/ny*(ymax-ymin),v=c.logScale?10**raw:raw,y=Y(v)
     html+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-5)+'" y="'+(y+3)+'" text-anchor="end">'+tick(v,(ymax-ymin)/4)+'</text>'
   }
   for(const s of series){
@@ -78,7 +84,7 @@ function chart(c,big=false){
       html+='<defs><linearGradient id="tone'+id+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="'+s.color+'" stop-opacity=".21"/><stop offset="1" stop-color="'+s.color+'" stop-opacity=".015"/></linearGradient></defs><path d="'+path+' L'+X(s.points.at(-1)[0])+' '+(H-B)+' L'+X(s.points[0][0])+' '+(H-B)+'Z" fill="url(#tone'+id+')"/>'
     }
     html+='<path d="'+path+'" stroke="'+s.color+'" fill="none" stroke-width="'+(big?2:1.55)+'"/>'
-    if(c.oxygen&&s===series[0])s.points.forEach(([x,y,start],i,a)=>{
+    if((c.par||c.oxygen)&&s===series[0])s.points.forEach(([x,y,start],i,a)=>{
       if((!i||start)&&(i===a.length-1||a[i+1][2]))html+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="2" fill="'+s.color+'"/>'
     })
     if(wave&&s===series[0]){
@@ -87,6 +93,12 @@ function chart(c,big=false){
     }
     if(c.scatter&&s.points.length<=600||s.points.length<4)for(const [x,y] of s.points)html+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="'+(s.points.length<5?3:1.45)+'" fill="'+s.color+'"/>'
     if((series.length>1||wave)&&!c.noKey)keys+='<span style="--c:'+s.color+'">'+esc(s.name)+'</span>'
+  }
+  if(c.logScale&&ymin<=0&&ymax>=0)
+    html+='<path stroke="#ffd078" opacity=".65" stroke-dasharray="2 4" d="M'+L+' '+Y(1)+'H'+(W-R)+'"/>'
+  if(c.par)for(const [z,label,color] of c.marks){
+    html+='<path class="lightMark" stroke="'+color+'" stroke-dasharray="4 3" d="M'+X(z)+' '+T+'V'+(H-B)+'"/>'
+    keys+='<span style="--c:'+color+'">'+esc(label)+'</span>'
   }
   // Keep the two ends distinct even when both peaks use the same pair.
   if(big&&c.oxygen)c.peaks.forEach(({peak:p,label,color},i)=>{
@@ -162,10 +174,10 @@ function attachPlots(){
         q.cycleIndex=s.points.indexOf(p)
         q.cycleSeries=series.indexOf(s)
       }
-      if(q.big||c.oxygen||c.cycles||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
+      if(q.big||c.par||c.oxygen||c.cycles||q.atDepth||c.trace||c.geoTrack||c.geoSpeed){
         q.point=p
         syncTimeline()
-        if(motion||c.oxygen||c.cycles)redraw()
+        if(motion||c.par||c.oxygen||c.cycles)redraw()
       }
       if(c.bearing!==undefined){
         const {eastKm,northKm}=GeoFrame.along(c.bearing,p[0])

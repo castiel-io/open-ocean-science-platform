@@ -11,6 +11,8 @@ const labs=[...earthLabs,...oceanLabs]
 const names={regional:'区域变化',propagation:'沿程传播',bottom:'斜坡触底',channel:'声道折返与反射',coverage:'垂向声学覆盖',variable:'NetCDF 变量',overview:'地球与水层',terrain:'海底地形',profile:'海水物性',ts:'温盐图',stability:'层结稳定性',compare:'定深对比',ray:'折射声线',multipath:'多径与传播损失',quality:'观测质控',catalog:'浮标目录',study:'联合分析',series:'时序文件',...Object.fromEntries(labs.map(x=>[x.id,x.name]))}
 const fields={t:['保守温度','°C'],s:['绝对盐度','g/kg'],rho:['原位密度','kg/m³'],c:['声速','m/s']}
 const labValues=Object.fromEntries(labs.map(k=>[k.id,Object.fromEntries(k.params.map(p=>[p.key,p.value]))]))
+const lightLab=labs.find(l=>l.id==='optics').radiometry
+const measuredLight=()=>topic==='optics'&&labValues.optics.kind!=='model'
 const oxygenLab=labs.find(l=>l.id==='oxygen').bgc
 const measuredOxygen=()=>topic==='oxygen'&&oxygenLab.active(labValues.oxygen)
 const numbers=(key,label,unit,min,max,step,value)=>({key,label,unit,min,max,step,value})
@@ -50,7 +52,7 @@ function param(def,v){
 function panel(){
   const lab=isLab(),maxZ=station.rows.at(-1).z,minZ=station.rows[0].z
   const line=Transect.current()
-  let html=topic==='regional'||topic==='propagation'||measuredOxygen()?'':line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
+  let html=topic==='regional'||topic==='propagation'||measuredOxygen()||measuredLight()?'':line?Transect.stationMenu(line):'<section><div class="row">'+heading('pin','观测站位')+'<small>'+esc(station.date)+'</small></div>'+
     selectList('station',availableSites().map((p,i)=>[i,stationName(p)]),stations.indexOf(station),'切换剖面')+
     '<div class="meta row"><span>'+coords(station)+'</span><span>'+station.rows.length+' 层</span></div></section>'
   if(topic!=='overview'||mode[0]!=='view'){
@@ -163,7 +165,7 @@ function applyField(second,station,field){
   for(const p of [station,second])if(p)for(const r of p.rows){lo=Math.min(lo,r[field]);hi=Math.max(hi,r[field])}
   const b=!Number.isFinite(lo)?[0,1]:field==='t'&&lo>=0&&hi<16.5?[0,16.5]:[Math.floor(lo*10)/10,Math.ceil(hi*10)/10+.001]
   updateField(station.rows,field,b)
-  const [title,unit]=field==='o2'?['溶解氧','mg/L']:fields[field]||['位密度异常','kg/m³']
+  const [title,unit]=field==='par'?['PAR','µmol m⁻² s⁻¹']:field==='o2'?['溶解氧','mg/L']:fields[field]||['位密度异常','kg/m³']
   el('legendName').textContent=title+' ('+unit+')'
   el('scaleLabels').innerHTML=Array.from({length:5},(_,i)=>'<span>'+fmt(b[0]+i*(b[1]-b[0])/4,b[1]-b[0]<4?2:1)+'</span>').join('')
   el('loc').innerHTML='<strong>'+esc(locName(station))+' · '+esc(station.id)+'</strong><br>'+coords(station)
@@ -347,6 +349,27 @@ function cycleSummary({earlier:a,later:b,comparison:c}){
     (u||v?row('低氧上界 m',u?.top_m,v?.top_m,delta.top_m)+row('低氧下界 m',u?.bottom_m,v?.bottom_m,delta.bottom_m)+
       row('低氧厚度 m',u?.thickness_m,v?.thickness_m,delta.thickness_m):'')+'</tbody></table></section>'
 }
+function lightSummary({analysis:a,source:s}){
+  const reason={deep_start:'首个有效光照样本深于 2 m。',coverage:'表层连续样本不足。',slope:'表层光照未随深度衰减。',
+    scatter:'表层拟合 R² 低于 0.8。',reference:'表层光照过弱或参考值异常。',gap:'观测中断，无法定位首次 1% 交点。',
+    short:'连续观测未达到 1% 光照。'}
+  const peak=a.chla[a.peak],delta=a.offset_m
+  const row=(label,x)=>'<div class="row"><span>'+label+'</span><strong>'+x+'</strong></div>'
+  const note=x=>'<p class="hint">'+x+'</p>'
+  const same=peak&&a.par.some(r=>r[0]===peak[0])
+  return '<section id="lightSummary">'+heading('leaf','光照与叶绿素')+
+    (delta==null?'':row(delta===0?'峰值与真光层下界重合':delta<0?'峰值比真光层下界浅':'峰值比真光层下界深',fmt(Math.abs(delta),2)+' m'))+
+    (peak?row('叶绿素有效深度',fmt(a.chla[0][0],1)+'–'+fmt(a.chla.at(-1)[0],1)+' m')+
+      row('叶绿素最大值',fmt(peak[1],3)+' mg/m³')+
+      row('峰值处调整误差',fmt(s.chla.samples[a.peak][3],3)+' mg/m³')+
+      (a.peak_par==null?note('峰值处无连续光照观测。'):row(same?'峰值处 PAR · 同层号':'峰值处 PAR · 插值',fmt(a.peak_par,3)+' µmol m⁻² s⁻¹'))+
+      (a.edge?note('最大值位于观测段边缘，峰位未确定。'):''):note('无合格的延时校正叶绿素。'))+
+    (a.surface==null?'':row('表层 PAR 估计',fmt(a.surface,1)+' µmol m⁻² s⁻¹')+row('上层衰减系数',fmt(a.upper_kd,4)+' m⁻¹'))+
+    row('拟合层数 / R²',a.fit_count+' / '+fmt(a.r2,3))+
+    (reason[a.status]?note(reason[a.status]):'')+
+    note('真光层下界取表层估计光照的 1%。叶绿素最大值仅代表有效样本。')+
+    (a.chla.at(-1)?.[0]>Math.max(a.par.at(-1)[0],peak?.[0]||0)?note('图示范围覆盖光照观测和峰值，导出含全部水样。'):'')+'</section>'
+}
 function pigmentSummary({peak:p,download:{oxygenProfile:o}}){
   const s=p.structure,c=o.chlorophyll
   const row=(title,value)=>'<div class="row"><span>'+title+'</span><strong>'+value+'</strong></div>'
@@ -396,8 +419,9 @@ function calculate(){
   scene.cursorTime=null
   const line=Transect.current(),route=OceanPath.current(),regional=topic==='regional'
   const oxygen=measuredOxygen()?oxygenLab.result(labValues.oxygen):null
-  const anchor=oxygen?.anchor||(regional?Regional.anchor():route?.sites[0]||(line?line.sites[line.active]:station))
-  el('quality').hidden=!!oxygen
+  const light=measuredLight()?lightLab.result(labValues.optics):null
+  const anchor=light?.anchor||oxygen?.anchor||(regional?Regional.anchor():route?.sites[0]||(line?line.sites[line.active]:station))
+  el('quality').hidden=!!(light||oxygen)
   el('readings').removeAttribute('aria-busy')
   PathView.attach(null)
   Regional.detach()
@@ -413,19 +437,24 @@ function calculate(){
   scene.animateChart=!!lab
   scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
   setTrajectory(null)
-  placeSites(oxygen||regional||line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
+  placeSites(light||oxygen||regional||line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
   el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
   plots.length=0;result=null;exportData=null
   el('feature').innerHTML=''
   if(el('observationRows'))toggleLayers(false)
   try{
-    configureProfiles(anchor,oxygen?'o2':regional?'t':route?'c':line?Transect.variables[chartAt]?.[0]||'t':field,!!(oxygen||regional||line||route))
+    configureProfiles(anchor,light?'par':oxygen?'o2':regional?'t':route?'c':line?Transect.variables[chartAt]?.[0]||'t':field,!!(light||oxygen||regional||line||route))
     if(!advancedSound()&&topic!=='multipath')configureFloor(anchor)
     if(lab){
       sourceText=lab.source
-      result=oxygen||lab.calc(labValues[topic],station,topic==='hydro'&&labValues.hydro.kind==='observed'?stations[other]:undefined)
+      result=light||oxygen||lab.calc(labValues[topic],station,topic==='hydro'&&labValues.hydro.kind==='observed'?stations[other]:undefined)
       sourceText=result.source||lab.source
-      if(oxygen?.cycleRows){
+      if(light){
+        el('caption').textContent=sourceText
+        const {source:s}=light.download.lightProfile
+        const counts=(name,c)=>[name,c.samples.length,c.rejected.length,c.unsampled]
+        result.extra=table(['变量','有效层','剔除层','未采样'],[counts('PAR',s.par),...(s.chla?[counts('Chl a',s.chla)]:[])])
+      }else if(oxygen?.cycleRows){
         const {earlier:a,later:b,comparison:c}=oxygen.download.oxygenCycles
         el('caption').textContent='BGC-Argo · '+a.wmo+' · '+a.cycle+' → '+b.cycle
         result.extra=table(['周期','有效层','剔除层','连续观测段'],[a,b].map(o=>[o.cycle,o.accepted,o.rejected.length,o.coverage.length]))+
@@ -503,6 +532,7 @@ function calculate(){
     el('source').textContent=sourceText
     const info=lab?'计算结果':topic==='overview'?'剖面读数':names[topic]
     let html='<section><div class="row">'+heading('chart',info)+btn('export','导出','export')+'</div>'+metricsHTML(metrics)+'</section>'
+    if(light)html+=lightSummary(light.download.lightProfile)
     if(oxygen)html+=oxygen.joint?pigmentSummary(oxygen):oxygen.cycleRows?cycleSummary(oxygen.download.oxygenCycles):oxygenStructure(oxygen)
     if(route){
       PathView.feature(result)
@@ -537,9 +567,9 @@ function calculate(){
     exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap&&anchor.rows.length?terrainMetadata(reliefMap,anchor):topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
       params:lab?labValues[topic]:mode[0]==='data'?{}:{...ac,field,depthCursor},metrics,charts,
       ...(hasRay()?{acoustics:analysis}:{}),...(mode[0]==='argo'?{rows:station.rows}:{}),...(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'?{secondStation:stations[other]}:{}),...result.download}
-    if(oxygen){
+    if(light||oxygen){
       exportData.profile={id:anchor.id,cycle:anchor.cycle,index:0,lat:anchor.lat,lon:anchor.lon,date:anchor.date}
-      exportData.params={kind:labValues.oxygen.kind,threshold:labValues.oxygen.threshold,gap:labValues.oxygen.gap}
+      exportData.params=light?{kind:labValues.optics.kind,fit:labValues.optics.fit,gap:labValues.optics.gap}:{kind:labValues.oxygen.kind,threshold:labValues.oxygen.threshold,gap:labValues.oxygen.gap}
     }
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
     if(regional||route||advancedSound()&&analysis.soundRows||topic==='coverage'||['study','series','variable','catalog'].includes(topic))delete exportData.profile
@@ -593,6 +623,21 @@ function syncTimeline(){
       el('waterPair').textContent=change
       values.forEach((value,k)=>el('live'+k).textContent=fmt(value,4)+unit(main.c.yUnit))
       if(el('live2'))el('live2').textContent=fmt(labValues.oxygen.threshold,2)+' mg/L'
+      return
+    }
+    if(main.c.par){
+      const points=main.series[0].points
+      const z=(picked?.c.par?picked.point:points[Math.round(u*(points.length-1))])[0]
+      scene.focus=z
+      t.textContent='采样深度';v.textContent=fmt(z,2)+' m'
+      el('pointX').textContent=v.textContent
+      for(const q of plots)if(q.c.par){
+        const rows=q.series[0].points,r=rows[firstAtOrAfter(rows,z)]
+        const exact=r?.[0]===z
+        if(exact)q.move(r)
+        else q.hide()
+        if(q.big)el('readout').textContent=el('live0').textContent=exact?fmt(r[1],4)+unit(q.c.yUnit):'—'
+      }
       return
     }
     if(main.c.oxygen){
