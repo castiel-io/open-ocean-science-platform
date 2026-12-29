@@ -67,6 +67,7 @@ fn fixture(
   profiles~ : Bool = false,
   oxygen~ : Bool = false,
   optical~ : Bool = false,
+  bio~ : Bool = false,
 ) -> Bytes {
   let dims = [
     ("N_PROF", if profiles { 0 } else { 2 }),
@@ -123,6 +124,51 @@ fn fixture(
     add(name, 5, [0, 1], floats(values), unit)
     add(name + "_QC", 2, [0, 1], b"1111111111", "")
     add(name + "_ERROR", 5, [0, 1], floats(Array::make(10, 0.125)), unit)
+  }
+  if bio {
+    dims.push(("STRING32", 32))
+    dims.push(("STRING64", 64))
+    dims.push(("N_PARAM", 3))
+    fields[0] = {
+      ..fields[0],
+      axes: [8],
+      raw: fixed_string("B-Argo profile", 32),
+    }
+    let names = @buffer.Buffer()
+    for name in ["PRES", "NITRATE", "", "DOXY", "PRES", "PH_IN_SITU_TOTAL"] {
+      names.write_bytesview(fixed_string(name, 64))
+    }
+    add("STATION_PARAMETERS", 2, [0, 10, 9], names.to_bytes(), "")
+    add("PARAMETER_DATA_MODE", 2, [0, 10], b"RD ARD", "")
+    add(
+      "PRES",
+      5,
+      [0, 1],
+      floats([0, 5, 15, 20, 30, 0, 10, 20, 30, 40]),
+      "decibar",
+    )
+    add(
+      "NITRATE_ADJUSTED_ERROR",
+      5,
+      [0, 1],
+      floats([1.1, 1.1, 1.2, 1.3, 1.6, 99999, 99999, 99999, 99999, 99999]),
+      "micromole/kg",
+    )
+    add(
+      "PH_IN_SITU_TOTAL_ADJUSTED_ERROR",
+      5,
+      [0, 1],
+      floats([99999, 99999, 99999, 99999, 99999, 1.1, 1.2, 1.3, 1.4, 1.5]),
+      "dimensionless",
+    )
+    add("PH_IN_SITU_TOTAL_ADJUSTED_QC", 2, [0, 1], b"     11131", "")
+    add(
+      "DOXY_ADJUSTED_ERROR",
+      5,
+      [0, 1],
+      floats([99999, 99999, 99999, 99999, 99999, 1, 2, 3, 4, 5]),
+      "micromole/kg",
+    )
   }
   if oxygen || optical {
     dims[0] = ("N_PROF", 1)
@@ -685,5 +731,71 @@ test "PAR independently screens delayed sensors, displaced and interpolated leve
       }
       assert_true(rejected)
     }
+  }
+}
+
+///|
+test "pH uncertainty screen uses station names, separate groups and exact pressure" {
+  for wide in [false, true] {
+    let b = fixture(bio=true, wide~)
+    let r = check_ph_error(b)
+    assert_eq(r.profile, 1)
+    assert_eq(r.oxygen_mode, "A")
+    assert_eq(r.ph_qc1, 4)
+    assert_eq(r.formula_matches, 5)
+    assert_eq(r.nitrate_pairs, 3)
+    assert_eq(r.nitrate_identical, 2)
+    assert_eq(r.status, "suspect_nitrate_formula")
+    let v = parse_file(b).columns
+    let no3 = replace_at(b, v["PARAMETER_DATA_MODE"].offset, b"RR ")
+    assert_eq(check_ph_error(no3).nitrate_pairs, 0)
+  }
+}
+
+///|
+test "pH check separates missing pairs, constant coincidences and ordinary uncertainties" {
+  let b = fixture(bio=true)
+  let v = parse_file(b).columns
+  let ph = v["PH_IN_SITU_TOTAL_ADJUSTED_ERROR"].offset + 20
+  let o = v["DOXY_ADJUSTED_ERROR"].offset + 20
+  let good = replace_at(b, ph, floats([0.02, 0.02, 0.02, 0.02, 1.5]))
+  assert_eq(check_ph_error(good).status, "no_pattern")
+  let empty = replace_at(b, ph, floats(Array::make(5, 99999)))
+  assert_eq(check_ph_error(empty).max_abs_residual, None)
+  let missing = check_ph_error(replace_at(b, o, floats([99999])))
+  assert_eq(missing.missing_oxygen, 1)
+  assert_eq(missing.status, "insufficient")
+  let flat = replace_at(
+    replace_at(b, ph, floats(Array::make(5, 1.1))),
+    o,
+    floats(Array::make(5, 1)),
+  )
+  assert_eq(check_ph_error(flat).status, "insufficient")
+  assert_eq(ph_error_status(6, 5, 0.001), "partial_match")
+  assert_eq(ph_error_status(5, 5, 0.0009), "insufficient")
+}
+
+///|
+test "pH metadata check rejects incompatible groups and error encodings" {
+  let b = fixture(bio=true)
+  let v = parse_file(b).columns
+  let ph = v["PH_IN_SITU_TOTAL_ADJUSTED_ERROR"]
+  for
+    bad in [
+      fixture(oxygen=true),
+      replace_at(b, v["CYCLE_NUMBER"].offset, int_bytes(9)),
+      replace_at(b, v["PARAMETER_DATA_MODE"].offset + 5, b"R"),
+      replace_at(b, v["PRES"].offset + 4, floats([0])),
+      replace_at(b, ph.attributes["units"].offset, b"X"),
+      replace_at(b, ph.offset + 20, floats([-1])),
+      replace_at(b, ph.offset + 20, int_bytes(0x7fc00000)),
+    ] {
+    let rejected = try {
+      ignore(check_ph_error(bad))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
   }
 }

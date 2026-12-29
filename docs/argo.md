@@ -4,6 +4,8 @@
 
 先在全球目录里选站，再用本地观测文件核查质量。命令从仓库根目录运行。浏览器用法见[本地计算](browser.md)。
 
+检查 B 剖面的 pH 调整误差，见[自动筛查与逐文件证据](argo-ph.md#中文说明)。
+
 ## 在全球目录里找观测文件
 
 把 [Argo GDAC 核心剖面索引](https://data-argo.ifremer.fr/ar_index_global_prof.txt.gz) 保存到本地。以下命令用 Node.js 24 流式解压和查询，也可传入解压后的八列 `.txt` 文件。
