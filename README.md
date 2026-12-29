@@ -184,6 +184,8 @@ The browser processes these files locally. To run from a source checkout, build 
 
 Five seawater properties were compared with GSW-C across [1,734 quality-controlled levels and 98 reference samples](docs/浮标案例与验证.md#从浮标文件到海水物理量). All [1,844 seasonal classifications](docs/series.md#连续几个季节才标记暖段) computed from the published ONI and RONI indices matched the NOAA historical tables used for the comparison.
 
+In [two first-cycle BGC-Argo profiles](docs/oxygen.md#nitrate-at-the-oxygen-minimum), float 5904655 recorded nitrate at the pressure of its lowest oxygen reading. Float 1902489 had no matching nitrate sample.
+
 The table records tests with MoonBit 1.0.0-rc3 and Node.js 24. The Tests badge at the top shows the latest automated status.
 
 | Runtime | Passed | Reproduce |
