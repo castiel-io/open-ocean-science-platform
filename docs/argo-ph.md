@@ -23,6 +23,8 @@ The manual permits operator-specific estimates. Version 1.1 postdates this file'
 - **1902489, cycles 1–35.** Of 17,687 pH error entries, 36 lack oxygen errors. All 17,651 remaining pairs match. Of 732 exact pressure overlaps, 726 have identical pH and nitrate errors. At the six differing levels the nitrate error is fixed at 1.5. The evidence supports a shared formula more strongly than a literal column copy.
 - **Seven other first cycles.** 1902490–1902493 and [5904655](https://data-argo.ifremer.fr/dac/aoml/5904655/profiles/BD5904655_001.nc) show the pattern. In 5904655 the two fields agree at all 62 co-reported levels. In 1902457 and 5906531 there is insufficient evidence. This is a metadata check across QC categories. For example, 1902490 has adjusted pH QC 3.
 
+These overlaps count reported uncertainties. To check for [nitrate observations at the oxygen minimum](oxygen.md#nitrate-at-the-oxygen-minimum), compare sampling pressures and quality flags for the concentrations themselves.
+
 ## Reproduce
 
 Use a Git checkout, MoonBit 1.0.0-rc3 and Node.js 24. Download the linked cycle 1 B file to the repository root, then run the first command. To check the full manifest, use the next two commands with Python 3.10+ and a separate data directory.
@@ -57,6 +59,8 @@ These thresholds are Tethys screening heuristics. They do not change Argo QC. Th
 1902489 首周期的 510 个 pH 误差记录对应的调整质量码均为 1，其中 509 层有同层氧误差，全部吻合。第一个样本记录为 1.52077079，硝酸盐公式得到 1.52077084，手册推荐的 pH 估算约为 0.013016。手册允许另行估算。现有证据高度支持已发布的 pH 误差字段异常，生产环节仍需数据方核实。不能据此判定 pH 测量值错误或传感器损坏，也不能直接用手册估算值覆盖原值。
 
 按[复算步骤](#reproduce)在源码目录运行。首条命令只读本地文件，后两条批量校验[清单](argo-ph.csv)。去掉 `--download` 可离线复算。校验值变化时需区分文件版本。检查器逐层排除填充值，只有同一采样组内至少 5 层吻合、命中层的氧误差跨度至少 0.001 µmol/kg 且全部可比层吻合时，才提示疑似套用硝酸盐公式。部分吻合、证据不足与未检出分别报告。该规则仅用于筛查，原始观测与质量码保持不变。涉及加权或不确定度传播时应先向数据方核实。
+
+这里的重合层数统计的是误差字段。要判断[最低氧处有没有同压硝酸盐](oxygen.md#最低氧处有没有同压硝酸盐)，还需核对浓度读数的采样压力和质量码。
 
 ## Data credit
 

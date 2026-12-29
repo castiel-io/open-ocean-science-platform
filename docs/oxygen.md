@@ -64,6 +64,47 @@ moon run cmd/bgc --target js --release -- --atlas GSW-C --levels gulf.cdf
 
 用 8 份 SD 文件、4 组（最大间隔 m，阈值 mg/L）设置 (60, 2)、(5, 2)、(60, 5)、(60, 4.2) 复核。7 份 NetCDF-4 使用同一[字段转换](../browser/platform/argo-classic.mjs)，另 1 份为经典格式。转换后独立筛选得到 690 个配对层，另用 GSW-C 复算物性、按各层代表厚度求和。段内积分最大绝对差小于 10⁻¹² mg/m²。此项比较计算一致性，不覆盖独立解码 NetCDF-4。
 
+### 最低氧处有没有同压硝酸盐
+
+先从全部通过筛查的氧样本中找最低读数，再查该压力有没有硝酸盐。若先筛出两项都有值的层，可能会错过最低氧。下表列出两台浮标第 1 周期的上浮剖面，压力和浓度均为调整值。
+
+| 浮标 / Float | [Argo GDAC](https://doi.org/10.17882/42182) | 深度 / Depth (m) | 海压 / Pressure (dbar) | O₂ (mg/L) | 同压硝酸盐 / Nitrate at the same pressure (μmol/kg) |
+|---|---|---:|---:|---:|---:|
+| 5904655 | [BD](https://data-argo.ifremer.fr/dac/aoml/5904655/profiles/BD5904655_001.nc) · [D](https://data-argo.ifremer.fr/dac/aoml/5904655/profiles/D5904655_001.nc) · [SD](https://data-argo.ifremer.fr/dac/aoml/5904655/profiles/SD5904655_001.nc) | 645.83 | 650.93 | 0.892 | 40.314 |
+| 1902489 | [BD](https://data-argo.ifremer.fr/dac/aoml/1902489/profiles/BD1902489_001.nc) · [D](https://data-argo.ifremer.fr/dac/aoml/1902489/profiles/D1902489_001.nc) · [SD](https://data-argo.ifremer.fr/dac/aoml/1902489/profiles/SD1902489_001.nc) | 383.37 | 385.85 | 0.210 | 缺测 / Unsampled |
+
+在生化文件 BD 和温盐压文件 D 中核对采样组与原始 `PRES`，用未舍入的压力精确配对。在合成文件 SD 中，另查两项的调整质量码和[压力偏移](https://doi.org/10.13155/55637) `DOXY_dPRES`、`NITRATE_dPRES`。
+
+- **5904655** 的 62 个有效测氧层中，最低氧处两项同组同层（原始压力 650.90 dbar），调整 QC 均为 1，偏移均为零。该层温盐经过插值。硝酸盐报告的调整误差为 1.292 μmol/kg，校准备注提到氧传感器故障，未注明发生时间。这里只确认采样和报告值，无法据此确定仪器精度或连续水体中最低氧的确切深度。
+- **1902489** 的 502 个有效测氧层中，最低氧处没有同压硝酸盐，保留缺测。SD 中两项调整 QC 均为 1 的 77 行里，50 行插值了硝酸盐，7 行插值了氧，仅 20 行是同压实测，最浅也在 991.67 米。
+
+### Nitrate at the oxygen minimum
+
+Find the lowest accepted oxygen reading **before** looking for nitrate. The [table](#最低氧处有没有同压硝酸盐) gives adjusted pressures and concentrations for two cycle 1 ascents. Check sampling groups and match unrounded raw `PRES` in the biogeochemical (BD) and core (D) files. In the [synthetic profile](https://doi.org/10.13155/55637) (SD), also check adjusted QC and both pressure offsets, `DOXY_dPRES` and `NITRATE_dPRES`.
+
+- **5904655** recorded nitrate at the lowest of 62 accepted oxygen readings. Both sensors sampled the same level in the same group at a raw pressure of 650.90 dbar. Both adjusted QC flags are 1 and both offsets are zero. Temperature and salinity were interpolated. The reported nitrate adjustment error is 1.292 μmol/kg. The calibration note mentions an undated oxygen sensor failure. These records establish sampling, but cannot establish sensor accuracy or the exact depth of the minimum between samples.
+- **1902489** had no nitrate sample at the lowest of 502 accepted oxygen readings. Leave nitrate missing there. Of the 77 SD rows with both adjusted QC flags equal to 1, 50 contain interpolated nitrate and seven contain interpolated oxygen. The shallowest of the 20 direct pairs was at 991.67 m.
+
+#### 复算示例 / Reproduce
+
+在源码根目录准备 MoonBit 1.0.0-rc3、Node.js 24、[两份 GSW-C 数表](argo.md#从温盐压观测计算海水性质)和表中的文件。使用新的输出文件名。前 3 行把浮标号换成 1902489 可复查另一条剖面的最低氧。
+
+From the source root, use MoonBit 1.0.0-rc3, Node.js 24, the [two GSW-C headers](argo.md#从温盐压观测计算海水性质) in `GSW-C` and the files in the table. Use fresh output names. Replace 5904655 with 1902489 in the first three lines to check the other minimum.
+
+```sh
+node browser/platform/argo-classic.mjs SD5904655_001.nc oxygen-5904655.cdf
+moon run cmd/bgc --target js --release --frozen -- --atlas GSW-C --levels oxygen-5904655.cdf > oxygen-5904655.json
+node -p "require('./oxygen-5904655.json').levels.sort((a,b) => a.oxygen_mg_l - b.oxygen_mg_l)[0]"
+moon run cmd/cf --target js --release --frozen -- BD5904655_001.nc --variable=NITRATE_ADJUSTED > nitrate-5904655.json
+node -p "require('./nitrate-5904655.json').values[1 * 492 + 51]"
+moon run cmd/cf --target js --release --frozen -- BD1902489_001.nc --variable=PRES > pressure-1902489.json
+node -p "const p = require('./pressure-1902489.json').values; p.slice(511).includes(p[192])"
+```
+
+索引从 0 起。5904655 的 SD 原层 376 对应 BD 第 1 组第 51 层，数组形状为 `[2, 492]`，读得 40.314 μmol/kg。1902489 的 SD 原层 200 对应 BD 第 0 组第 192 层，原始压力为 386 dbar。硝酸盐组从位置 511 开始，查找结果为 `false`。这些索引只适用于所列文件版本。`cmd/bgc` 定位氧样本，`cmd/cf` 只读数值。采样组、质量码、偏移和校准信息须另查原件。
+
+Indices start at zero. For 5904655, SD index 376 maps to BD group 1, level 51 in an array of shape `[2, 492]`, yielding 40.314 μmol/kg. For 1902489, SD index 200 maps to BD group 0, level 192 at a raw pressure of 386 dbar. The nitrate group starts at offset 511 and the lookup returns `false`. These indices are file-specific. `cmd/bgc` locates oxygen samples and `cmd/cf` reads numeric values. Verify groups, flags, offsets and calibration notes separately in the originals. [Argo 数据署名 / Data credit](argo-ph.md#data-credit)
+
 ### 同一浮标跨周期比较
 
 在工作台「水样来源」选「跨周期 · 阿拉伯海」。命令行使用前文的第 1 周期文件和 [5905091 第 2 周期](https://data-argo.ifremer.fr/dac/aoml/5905091/profiles/SD5905091_002.nc)。
