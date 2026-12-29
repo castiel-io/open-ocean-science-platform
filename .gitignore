@@ -15,6 +15,7 @@
 /scripts/*
 !/scripts/check_moon_package.py
 !/scripts/replay_experiments.py
+!/scripts/verify_ph.py
 !/LICENSE
 !/docs/
 /docs/*
@@ -23,6 +24,8 @@
 !/docs/argo-6902746.csv
 !/docs/profiles.md
 !/docs/argo.md
+!/docs/argo-ph.md
+!/docs/argo-ph.csv
 !/docs/browser.md
 !/docs/globe.md
 !/docs/hydro.md
@@ -82,6 +85,10 @@
 !/cmd/bgc/main.mbt
 !/cmd/bgc/main_wbtest.mbt
 !/cmd/bgc/moon.pkg
+!/cmd/phcheck/
+/cmd/phcheck/*
+!/cmd/phcheck/moon.pkg
+!/cmd/phcheck/main.mbt
 !/oxygen/oxygen_wbtest.mbt
 !/cmd/oxygen/
 /cmd/oxygen/*
@@ -254,6 +261,7 @@
 !/argo/cf_wbtest.mbt
 !/argo/profile.mbt
 !/argo/oxygen.mbt
+!/argo/ph_error.mbt
 !/argo/radiometry.mbt
 !/argo/reader_wbtest.mbt
 !/observations/

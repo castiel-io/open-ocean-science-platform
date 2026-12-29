@@ -104,6 +104,8 @@ moon run cmd/tides
 moon run cmd/enso
 ```
 
+**Check BGC-Argo pH uncertainties.** From a source checkout, run `moon run cmd/phcheck --target js --release --frozen -- BD1902489_001.nc` on a local B profile. It flags a possible nitrate error formula in pH metadata, even at QC 1. [Evidence, sample files and reproduction](docs/argo-ph.md).
+
 To rerun saved experiments, use Python 3.10+, Playwright and Edge or Chrome. Save two experiments with **File → Save experiment** and place the [v0.2.1 workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.1/Tethys.html) in the repository root.
 
 ```sh
@@ -186,9 +188,9 @@ The table records tests with MoonBit 1.0.0-rc3 and Node.js 24. The Tests badge a
 
 | Runtime | Passed | Reproduce |
 |---|---:|---|
-| WebAssembly GC | 359 / 359 | `moon test --target wasm-gc` |
-| JavaScript | 362 / 362 | `moon test --target js` |
-| Windows native | 359 / 359 | `moon test --target native` |
+| WebAssembly GC | 362 / 362 | `moon test --target wasm-gc` |
+| JavaScript | 365 / 365 | `moon test --target js` |
+| Windows native | 362 / 362 | `moon test --target native` |
 | Browser modules under Node.js | 54 / 54 | [Build and run module tests](docs/browser.md#在浏览器本地计算) |
 
 The backends share tests. Independent numerical comparisons use GSW-C and public observations. See [Argo examples and validation](docs/浮标案例与验证.md) and the module guides for sample sets, limitations and errors.

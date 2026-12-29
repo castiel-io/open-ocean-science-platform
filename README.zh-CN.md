@@ -103,6 +103,8 @@ moon run cmd/tides
 moon run cmd/enso
 ```
 
+**核查 BGC-Argo 的 pH 误差。** 在源码目录执行 `moon run cmd/phcheck --target js --release --frozen -- BD1902489_001.nc`，检查本地 B 剖面。即使质量码为 1，也会提示 pH 误差疑似套用硝酸盐公式的情况。[证据、样本与复算](docs/argo-ph.md#中文说明)。
+
 用 Python Playwright 和本地工作台[在命令行批量复算保存的实验](browser/platform/README.md#命令行批量复算)。
 
 ## 模块地图
@@ -170,9 +172,9 @@ const rows = await analyze({ files, levels: true })
 
 | 运行环境 | 通过 | 复验命令 |
 |---|---:|---|
-| WebAssembly GC | 359 / 359 | `moon test --target wasm-gc` |
-| JavaScript | 362 / 362 | `moon test --target js` |
-| Windows 原生 | 359 / 359 | `moon test --target native` |
+| WebAssembly GC | 362 / 362 | `moon test --target wasm-gc` |
+| JavaScript | 365 / 365 | `moon test --target js` |
+| Windows 原生 | 362 / 362 | `moon test --target native` |
 | Node.js 浏览器模块 | 54 / 54 | [构建后运行模块测试](docs/browser.md#在浏览器本地计算) |
 
 各后端包含共用测试。独立数值对照使用 GSW-C 和公开海洋观测，具体样本、适用条件及误差见[浮标案例与验证](docs/浮标案例与验证.md)和各模块指南。
