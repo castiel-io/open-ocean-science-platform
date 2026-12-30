@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { scratch } from '../paths.mjs'
+import { gzipSync } from 'node:zlib'
 import { remote } from '../inputs.mjs'
 
 const dir = join(scratch, 'site')
@@ -52,6 +53,40 @@ assert.equal(data.profiles.length, 31)
 assert.equal(new Set(data.profiles.map(p => [p.lon, p.lat].join(','))).size, 29)
 assert.equal(data.names.length, 30)
 assert.equal(data.rejected.length, 1099)
+// A release opened offline must solve the built-in routes without a
+// salinity atlas. The slope reuses the Arctic line's first water column.
+for (const [preset, n] of Object.entries({ atlantic: 3, pair: 2, arctic: 2, indian: 2 })) {
+  const { line, origins } = await dispatch({ action: 'pathInput', preset })
+  assert.equal(origins.length, n)
+  assert.equal(line.sites.length, n)
+  assert.ok(line.total.time_span_h <= 24)
+  for (const station of line.sites) {
+    assert.ok(station.rows.length > 1)
+    assert.ok(station.rows.every(r => r.c > 1300 && Number.isFinite(r.t) && r.s >= 0))
+    assert.deepEqual(Object.keys(station.rows[0]).sort(), ['c', 'gap', 'level', 's', 't', 'z'])
+  }
+}
+await assert.rejects(dispatch({ action: 'pathInput', preset: 'constructor' }))
+// Exercise both byte limits on a small fixture, including exact equality.
+// The worker uses 512 MiB. Avoid allocating that much in a regression test.
+{
+  const { buildGrid, directoryLimit } = new Function('self', worker +
+    '\nreturn {buildGrid,directoryLimit}')({})
+  const index = readFileSync(new URL('../data/tracks.txt', import.meta.url))
+  const raw = new Blob([index])
+  const gz = new Blob([gzipSync(index)])
+  assert.ok(gz.size < raw.size - 1)
+  assert.equal(directoryLimit, 512 * 1024 * 1024)
+  for (const file of [raw, gz]) {
+    assert.equal((await buildGrid(file, raw.size)).total, 2458)
+    await assert.rejects(buildGrid(file, raw.size - 1), /Catalog file too large/)
+  }
+  await assert.rejects(buildGrid(gz, gz.size - 1), /Catalog file too large/)
+  await dispatch({action: 'index', kind: 'index', file: gz})
+  await assert.rejects(dispatch({action: 'index', kind: 'index', file: new Blob([gzipSync('bad')])}))
+  const [summary] = await dispatch({action: 'search', src: 'loaded', options: {}})
+  assert.equal(summary.matched, 2458)
+}
 // Use short synthetic fixtures here so this test can run offline.
 const fixture = Object.fromEntries(Object.entries(remote).map(([key, entry]) => [
   key, { ...entry, sha256: createHash('sha256').update(key).digest('hex') }

@@ -12,7 +12,7 @@ function compute(method,...args) {
 function fitLine(points,slope) {
   const x0=points.reduce((s,[x])=>s+x,0)/points.length;
   const y0=points.reduce((s,[,y])=>s+y,0)/points.length;
-  return line('线性趋势',[points[0],points.at(-1)].map(([x])=>[x,y0+(x-x0)*slope]));
+  return {...line('线性趋势',[points[0],points.at(-1)].map(([x])=>[x,y0+(x-x0)*slope])),reference:true};
 }
 const waves={
   id:'waves',name:'波浪变形',source:'规则波算例 · 从水深 200 m 处垂直入射，无流、无耗散。',

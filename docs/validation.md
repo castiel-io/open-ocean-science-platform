@@ -30,6 +30,25 @@ The table gives maximum absolute differences for the 0.3.0 JS build with Node.js
 | Sound speed (m/s) | 9.09e−13 | 6.82e−13 |
 | Depth (m) | 1.99e−10 | 1.74e−9 |
 
+## Reproduction index
+
+Use the source checkout for the checks below. The Mooncakes archive contains the reusable libraries. Each guide lists the required builds, inputs and limits. Commands with `--download` fetch public files. Cached observations remain local. Checks sharing the same cast or implementation count it once when describing data coverage.
+
+以下入口使用完整源码。Mooncakes 压缩包提供可复用的库。各页列出构建命令、所需输入、核验方式与局限。带 `--download` 的命令会下载公开资料，原件留在本机。同一剖面多次运行或重编码不增加观测数量。
+
+| Question / 核验内容 | Method and commands / 方法与命令 |
+|---|---|
+| Which January casts survived selection? 如何筛选一月样本？ | [1,756 candidates, 227 files and 157 retained casts / 选样过程与 WOA 网格](january-replay.md) |
+| Do the original levels produce the reported rays? 声线来自哪些观测层？ | [53 files, vertical travel, turning, reflections and propagation / 层级筛选与声线](casts-and-paths.md) |
+| How do missing levels and uncertainties affect the result? 缺层和误差有什么影响？ | [Stratification, windows and uncertainty / 层结、窗口与扰动](../scripts/verify_columns.md) |
+| Which sections and modes have enough data? 哪些断面和模态能求解？ | [Interpolation, transport, water masses and modes / 插值、输运、水团与内波](../scripts/verify_hydro.md) |
+| Can chemical and optical quantities be paired? 同层有哪些有效观测？ | [Oxygen, nitrate, chlorophyll, light and pH / 氧、硝酸盐、叶绿素、光照与 pH](bgc-replay.md) |
+| How sensitive is the terrain? 海床分辨率如何影响比较？ | [NOAA ETOPO, relief and coastline / 地形、邻域与岸线](terrain-replay.md) |
+| Are events and trends repeatable? 热浪、波谱和长期变化能否复算？ | [Florida Keys SST / 海温事件与趋势](sst-replay.md) · [Waves, tides, heat, ice and sea level / 波浪、潮汐、海洋热量、海冰与海平面](../scripts/verify_series.md) |
+| Which examples use idealised inputs? 哪些输入是合成的？ | [Nine applied cases / 近岸、漂移、化学与光学等九组算例](../scripts/verify_applied.md) |
+| Which file layouts and units are supported? 支持哪些格式与单位？ | [Classic CDF, HDF5 and grids / 格式、缺测和单位](../scripts/verify_formats.md) |
+| What slows down? 哪些情况会变慢？ | [Measurements, commands and limitations / 计时、命令与局限](performance.md) |
+
 ## Implementation map
 
 | Operation | Code to inspect |
@@ -51,6 +70,10 @@ The table gives maximum absolute differences for the 0.3.0 JS build with Node.js
 - **浮标导入。** 手写 [JavaScript](../browser/platform/src/hdf.js) 读取部分 NetCDF-4/HDF5，转换兼容的 Argo 记录。经典 CDF 读取、逐层质控和物性计算走 [MoonBit 流程](../pipeline/flow.mbt)。[支持范围](browser.md#工作台文件与全球网格)。
 - **声线。** 单剖面声线和声道反射调用 [MoonBit 声学库](../browser/platform/modules/profiles/adapter.mbt)。多站[沿程传播](acoustics.md#沿程传播)的球面声线求解和步长比较使用手写 JavaScript。
 - **气候。** [冷暖季分类](../climate/phases.mbt)使用 MoonBit。区域变化的[气候场插值、面积加权和分期统计](../browser/platform/src/regional-stats.js)使用 JavaScript。四组包复算共用这套区域统计方法。
+
+## Earlier file readers
+
+Early two-file checks used [MoonCDF 0.2.0](https://mooncakes.io/docs/zhangbowen2006/mooncdf@0.2.0) ([source](https://github.com/zhangbowen2006/MoonCDF), Apache-2.0) and [cf_ocean 0.1.4](https://mooncakes.io/docs/hrwqe/cf_ocean@0.1.4) ([source](https://github.com/hrwqe/moonbit-cf-ocean), Apache-2.0) as readers for comparison. MoonCDF also read inputs in the early joint calculation. Today's [classic reader](../argo/classic.mbt) is part of Tethys. Neither library is a [runtime dependency](../moon.mod). See the [historical comparison](浮标案例与验证.md).
 
 ## Sources and credit
 

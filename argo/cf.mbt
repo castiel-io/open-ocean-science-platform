@@ -82,16 +82,27 @@ fn unpack_coeff(
 }
 
 ///|
+fn canonical_unit(name : String) -> String {
+  match name {
+    "kelvin" | "degrees_Kelvin" => "K"
+    "degrees_Celsius" | "degC" | "Celsius" | "°C" => "degree_Celsius"
+    "decibar" => "dbar"
+    _ => name
+  }
+}
+
+///|
 fn unit_transform(source : String, units : String) -> (Double, Double) raise {
-  if source == units {
+  let input = canonical_unit(source)
+  let output = canonical_unit(units)
+  if input == output {
     return (1.0, 0.0)
   }
-  match (source, units) {
-    ("K" | "kelvin", "degree_Celsius" | "degrees_Celsius") => (1.0, -273.15)
-    ("degree_Celsius" | "degrees_Celsius", "K" | "kelvin") => (1.0, 273.15)
-    ("dbar" | "decibar", "Pa") => (10000.0, 0.0)
-    ("Pa", "dbar" | "decibar") => (0.0001, 0.0)
-    ("dbar" | "decibar", "dbar" | "decibar") => (1.0, 0.0)
+  match (input, output) {
+    ("K", "degree_Celsius") => (1.0, -273.15)
+    ("degree_Celsius", "K") => (1.0, 273.15)
+    ("dbar", "Pa") => (10000.0, 0.0)
+    ("Pa", "dbar") => (0.0001, 0.0)
     ("m", "km") => (0.001, 0.0)
     ("km", "m") => (1000.0, 0.0)
     _ => fail("unsupported units conversion")

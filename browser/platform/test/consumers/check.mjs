@@ -1,11 +1,18 @@
 // From this checkout: node check.mjs npm.json moon-js.json moon-wasm-gc.json moon-native.json
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
 const outputs = process.argv.slice(2)
 const targets = ['npm', 'moon-js', 'moon-wasm-gc', 'moon-native']
 assert.equal(outputs.length, targets.length, 'Supply npm and all three MoonBit results')
+// Equal results can be legitimate. Reject repeated files, including links,
+// without attributing anonymous numeric arrays to a compiler or package.
+const files = outputs.map(path => {
+  const { dev, ino } = statSync(path, { bigint: true })
+  return [dev, ino].join('/')
+})
+assert.equal(new Set(files).size, targets.length, 'Supply four distinct result files')
 const read = path => readFileSync(path, 'utf8').replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
 const source = path => read(new URL('../../' + path, import.meta.url))
 const digest = text => createHash('sha256').update(text).digest('hex')
@@ -66,4 +73,4 @@ for (const [index, path] of outputs.entries()) {
   results[targets[index]] = { maxAbsolute, maxSeries, annual }
 }
 console.log(JSON.stringify({ sample: digest(sample), grid: digest(grid), model: digest(model),
-  exampleVersions: { npm: '0.1.0', mooncakes: '0.3.0' }, rows: expected.length, comparisons: baseline.length, results }, null, 2))
+  exampleVersions: { npm: '0.1.0', mooncakes: '0.3.1' }, rows: expected.length, comparisons: baseline.length, results }, null, 2))

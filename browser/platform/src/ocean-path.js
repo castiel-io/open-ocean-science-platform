@@ -25,6 +25,10 @@ const OceanPath=(()=>{
     if(inputs.surveyLine==='custom'&&(data.localCast||data.localIndex))throw Error('文件核验与联合分析需要原始 NetCDF 文件。')
     if(inputs.surveyLine==='custom'&&(!/^[0-9, ]{1,512}$/.test(o.fileOrder)||o.fileOrder.split(',').some(v=>!v.trim())))
       throw Error('请按顺序选择 2–32 份不同的观测文件。')
+    if(remoteTables&&inputs.surveyLine!=='custom'){
+      const {line,origins}=await ask('pathInput',{preset:inputs.surveyLine})
+      return PathWater.setup(line,origins,slope)
+    }
     const job=await computeStudy('transect',inputs,'run',files,data.builtin===true)
     return PathWater.setup(Transect.model(job),job.origins,slope)
   }

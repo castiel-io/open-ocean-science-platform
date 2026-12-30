@@ -1,4 +1,12 @@
 {
+  "数据处理已中断，请重试。": "Data processing was interrupted. Please try again.",
+  "文件为空，请选择有数据的文件。": "The file is empty. Choose a file containing data.",
+  "目录文件或解压后内容超过 512 MiB，请分批导入。": "The catalog exceeds 512 MiB before or after decompression. Import smaller batches.",
+  "文件数量不符，请按说明选择时序文件。": "Choose the required number of time series files.",
+  "请核对时序文件的格式、顺序和时间范围。": "Check the time series format, file order and time coverage.",
+  "已识别经典 NetCDF 格式。输入变量名后可读取数值和转换单位。": "Classic NetCDF detected. Enter a variable name to read values or convert units.",
+  "请先用当前设置完成计算或筛选。": "Run the calculation or search with the current settings first.",
+  "请先筛选目录。": "Run a catalog search first.",
   "1 份 NDBC 非方向波谱 TXT，WPM 47 个频带，按 UTC 升序。": "Choose one TXT file of NDBC nondirectional wave spectra with 47 WPM frequency bands. Records must be in ascending UTC order.",
   "依次选 2 份 date,sst_c 日海温 CSV。先是连续 30 个完整自然年，再选同一地点后续研究期。": "Select two daily SST CSV files with columns date,sst_c. Choose 30 consecutive full calendar years first, then the subsequent study period at the same site.",
   "1 份 NDBC 18 列标准气象表，或表头为 period_s,depth_m,height_m 的规则波 CSV。": "Choose one 18-column NDBC standard meteorological file or a regular wave CSV with the header period_s,depth_m,height_m.",

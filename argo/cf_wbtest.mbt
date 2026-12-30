@@ -153,3 +153,28 @@ test "non-finite raw samples are missing, with original positions retained" {
   let v = read_variable(data, "PRES_ADJUSTED")
   assert_true(v.missing == 3 && v.values is [None, None, None, Some(30.0), ..])
 }
+
+///|
+test "temperature aliases preserve a scale exactly and shift only across scales" {
+  let celsius = ["degree_Celsius", "degrees_Celsius", "degC", "Celsius", "°C"]
+  let kelvin = ["K", "kelvin", "degrees_Kelvin"]
+  for names in [celsius, kelvin] {
+    for source in names {
+      for target in names {
+        assert_eq(unit_transform(source, target), (1.0, 0.0))
+      }
+    }
+  }
+  for c in celsius {
+    for k in kelvin {
+      assert_eq(unit_transform(c, k), (1.0, 273.15))
+      assert_eq(unit_transform(k, c), (1.0, -273.15))
+    }
+  }
+  let data = fixture(wide=false, profiles=true)
+  let t = read_variable(data, "TEMP_ADJUSTED", units="degrees_Celsius")
+  assert_eq(t.source_units, "degree_Celsius")
+  assert_eq(t.units, "degrees_Celsius")
+  assert_eq(t.values, read_variable(data, "TEMP_ADJUSTED").values)
+  assert_true((Some(unit_transform("°C", "Pa")) catch { _ => None }) is None)
+}

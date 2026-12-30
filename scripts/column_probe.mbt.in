@@ -1,0 +1,29 @@
+///|
+/// Temporary JS-target driver. The inputs contain no reference outputs.
+extern "js" fn request() -> String =
+  #| () => process.getBuiltinModule("node:fs").readFileSync(0, "utf8")
+
+///|
+fn compute() -> Unit raise {
+  let inputs : Array[Array[Double]] = @json.from_json(@json.parse(request()))
+  let output : Array[Array[Double]] = []
+  for values in inputs {
+    guard values is [latitude, pa, sa, ta, pb, sb, tb] else {
+      fail("Invalid column request")
+    }
+    let a : @seawater.Parcel = { level: 0, p_dbar: pa, sa_g_kg: sa, ct_c: ta }
+    let b : @seawater.Parcel = { level: 1, p_dbar: pb, sa_g_kg: sb, ct_c: tb }
+    guard @seawater.buoyancy(a, b, latitude) is Some(v) else {
+      fail("Unsupported pair")
+    }
+    output.push([v.top_m, v.bottom_m, v.mid_dbar, v.thermal, v.haline, v.n2])
+  }
+  println(Json(output).stringify())
+}
+
+///|
+fn main {
+  compute() catch {
+    _ => abort("Column probe failed")
+  }
+}

@@ -170,7 +170,13 @@ test "Stokes velocity scales with squared diameter and reverses with density" {
 ///|
 test "bottom contact occurs between steps and arrests horizontal motion" {
   let r = plastic(stream(1), release(), sphere(), 1, 4)
-  let t = 3.0 / r.settling.down_m_s
+  // Equate buoyant weight to Stokes drag on a sphere of radius 25 µm.
+  // The density contrast is 175 kg/m³ and the viscosity is 0.001 Pa s.
+  let radius = 25.0e-6
+  let weight = 175.0 * 9.80665 * 4.0 * @math.PI * radius * radius * radius / 3
+  let speed = weight / (6.0 * @math.PI * 0.001 * radius)
+  assert_true((r.settling.down_m_s - speed).abs() < 1.0e-14)
+  let t = 3.0 / speed
   assert_true(r.deposited && r.dt_s < 600)
   assert_true((t - r.track.elapsed_s).abs() < 1.0e-8)
   let last = r.depths_m.length() - 1

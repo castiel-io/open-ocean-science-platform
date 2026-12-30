@@ -28,6 +28,23 @@ for (const args of [
   assert.equal(r.values, field.values)
 }
 
+// A sub-zero measurement is valid. A grid just beyond the texture limit
+// must still be readable as a variable, without the map overlay.
+for (const nx of [2048, 2049]) {
+  const values = Array(nx * 3).fill(1)
+  values[0] = -1.8
+  const s = { ...field, originalAxes: ['lat', 'lon'], originalShape: [3, nx], values }
+  const axis = { ...lon, values: Array.from({ length: nx }, (_, i) => 360 * i / nx) }
+  const result = await grid(s, axis)
+  assert.equal(result.values, values)
+  if (nx === 2048) {
+    assert.equal(result.grid.nx, nx)
+    assert.equal(result.grid.min, -1.8)
+  } else {
+    assert(!result.grid)
+  }
+}
+
 const uploads = [], cursors = []
 const gl = {
   createTexture() {}, getUniformLocation() {}, activeTexture() {}, bindTexture() {},

@@ -18,7 +18,7 @@ function catalogControls(){
     '<div class="stack">'+btn('search','筛选目录')+btn('index','打开本地目录','file')+'</div>'+
     (catalogSource==='current'?'':dataMenu('catalogMode','导出内容',formats,catalogMode))
 }
-function readQuery(values=queryValues){
+function readQuery(values={...queryValues}){
   for(const key of ['wmo','direction','cycle','near','box','since','until','updatedFrom','updatedTo','limit'])
     if(el(key))values[key]=el(key).value.trim()
   return values
@@ -76,18 +76,63 @@ async function catalogRows(opts,src,data,index){
   return ask('search',{src,options:opts})
 }
 const catalogRequests=new WeakMap()
+const invalidResults=new WeakSet(),replayedRequests=new WeakMap()
+let dataJob=null
+function sameFilters(a,b){
+  return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k])
+}
+// The values in a form can differ from the request that produced the display.
+// Check both downloads and experiment saves, including edits without a blur.
+function currentResult(){
+  if(pendingCalc||dataJob===lastJob)return false
+  try{
+    if(topic==='catalog'){
+      const draft=readQuery()
+      if(!indexData)return catalogView==='list'&&catalogSource==='current'&&
+        Object.entries(draft).every(([k,v])=>v===(k==='limit'?'100':''))
+      const last=catalogRequests.get(indexData)
+      return !invalidResults.has(indexData)&&last?.src===catalogSource&&
+        sameFilters(catalogOptions(draft,catalogView),last.opts)
+    }
+    if(topic==='study'&&jobOutput){
+      const action=jobOutput.args.options?'front':'run'
+      const args=replayedRequests.get(jobOutput)||jobOutput.args
+      return !invalidResults.has(jobOutput)&&
+        JSON.stringify(args)===JSON.stringify(studyRequest(studyKind,readStudy({}),action))
+    }
+    if(topic==='variable'){
+      return !!cfData&&!cfData.error&&!!(cfData.values||cfData.kind==='signature')&&
+        el('cfName')?.value.trim()===cfSettings.name&&el('cfUnit')?.value===cfSettings.unit
+    }
+    return true
+  }catch{return false}
+}
 function setCatalogRows(rows,src,opts){
   catalogTrack=null
   indexData=opts.track?trackQuery(rows):rows
   if(src==='current')indexData[0].builtin=true
-  catalogRequests.set(indexData,{src,opts})
+  const query={...queryValues}
+  if(opts.track)delete query.limit
+  catalogRequests.set(indexData,{src,opts:{...opts},query})
 }
 async function searchDirectory(){
-  const opts=catalogOptions(readQuery(),catalogView),src=catalogSource
-  const key=++lastJob
-  const rows=await catalogRows(opts,src,currentData)
-  if(key!==lastJob||topic!=='catalog')return
+  const key=++lastJob,src=catalogSource,view=catalogView
+  if(indexData)invalidResults.add(indexData)
+  queryValues=readQuery()
+  const opts=catalogOptions(queryValues,view)
+  dataJob=key
+  let rows
+  try{
+    rows=await catalogRows(opts,src,currentData)
+  }finally{if(dataJob===key)dataJob=null}
+  if(key!==lastJob||topic!=='catalog'||src!==catalogSource||view!==catalogView)return
+  if(!sameFilters(opts,catalogOptions(readQuery(),view)))throw Error('参数已更改，请重新计算。')
   setCatalogRows(rows,src,opts)
+  el('toast').classList.remove('visible')
+  if(src==='loaded'&&!opts.track){
+    const {limit,...filters}=opts
+    directoryInfo.filters=filters
+  }
   const first=indexData.find(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon))
   if(first){
     globeYaw=Math.atan2(Math.sin((siteLon-first.lon)*Math.PI/180),Math.cos((siteLon-first.lon)*Math.PI/180))
@@ -97,13 +142,17 @@ async function searchDirectory(){
   scene.pulse=0;chartAt=0
 }
 function catalogResults(out,base){
+  if(!indexData&&catalogSource!=='current'){
+    sourceText='请先筛选目录。'
+    return out
+  }
   const [stats,...entries]=indexData||[{matched:base.profiles.length,scanned:base.profiles.length},...base.profiles]
   const info=catalogSource==='loaded'?directoryInfo:null
   sourceText=catalogSource==='current'?'按当前批次筛选。完整轨迹可选 GDAC 目录。':catalogSource==='demo'?'Argo GDAC · 2,458 条目录记录，含 27 支浮标。':'目录只含定位信息，剖面分析需要对应的原始文件。'
   out.metrics=[['扫描记录',stats.scanned??stats.total,'条'],['符合条件',stats.matched,'条'],['当前返回',entries.length,'条']]
   if(info?.blocks)out.metrics.push(['缓存块',info.blocks,'块'])
   if(info?.stats)for(const [k,n] of [['inserted','新增'],['replaced','替换'],['removed','移除'],['unchanged','未变']])out.metrics.push([n,info.stats[k],'条'])
-  out.download={stats,entries,query:queryValues,revision:info?.stats}
+  out.download={stats,entries,query:catalogRequests.get(indexData)?.query||{},revision:info?.stats}
   if(catalogTrack){
     const {fixes,rows}=catalogTrack
     out.download.track=rows
@@ -159,6 +208,7 @@ function studyRequest(kind,inputs,action){
 async function computeStudy(kind,inputs,action,stagedFiles,builtin=!stagedFiles&&currentData?.builtin===true){
   const args=studyRequest(kind,inputs,action)
   const payload=stagedFiles?{...args,stagedFiles}:args
+  if(args.src==='loaded')payload.filters=directoryInfo?.filters||{}
   if(kind==='transect')return {args,...await ask('transect',{...payload,builtin})}
   const answer=kind!=='batch'?await ask('snapshot',payload):{rows:await ask(action==='run'?'study':'hydro',payload)}
   return {args,...answer}
@@ -166,6 +216,8 @@ async function computeStudy(kind,inputs,action,stagedFiles,builtin=!stagedFiles&
 async function runStudyUI(action){
   readStudy()
   const key=++lastJob
+  if(jobOutput)invalidResults.add(jobOutput)
+  dataJob=key
   const inputs=readStudy({})
   const button=$('[data-act='+action+']')
   el('toast').classList.remove('visible')
@@ -176,7 +228,7 @@ async function runStudyUI(action){
   }catch(error){
     if(lastJob!==key||topic!=='study')return
     throw error
-  }finally{if(button)button.disabled=false}
+  }finally{if(dataJob===key)dataJob=null;if(button)button.disabled=false}
   if(lastJob!==key||topic!=='study')return
   if(JSON.stringify(inputs)!==JSON.stringify(readStudy({})))throw Error('参数已更改，请重新计算。')
   jobOutput=answer
@@ -209,10 +261,11 @@ function dataBindings(){
   const on=(key,handler)=>{const n=el(key);if(n)n.onchange=()=>handler(n.value)}
   on('cfFile',v=>{cfSettings={file:v,row:0,name:v==='custom'?'':'TEMP_ADJUSTED',unit:''};cfData=null;readVariable()})
   on('cfName',v=>{cfSettings.name=v.trim();cfSettings.row=0;cfSettings.unit='';readVariable()})
-  on('cfUnit',v=>{cfSettings.unit=v;readVariable()})
+  if(el('cfUnit'))el('cfUnit').disabled=cfData?.kind==='signature'
+  on('cfUnit',v=>{cfSettings.unit=cfData?.kind==='signature'?'':v;readVariable()})
   on('cfRow',v=>{if(!cfData?.shape)return;cfSettings.row=clamp(Math.floor(+v||1)-1,0,cfData.shape[0]-1);el('cfRow').value=cfSettings.row+1;calculate()})
-  on('catSrc',v=>{readQuery();catalogSource=v;catalogMode='results';catalogTrack=indexData=null;panel();doDataAction('search')})
-  on('catView',v=>{readQuery();catalogView=v;if(v==='track'){
+  on('catSrc',v=>{queryValues=readQuery();catalogSource=v;catalogMode='results';catalogTrack=indexData=null;panel();doDataAction('search')})
+  on('catView',v=>{queryValues=readQuery();catalogTrack=indexData=null;catalogView=v;if(v==='track'){
     if(catalogSource==='current')catalogSource='demo'
     if(!queryValues.wmo)queryValues.wmo=station.id
   }panel();doDataAction('search')})
@@ -232,6 +285,8 @@ function saveBlob(blob,name){
 }
 async function exportCurrent(){
   try{
+    if(busy||!currentResult()||!exportData||topic==='study'&&!jobOutput)
+      throw Error('请先用当前设置完成计算或筛选。')
     if(topic==='catalog'&&catalogMode!=='results'&&catalogSource!=='current'){
       const patch=catalogMode==='patch'
       const data=await ask('cache',{src:catalogSource,patch})
@@ -239,6 +294,7 @@ async function exportCurrent(){
     }else if(topic==='study'&&studyFormat==='snapshot'&&jobOutput?.snapshot){
       saveBlob(new Blob([jobOutput.snapshot],{type:'application/json'}),'Tethys-section.json')
     }else if(exportData)saveJSON(exportData,topic)
+    el('toast').classList.remove('visible')
   }catch(e){notify('导出未完成。'+e.message)}
 }
 function cfControls(){
@@ -247,7 +303,7 @@ function cfControls(){
   const units=[['','保持原单位'],['K','K'],['degree_Celsius','°C'],['Pa','Pa'],['dbar','dbar'],['m','m'],['km','km']]
   return dataMenu('cfFile','本地文件',files,cfSettings.file??'0')+
     (cfData?.variables?.length?dataMenu('cfName','变量',cfData.variables.map(k=>[k,k]),cfSettings.name):
-      inp('cfName','变量名 · 留空自动识别',cfSettings.name))+
+      inp('cfName','变量名 · 经典格式留空只查格式',cfSettings.name))+
     dataMenu('cfUnit','输出单位',units,cfSettings.unit)+
     (cfData?.shape?.length===2?inp('cfRow','第几行 · 1–'+cfData.shape[0],cfSettings.row+1):'')
 }
@@ -277,6 +333,7 @@ async function readVariable(){
   }
   if(id!==cfVersion||topic!=='variable')return
   cfData=next;cfData.fileName=file.name
+  if(next.kind==='signature')cfSettings.unit=''
   if(next.name)cfSettings.name=next.name
   cfSettings.row=clamp(Math.floor(cfSettings.row)||0,0,(cfData?.shape?.[0]||1)-1)
   chartAt=0;panel();calculate()
@@ -288,6 +345,7 @@ function cfResults(out){
   if(!cfData){sourceText='正在读取变量…';return out}
   const c=cfData
   if(c.format==='HDF5')sourceText='HDF5 数值变量 · '+(c.originalShape?.length>2?'前几维按原顺序展开为行。':'')+'缺测值保留为空。'
+  if(c.kind==='signature')sourceText='已识别经典 NetCDF 格式。输入变量名后可读取数值和转换单位。'
   if(c.error)sourceText=c.message||'无法读取该变量，请核对名称和单位。经典 NetCDF 支持一维或二维数值变量。'
   out.metrics=[['容器',c.format,''],['文件',c.fileName,'']]
   out.download={variable:c}
@@ -336,6 +394,10 @@ function cfResults(out){
 }
 function showDataError(e){
   const en=String(e.message||e)
-  const messages=[[/query|index\./i,'请核对目录格式、日期、浮标编号和坐标范围。'],[/snapshot|disagree|manifest/i,'快照与原文件或目录不一致，请核对来源、站序和文件版本。'],[/identities|same salinity|cycle per float|common section/i,'请用相同浮标和方向、共同深度，每站只选一个周期。'],[/cache|patch/i,'缓存或更新文件无效，请检查文件与原缓存是否匹配。']]
+  const messages=[
+    [/^Invalid series data/i,'请核对时序文件的格式、顺序和时间范围。'],
+    [/^Wrong series file count/i,'文件数量不符，请按说明选择时序文件。'],
+    [/^Catalog file too large/i,'目录文件或解压后内容超过 512 MiB，请分批导入。'],
+    [/query|index\./i,'请核对目录格式、日期、浮标编号和坐标范围。'],[/snapshot|disagree|manifest/i,'快照与原文件或目录不一致，请核对来源、站序和文件版本。'],[/identities|same salinity|cycle per float|common section/i,'请用相同浮标和方向、共同深度，每站只选一个周期。'],[/cache|patch/i,'缓存或更新文件无效，请检查文件与原缓存是否匹配。']]
   return messages.find(([k])=>k.test(en))?.[1]||en
 }

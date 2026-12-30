@@ -237,12 +237,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 // can consume a preference change before Chromium dispatches the event.
 let reduceMotion
 function viewingBed(){return scene.oceanBed&&!(topic==='variable'&&cfData?.grid)}
-function wavesMoving(){return radius>5&&!reduceMotion&&(!viewingBed()||dig>0)}
+function wavesMoving(){return scene.playing&&radius>5&&!reduceMotion&&(!viewingBed()||dig>0)}
 function replaying(){return scene.playing&&controlsOn==='science'}
 function moving(){
   return (wavesMoving()||replaying())&&!document.hidden&&!gl.isContextLost()
 }
-// Both animations share a frame, but the timeline controls only the replay.
+// Pausing stops both clocks. The rate and scrubber control only the replay.
 function advanceMotion(now){
   if(!moving()){lastMotionTime=null;return}
   if(lastMotionTime!==null){

@@ -4,7 +4,7 @@
 
 **English** · [简体中文](https://github.com/castiel-io/open-ocean-science-platform/blob/main/README.zh-CN.md) · [JavaScript package](#javascript-package) · [MoonBit library](#moonbit-library)
 
-[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/package/README.md) [![mooncakes](https://img.shields.io/badge/mooncakes-0.3.0-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/package/README.md) [![mooncakes](https://img.shields.io/badge/mooncakes-0.3.1-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 **[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**. Click the ocean to search nearby Argo observations, or a marker to open a profile. Available in English and Simplified Chinese. No installation required.
 
@@ -18,6 +18,8 @@ Tethys brings the ocean into your browser. Use measured temperature and salinity
 
 ## Quick start
 
+**Try one measurement.** Choose **Acoustics → Refracted rays** and keep station **5900400 / 1** at 3°. The ray turns near 839 m and 1,556 m. Change the launch angle to 5° and watch both turning depths. Pause, then choose **File → Save experiment**. Reopen the file to repeat the calculation. The [source profile and numerical checks](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/casts-and-paths.md) explain which levels support the result.
+
 **[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **File** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
 
 **Continue an experiment.** Under **File**, choose **Save experiment** to download a JSON file. Use **Open experiment** to recalculate the saved view. Keep your original files for local data. The JSON includes filenames, checksums, station details and numerical checks. **Copy scene link** works for built-in and published observations. Anyone with the link can read the scene settings. On-demand profiles require a connection.
@@ -28,7 +30,7 @@ Zoom in with **Seafloor** selected. Around each of the 49 sites, the global map 
 
 **Try the date line.** Click an unmarked part of the globe, enter longitude `180`, latitude `0` and radius `100` km, then select **5903565 / 1**. This July 2011 cast has 906 usable levels down to 1,794.16 m. Export the profile to keep the query point, distance, source and checksums. The site searches a global Argo index snapshot by area. Index-only records link to the original files at Argo GDAC. Their depth coverage and compatibility are unknown until import. The v0.1.0 download does not include this search.
 
-Open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. Pausing or changing the speed of the replay leaves the waves moving at their own pace. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
+Open **Acoustics → Refracted rays**. Change the launch angle and scrub the timeline to see how the ray bends. Pausing playback also stops idle wave animation. Playback speed controls the experiment timeline. The view scales depth for readability. Reflections follow the selected model’s boundaries, which are independent of the 3D terrain.
 
 In the online workbench, open **Data → Joint analysis → Multi-station section**. Run the North Atlantic example, then click a station and depth to see which observations support the section. The South Indian Ocean example shows why a gap can leave the total transport blank. [Station selection, interpolation and reference pressure](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/platform/README.md#%E5%A4%9A%E7%AB%99%E6%96%AD%E9%9D%A2) are documented with the sample results.
 
@@ -38,7 +40,7 @@ In the online workbench, open **Data → Joint analysis → Multi-station sectio
 
 In **Data → Joint analysis**, choose **Run joint analysis** to compare how much of each station’s vertical range error comes from inside and below the mixed layer. Your files stay in your browser. The workbench reads a subset of NetCDF-4/HDF5 and can display eligible global grids as [heat maps on the globe](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/browser.md#%E5%B7%A5%E4%BD%9C%E5%8F%B0%E6%96%87%E4%BB%B6%E4%B8%8E%E5%85%A8%E7%90%83%E7%BD%91%E6%A0%BC).
 
-**[Download the v0.3.0 single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.0/Tethys.html)** and open it in a modern WebGL 2 browser. For global catalog searches and on-demand casts, use the live site. The built-in experiments run offline. New Argo imports, joint analysis and section replay fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/platform/README.md#%E6%9E%84%E5%BB%BA%E5%8D%95%E9%A1%B5).
+**[Download the v0.3.1 single-file workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.1/Tethys.html)** and open it in a modern WebGL 2 browser. For global catalog searches and on-demand casts, use the live site. Built-in experiments, including the five preset propagation routes, run offline. New Argo imports, joint analysis, section replay and custom propagation routes fetch two verified GSW-C tables on demand. For offline use of those features, [build locally with the lookup tables](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/platform/README.md#%E6%9E%84%E5%BB%BA%E5%8D%95%E9%A1%B5).
 
 ### JavaScript package
 
@@ -64,10 +66,10 @@ Each input row holds Absolute Salinity (g/kg), ITS-90 in-situ temperature (°C),
 Add Tethys from [mooncakes](https://mooncakes.io/docs/castiel-io/tethys) in an existing MoonBit project. You get 29 library packages without the CLI, web app or datasets.
 
 ```sh
-moon add castiel-io/tethys@0.3.0
+moon add castiel-io/tethys@0.3.1
 ```
 
-[Calculate sound speed](https://github.com/castiel-io/open-ocean-science-platform/blob/main/README.mbt.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.0/castiel-io-tethys-0.3.0.zip)
+[Calculate sound speed](https://github.com/castiel-io/open-ocean-science-platform/blob/main/README.mbt.md#a-first-calculation) · [Seawater API](https://mooncakes.io/docs/castiel-io/tethys/seawater) · [Download the library ZIP](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.1/castiel-io-tethys-0.3.1.zip)
 
 In a Git checkout, run `python scripts/check_moon_package.py` to verify the archive contents and try the example on JS and Wasm GC.
 
@@ -106,7 +108,7 @@ moon run cmd/enso
 
 **Check BGC-Argo pH uncertainties.** From a source checkout, run `moon run cmd/phcheck --target js --release --frozen -- BD1902489_001.nc` on a local B profile. It flags a possible nitrate error formula in pH metadata, even at QC 1. [Evidence, sample files and reproduction](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/argo-ph.md).
 
-To rerun saved experiments, use Python 3.10+, Playwright and Edge or Chrome. Save two experiments with **File → Save experiment** and place the [v0.3.0 workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.0/Tethys.html) in the repository root.
+To rerun saved experiments, use Python 3.10+, Playwright and Edge or Chrome. Save two experiments with **File → Save experiment** and place the [v0.3.1 workbench](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.1/Tethys.html) in the repository root.
 
 ```sh
 python scripts/replay_experiments.py --workbench Tethys.html --out results north.json south.json
@@ -182,6 +184,8 @@ The browser processes these files locally. To run from a source checkout, build 
 
 ## Validation
 
+[Reproduction index](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/validation.md#reproduction-index) · [Rebuild the January sample](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/january-replay.md) · [Observe where caching helps and hurts](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/performance.md)
+
 Five seawater properties were compared with GSW-C across [1,734 quality-controlled levels and 98 reference samples](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/%E6%B5%AE%E6%A0%87%E6%A1%88%E4%BE%8B%E4%B8%8E%E9%AA%8C%E8%AF%81.md#%E4%BB%8E%E6%B5%AE%E6%A0%87%E6%96%87%E4%BB%B6%E5%88%B0%E6%B5%B7%E6%B0%B4%E7%89%A9%E7%90%86%E9%87%8F). All [1,844 seasonal classifications](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/series.md#%E8%BF%9E%E7%BB%AD%E5%87%A0%E4%B8%AA%E5%AD%A3%E8%8A%82%E6%89%8D%E6%A0%87%E8%AE%B0%E6%9A%96%E6%AE%B5) computed from the published ONI and RONI indices matched the NOAA historical tables used for the comparison.
 
 Run `python scripts/verify_science.py --download` from a source checkout for all three comparisons. Run `python scripts/verify_science.py --enso-only` offline to check the classifications alone. [Prerequisites, inputs, tolerances and reproduction steps](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/validation.md)
@@ -192,9 +196,9 @@ The table records tests with MoonBit 1.0.0-rc3 and Node.js 24. The Tests badge a
 
 | Runtime | Passed | Reproduce |
 |---|---:|---|
-| WebAssembly GC | 362 / 362 | `moon test --target wasm-gc` |
-| JavaScript | 365 / 365 | `moon test --target js` |
-| Windows native | 362 / 362 | `moon test --target native` |
+| WebAssembly GC | 366 / 366 | `moon test --target wasm-gc` |
+| JavaScript | 369 / 369 | `moon test --target js` |
+| Windows native | 366 / 366 | `moon test --target native` |
 | Browser modules under Node.js | 54 / 54 | [Build and run module tests](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/browser.md#%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%AC%E5%9C%B0%E8%AE%A1%E7%AE%97) |
 
 The backends share tests. Independent numerical comparisons use GSW-C and public observations. See [Argo examples and validation](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/%E6%B5%AE%E6%A0%87%E6%A1%88%E4%BE%8B%E4%B8%8E%E9%AA%8C%E8%AF%81.md) and the module guides for sample sets, limitations and errors.
@@ -203,6 +207,6 @@ The backends share tests. Independent numerical comparisons use GSW-C and public
 
 ## License
 
-[Version 0.3.0](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.3.0) · [Citation metadata](https://github.com/castiel-io/open-ocean-science-platform/blob/main/CITATION.cff). Cite the datasets you use separately.
+[Version 0.3.1](https://github.com/castiel-io/open-ocean-science-platform/releases/tag/v0.3.1) · [Citation metadata](https://github.com/castiel-io/open-ocean-science-platform/blob/main/CITATION.cff). Cite the datasets you use separately.
 
 The source code is licensed under the [Apache License 2.0](https://github.com/castiel-io/open-ocean-science-platform/blob/main/LICENSE). Third-party observations, lookup tables and reference materials retain their own terms. See [data and reproducibility](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/%E6%B5%AE%E6%A0%87%E6%A1%88%E4%BE%8B%E4%B8%8E%E9%AA%8C%E8%AF%81.md#%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%A4%8D%E7%8E%B0).

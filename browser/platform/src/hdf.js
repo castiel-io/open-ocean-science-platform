@@ -659,6 +659,7 @@
     if (from === to) return x => x
     const a = family[from], b = family[to]
     check(Array.isArray(a) && Array.isArray(b) && a[0] === b[0], '不支持此单位转换')
+    if (a[1] === b[1] && a[2] === b[2]) return x => x
     return x => (x * a[1] + a[2] - b[2]) / b[1]
   }
   async function variable(bytes, name = '', unit = '') {
@@ -676,7 +677,14 @@
     }
     candidates.sort((a, b) => Number(b.rank > 1) - Number(a.rank > 1) || b.length - a.length)
     const variables = candidates.map(q => q.item.name)
-    name = name.replace(/^\//, '') || variables[0]
+    name = name.replace(/^\//, '')
+    if (!name) {
+      // Prefer a compatible pipeline before decoding. An explicit name, a
+      // broken checksum or corrupt data must never silently switch variables.
+      const first = candidates.find(({ item }) =>
+        ar.filters(item.fields.get(11)).every(({ id }) => id === 1 || id === 2 || id === 3))
+      name = first?.item.name ?? variables[0]
+    }
     const item = ar.links.get(name)
     check(item, '未找到数值变量' + (variables.length ? '。可选 ' + variables.slice(0, 8).join('、') : ''))
     const { shape: originalShape, data, type, fill } = await ar.dataset(item)

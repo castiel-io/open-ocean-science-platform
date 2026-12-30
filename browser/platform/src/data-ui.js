@@ -1,7 +1,9 @@
 const formats=[['files','Argo 核心或溶解氧剖面 · NetCDF'],['par','光照与叶绿素 · NetCDF'],['variable','NetCDF 变量与单位'],['cast','温盐剖面 · CSV / TXT'],['sound-csv','声速剖面 · CSV'],['index','Argo 浮标目录 · TXT / GZ'],['cache','浮标目录缓存 · BIN'],['patch','目录更新或补丁 · JSON'],['snapshot','断面快照回放 · JSON'],['terrain-ref','海岸线与地形采样'],['bed','声学海床断面 · CSV'],['estuary-line','河口盐度断面 · CSV'],['coast-line','近岸水深断面 · CSV'],...externalFormats,['waves','波浪观测'],['wave-events','波浪事件'],['wave-spectrum','波谱'],['wind-power','风功率密度'],['wave-power','波浪能流'],['tides','潮汐预报对比'],['backtest','潮汐回测'],['constituents','分潮拟合'],['tide-selection','分潮筛选'],['enso','ONI 与 RONI'],['heat','海洋热含量'],['marine-heatwaves','海洋热浪'],['marine-extremes','极端海温'],['sst-trend','海温趋势']]
 let worker,seq=0,storeTasks=new Map(),busy=false,geo,terrainJob,workerBackend='',surfaceData
 let remoteTables=false,atlasReady=false,atlasRequest
+let workerSource,restarting,sessionCheckpoint,catalogCheckpoint
 async function ask(action,payload={}){
+  if(!worker||restarting)await resumeWorker()
   if(remoteTables&&!atlasReady&&['files','snapshot','study','hydro','transect'].includes(action)){
     const original=currentData
     if(!atlasRequest){
@@ -17,10 +19,14 @@ async function ask(action,payload={}){
     await atlasRequest
     if(currentData!==original)throw Error('观测批次已切换，请重新计算。')
   }
+  return postTask(action,payload)
+}
+function postTask(action,payload={}){
   const id=++seq
   return new Promise((resolve,reject)=>{
     storeTasks.set(id,{resolve,reject})
-    worker.postMessage({action,id,...payload})
+    try{worker.postMessage({action,id,...payload})}
+    catch(error){storeTasks.delete(id);reject(error)}
   })
 }
 const getFileHint=k=>({
@@ -29,7 +35,7 @@ const getFileHint=k=>({
   cast:'每份包含一条剖面。支持 Tethys 14 列 CSV 或 lon,lat|level,p_dbar,SA_g_kg,CT_C|…，最多 32 份。',
   'sound-csv':'一份 CSV，表头为 level,depth_m,speed_m_s。只读取声速、深度和原始层号。',
   variable:'CDF-1、CDF-2 最大 16 MiB。NetCDF-4 / HDF5 最大 64 MiB，可选数值变量。',
-  index:'Argo 核心剖面目录，支持纯文本和 gzip。',cache:'从浮标目录导出的分块缓存。',patch:'导入对应原目录后，选择更新清单或此前导出的补丁。原文件保留。',
+  index:'Argo 核心剖面目录支持 TXT 和 gzip，原文件和解压后均限 512 MiB。',cache:'从浮标目录导出的分块缓存。',patch:'导入对应原目录后，选择更新清单或此前导出的补丁。原文件保留。',
   snapshot:'选择一份断面快照，先载入原始观测和对应目录。',bed:'表头为 range_m,depth_m 的 CSV，距离递增，水深缺测写 NA。',
   'estuary-line':'CSV 表头为 distance_km,salinity，盐度缺测用 NA。',
   'coast-line':'CSV 表头为 distance_m,depth_m 或 range_m,depth_m，水深必须连续有效。',
@@ -77,6 +83,7 @@ async function openData(files,type){
   const dialog=el('files')
   el('importMsg').textContent='正在本机读取并校验文件…'
   try{
+    if(files.some(f=>!f.size))throw Error('文件为空，请选择有数据的文件。')
     if(type==='par'){
       if(files.length!==1)throw Error('请选择一份不超过 64 MiB 的光照剖面。')
       lightLab.install(await ask('par',{file:files[0]}),files[0])
@@ -100,8 +107,12 @@ async function openData(files,type){
     }else if(['index','cache','patch'].includes(type)){
       if(files.length!==1)throw Error('每次请选择一份目录文件。')
       const data=await ask('index',{file:files[0],kind:type})
-      indexData=data.rows;directoryInfo={total:data.total,blocks:data.blocks,stats:data.stats}
-      catalogSource='loaded';catalogView='list';catalogMode='results';queryValues={};catalogTrack=null;changeTopic('catalog')
+      ++lastJob
+      if(jobOutput?.args.src==='loaded')jobOutput=null
+      directoryInfo={total:data.total,blocks:data.blocks,stats:data.stats,filters:{}}
+      catalogSource='loaded';catalogView='list';catalogMode='results';queryValues={limit:'100'}
+      setCatalogRows(data.rows,'loaded',{limit:'100'})
+      changeTopic('catalog')
     }else if(type==='snapshot'){
       if(currentData?.localCast)throw Error('请先加载原始 NetCDF 文件。')
       if(files.length!==1)throw Error('请选择一份断面快照。')
@@ -110,7 +121,9 @@ async function openData(files,type){
       jobOutput={...answer,args:{src,replayed:true}}
       const m=answer.rows[0]
       studyInputs={studySrc:src,depths:m.depths_m.join(','),bearing:m.bearing_deg,raySet:[m.top_m,m.bottom_m,m.angle_deg].join(','),studyLevels:m.levels?'yes':'no',fileOrder:m.stations.map(s=>currentData.names.indexOf(s.entry.file.split('/').pop())+1).join(',')}
-      studyFormat='results';studyKind=answer.comparison?'compare':'catalog';changeTopic('study');notify('快照已回放，全部断面数据一致。')
+      studyFormat='results';studyKind=answer.comparison?'compare':'catalog';changeTopic('study')
+      replayedRequests.set(jobOutput,studyRequest(studyKind,studyInputs,'run'))
+      notify('快照已回放，全部断面数据一致。')
     }else if(type==='terrain-ref'){
       const refs={coast:null,etopo:null}
       for(const f of files){
@@ -161,22 +174,54 @@ async function openData(files,type){
   }finally{busy=false;el('pick').disabled=false;el('pick').value=''}
 }
 // Fetch and verify the worker data while the GPU prepares terrain and shaders.
+function startWorker(){
+  const inline=workerSource instanceof Blob
+  const url=inline?URL.createObjectURL(workerSource):workerSource
+  try{worker=new Worker(url)}
+  finally{if(inline)URL.revokeObjectURL(url)}
+  const current=worker
+  current.onmessage=({data:d})=>{
+    if(worker!==current)return
+    const cb=storeTasks.get(d.id);if(!cb)return
+    storeTasks.delete(d.id)
+    if(d.error){cb.reject(Error(d.error));return}
+    if(d.session)sessionCheckpoint=d.session
+    if(d.catalog)catalogCheckpoint=d.catalog
+    cb.resolve(d.data)
+  }
+  current.onerror=current.onmessageerror=event=>{
+    event.preventDefault()
+    if(worker!==current)return
+    current.terminate()
+    worker=null;atlasReady=false
+    const error=Error('数据处理已中断，请重试。')
+    for(const q of storeTasks.values())q.reject(error)
+    storeTasks.clear()
+  }
+}
+function resumeWorker(){
+  // Start once on the next user request. An unavailable script must not
+  // trigger an unbounded sequence of restarts or silently select demo data.
+  if(!restarting)restarting=(async()=>{
+    startWorker()
+    try{
+      const data=await postTask('resume',{session:sessionCheckpoint,catalog:catalogCheckpoint})
+      if(!workerBackend){
+        workerBackend=data.backend
+        if(!currentData)loadBatch(data,true)
+        Experiment.ready(data)
+      }
+    }catch(e){worker?.terminate();worker=null;throw e}
+  })().finally(()=>{restarting=null})
+  return restarting
+}
 function prepareData(){
   const src=el('worker')
   remoteTables=!!src.dataset.url||src.dataset.atlas==='remote'
-  const url=src.dataset.url||URL.createObjectURL(new Blob([src.textContent],{type:'text/javascript'}))
-  worker=new Worker(url)
-  if(!src.dataset.url)URL.revokeObjectURL(url)
+  workerSource=src.dataset.url||new Blob([src.textContent],{type:'text/javascript'})
   src.remove()
-  worker.onmessage=({data:d})=>{
-    const cb=storeTasks.get(d.id);if(!cb)return
-    storeTasks.delete(d.id);d.error?cb.reject(Error(d.error)):cb.resolve(d.data)
-  }
-  worker.onerror=e=>{
-    for(const q of storeTasks.values())q.reject(Error(e.message))
-    storeTasks.clear()
-  }
-  return ask('init').then(data=>({data}),error=>({error}))
+  try{startWorker()}catch(error){return Promise.resolve({error})}
+  return postTask('init').then(data=>({data}),error=>({error}))
 }
 function initData(pending){
   pending.then(({data,error})=>{
@@ -294,7 +339,7 @@ function dataResults(){
     sourceText='NOAA ETOPO1 基岩高程，全球采样网格 4096 × 2048。图为站点纬线东西各 5° 的粗略高程。近景海床为示意，不用于导航。'
     out.metrics=[['站点附近高程',fmt(bathy(p.lon,p.lat),0),'m'],['最深观测',fmt(p.rows.at(-1).z),'m'],['网格顶点',surfaceData?.vertices_m.length??'—',''],['定位核查',terrainJob?'已读取':'—','']]
     out.charts=g?[]:[{title:'纬线高程',xUnit:'相对经度 °',yUnit:'m',series:[{name:'高程',points:latitudeHeights(p)}]}]
-    out.download={mesh:surfaceData,terrain:terrainJob}
+    out.download={mesh:surfaceData??null,terrain:terrainJob??null}
     if(g){
       const z=g.z[g.z.length>>1],deepest=p.rows.at(-1).z
       sourceText='NOAA ETOPO 2022 · 15″ 融合高程模型。以站位为原点，向东、向北为正。地球远景使用 ETOPO1，网格计算使用全球降采样数据。'
@@ -311,9 +356,10 @@ function dataResults(){
     sourceText='按当前批次文件顺序复算。联合输出含逐层物性、声线、地心坐标和定深结果。跨海区站点仅用于演示。'
     const rows=jobOutput?.rows||[],count=k=>rows.filter(r=>r.kind===k).length
     out.metrics=[['输入文件',base.names.length,'份'],['断面站点',count('section_station'),'站'],['计算记录',rows.length,'条'],['声线投影',count('ray3d'),'条']]
-    const a=base.deltas.filter(r=>r.wmo===station.id)
+    const deltas=studyKind==='batch'?base.deltas:[]
+    const a=deltas.filter(r=>r.wmo===station.id)
     if(a.length)out.charts=[{title:'相邻周期温差',depth:true,xUnit:'°C',yUnit:'m',series:[...new Set(a.map(r=>r.first))].map(i=>({name:'周期 '+i+' → '+a.find(r=>r.first===i).last,points:a.filter(r=>r.first===i).map(r=>[r.ct_c,r.depth_m])}))}]
-    out.download={output:jobOutput,deltas:base.deltas}
+    out.download=studyKind==='batch'?{output:jobOutput,deltas}:{output:jobOutput}
     if(rows.length)out.extra=table(['记录类型','数量'],[...new Set(rows.map(r=>r.kind))].map(k=>[k,count(k)]))
     return sectionResults(out)
   }else return seriesResults(seriesOutput)

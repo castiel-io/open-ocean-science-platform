@@ -168,8 +168,8 @@ function observedFront(a,b,p) {
   const charts=[];
   if(points.length) {
     charts.push({...chart(name+"水平梯度","m",units,line("站间梯度",points),
-      line("正阈值",[[10,threshold],[p.limit,threshold]]),
-      line("负阈值",[[10,-threshold],[p.limit,-threshold]])),gap:(depths[1]-10)*1.001});
+      {...line("正阈值",[[10,threshold],[p.limit,threshold]]),reference:true},
+      {...line("负阈值",[[10,-threshold],[p.limit,-threshold]]),reference:true}),gap:(depths[1]-10)*1.001});
     charts.push(sectionProfiles(section,k));
   }
   return {

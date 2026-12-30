@@ -87,3 +87,9 @@ node browser/package/test.mjs
 ```
 
 The archive is written to `_build/platform/tethys-0.1.0.tgz`. For the real Argo test, append `--argo path/to/D5900400_001.nc` to the test command, using the file pinned in the [profile manifest](https://github.com/castiel-io/open-ocean-science-platform/blob/v0.1.0/browser/platform/data/profiles.json). To repeat the runtime checks in a local browser with Python Playwright and Edge, run `python browser/package/browser_test.py --argo path/to/D5900400_001.nc`.
+
+## Numerical scope
+
+For the 75-term seawater approximation, check the [TEOS-10 oceanographic funnel](https://www.teos-10.org/pubs/gsw/html/gsw_infunnel.html) when using unusual salinities, temperatures or pressures. Input bounds and agreement between JS and Wasm GC alone do not establish physical accuracy. The [source checks](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/casts-and-paths.md) also compare with full Gibbs functions on pinned casts.
+
+使用异常温盐或高压输入时，请先核对 75 项近似的建议适用域。双后端对得上只能说明实现一致。

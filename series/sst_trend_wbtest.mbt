@@ -24,3 +24,38 @@ test "season means require all three months and include the preceding December" 
   assert_eq(month_days(2100, 1), 28)
   assert_eq(month_days(2024, 2), 31)
 }
+
+///|
+test "monthly SST accepts exactly 80 percent of a 30-day month" {
+  fn digits2(i : Int32) -> String {
+    if i < 10 {
+      "0\{i}"
+    } else {
+      i.to_string()
+    }
+  }
+  let baseline = ["date,sst_c"]
+  for y in 1991..<2021 {
+    for m in 1..<13 {
+      for d in 1..<(month_days(y, m - 1) + 1) {
+        baseline.push("\{y}-\{digits2(m)}-\{digits2(d)},20")
+      }
+    }
+  }
+  let history = baseline.join("\n")
+  let april = ["date,sst_c"]
+  for d in 1..<25 {
+    april.push("2021-04-\{digits2(d)},24")
+    if d == 23 || d == 24 {
+      let year = sst_trend(history, april.join("\n"), true)[1]
+      guard field(year, "monthly_c") is Array(months) else {
+        fail("Missing monthly anomalies.")
+      }
+      if d == 24 {
+        assert_true(months[3] is Number(4, ..))
+      } else {
+        assert_true(months[3] is Null)
+      }
+    }
+  }
+}

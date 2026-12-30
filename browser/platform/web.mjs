@@ -9,6 +9,36 @@ import { remote } from './inputs.mjs'
 import { publicCasts } from './public-casts.mjs'
 import { buildRelease } from './release.mjs'
 
+// Precompute only the fixed water columns. The runtime still solves both
+// ray paths for every request. No atlas, raw profiles or ray outputs here.
+async function pathInputs(headers, demo, additions) {
+  const { packWorker } = await import('./pack-worker.mjs')
+  const worker = packWorker({ headers, demo, additions })
+  const dispatch = new Function('self', worker + '\nreturn dispatch')({})
+  const code = readFileSync(new URL('./src/transect.js', import.meta.url), 'utf8')
+  const { model, presetOrders } = new Function(code + '\nreturn Transect')()
+  await dispatch({ action: 'init' })
+  const inputs = {}
+  for (const [preset, order] of Object.entries(presetOrders)) {
+    const job = await dispatch({
+      action: 'transect', preset, order, depths: '10,50,100,200,300,700',
+      ray: '10,1000,2', bearing: 42, levels: false
+    })
+    const { sites, km, coverage, total } = model(job)
+    assert.equal(sites.length, order.length)
+    const stations = sites.map(s => {
+      const { id, wmo, cycle, direction, profile, date, lat, lon, time_qc, position_qc,
+        distance_km, leg_km, link, spans } = s
+      const rows = s.rows.map(({ level, z, c, t, s, gap }) => ({ level, z, c, t, s, gap }))
+      return { id, wmo, cycle, direction, profile, date, lat, lon, time_qc, position_qc,
+        distance_km, leg_km, link, spans, rows }
+    })
+    const line = { sites: stations, km, coverage, total: { time_span_h: total.time_span_h } }
+    inputs[preset] = gzipSync(JSON.stringify({ line, origins: job.origins })).toString('base64')
+  }
+  return inputs
+}
+
 // Calculate the demo on the build host. Ship only the derived values and
 // anonymized casts. The browser independently checks seven physical fields.
 export async function webInputs({ headers, demo, additions }) {
@@ -26,6 +56,7 @@ export async function webInputs({ headers, demo, additions }) {
     assert.deepEqual(rows, await compute(demo))
     assert.equal(rows.filter(r => r.kind === 'level').length, 3067)
     casts.prepared = gzipSync(JSON.stringify(rows)).toString('base64')
+    casts.pathInputs = await pathInputs(headers, casts, additions)
     return { headers: { remote }, demo: casts, additions }
   } finally {
     session.close()

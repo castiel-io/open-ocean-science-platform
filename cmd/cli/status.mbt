@@ -2,8 +2,19 @@
 /// Set a failing command status after printing a diagnostic. On Node, let
 /// buffered output drain naturally. Call only at the end of a command.
 pub fn invalid(message : String) -> Unit {
-  println(message)
+  diagnostic(message)
   status(2)
+}
+
+///|
+#cfg(target="js")
+extern "js" fn diagnostic(message : String) -> Unit =
+  #| message => { process.stderr.write(message + "\n"); }
+
+///|
+#cfg(not(target="js"))
+fn diagnostic(message : String) -> Unit {
+  println(message)
 }
 
 ///|

@@ -108,10 +108,27 @@ assert.deepEqual(t.values, [10, 11, null, 12, 9, null])
 assert.deepEqual(t.shape, [3, 2])
 assert.equal(t.missing, 2)
 assert.deepEqual((await variable(sample, 'temperature', 'K')).values, [283.15, 284.15, null, 285.15, 282.15, null])
+for (const unit of ['degrees_Celsius', 'degC', 'Celsius', '°C']) {
+  const r = await variable(sample, 'temperature', unit)
+  assert.deepEqual(r.values, t.values)
+  assert.equal(r.units, unit)
+}
+const fraction = fixture([{ name: 'T', shape: [1], kind: 5, data: real(1e-8),
+  attrs: [['units', 2, Buffer.from('degC')]] }])
+assert.deepEqual((await variable(fraction, 'T', 'degree_Celsius')).values, [Math.fround(1e-8)])
 await assert.rejects(variable(sample, 'temperature', 'm'), /单位/)
 await assert.rejects(variable(sample, 'unknown'), /未找到/)
 await assert.rejects(variable(sample.subarray(0, -1)), /长度/)
 await assert.rejects(variable(fixture([{ ...packed, filter: 4 }])), /过滤器/)
+const mixed = fixture([{ ...packed, name: 'all', filter: 5 }, packed])
+const chosen = await variable(mixed)
+assert.equal(chosen.name, 'temperature')
+assert.deepEqual(chosen.values, t.values)
+assert.deepEqual(chosen.variables, ['all', 'temperature'])
+await assert.rejects(variable(mixed, '/all'), /过滤器/)
+const damaged = fixture([{ ...packed, name: 'first' }, packed])
+damaged[96] ^= 1
+await assert.rejects(variable(damaged), /Deflate/)
 const broken = Buffer.from(sample)
 broken[96] ^= 1
 await assert.rejects(variable(broken), /Deflate/)
