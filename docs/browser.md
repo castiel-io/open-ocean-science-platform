@@ -6,7 +6,7 @@
 
 ## 工作台文件与全球网格
 
-[三维工作台](../browser/platform/README.md#在线使用)在浏览器内预处理部分 NetCDF-4/HDF5 文件。以下兼容范围仅适用于工作台。直接调用 `browser/argo.mjs`、模块 Worker 或 `cmd/argo` 读取 Argo 核心剖面时，仍需 CDF-1 或 CDF-2。
+[三维工作台](../browser/platform/README.md#在线使用)用手写 JavaScript 预处理部分 NetCDF-4/HDF5 文件，再将兼容的 Argo 记录交给 MoonBit 内核。[计算分工](validation.md#计算分工)。以下兼容范围仅适用于工作台。直接调用 `browser/argo.mjs`、模块 Worker 或 `cmd/argo` 读取 Argo 核心剖面时，仍需 CDF-1 或 CDF-2。
 
 | 「文件 → 导入数据」中的选项 | 输入要求与结果 |
 |---|---|

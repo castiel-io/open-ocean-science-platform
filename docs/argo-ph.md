@@ -39,7 +39,7 @@ Only the [replay script](../scripts/verify_ph.py) with `--download` retrieves mi
 
 ## Reading the result
 
-`@argo.check_ph_error(data)` and the CLI screen one single-cycle B-Argo 3.1 file (classic CDF-1/2, ≤16 MiB, up to 64 groups, 256 parameters and 10,000 levels per group). This feature is in source control and is outside the v0.2.1 packages and workbench. Require one delayed pH group with adjusted or delayed oxygen. Unsupported input fails explicitly.
+`@argo.check_ph_error(data)` and the CLI screen one single-cycle B-Argo 3.1 file (classic CDF-1/2, ≤16 MiB, up to 64 groups, 256 parameters and 10,000 levels per group). Mooncakes 0.3.0 includes the library function. Run the CLI from the source checkout. The workbench and npm 0.1.0 do not expose this check. Require one delayed pH group with adjusted or delayed oxygen. Unsupported input fails explicitly.
 
 Use the same group and level for pH and DOXY_ADJUSTED_ERROR. Skip 99999 fills. A match requires an absolute residual below 0.000001. Optional adjusted NITRATE_ADJUSTED_ERROR uses exact raw PRES within the same float, cycle and direction. Duplicate pressures among reported errors are rejected. The nitrate comparison is independent of the alert.
 

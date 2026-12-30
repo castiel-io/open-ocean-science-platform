@@ -72,6 +72,13 @@ jobs:
           moon test --target js --release --frozen
       - name: Check MoonBit library archive and consumer
         run: python3 scripts/check_moon_package.py
+      - name: Verify the NOAA snapshot and replay water comparisons on manual runs
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            python3 scripts/verify_science.py --download
+          else
+            python3 scripts/verify_science.py --enso-only
+          fi
       - name: Test browser modules on Node.js 24
         if: ${{ !cancelled() && steps.moon.outcome == 'success' }}
         run: |
