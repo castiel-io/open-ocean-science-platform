@@ -4,7 +4,13 @@ Run Tethys in Node.js or a browser. The archive includes the JavaScript engine, 
 
 ## Node.js 24+ and TypeScript
 
-Install the versioned archive directly, or download it for offline installation.
+Install [0.1.0 from the npm registry](https://registry.npmjs.org/@castiel-io/tethys/0.1.0).
+
+```sh
+npm i @castiel-io/tethys@0.1.0
+```
+
+Alternatively, install the versioned archive directly, or download it for offline installation.
 
 ```sh
 npm install https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.1.0/tethys-0.1.0.tgz

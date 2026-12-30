@@ -6,6 +6,8 @@
 
 ## 沿程传播
 
+工作台用手写的 [JavaScript 求解器](../browser/platform/src/propagation.js)计算沿程声线。单剖面折射和声道反射使用 [MoonBit 声学库](../browser/platform/modules/profiles/adapter.mbt)。[实现分工](validation.md#计算分工)
+
 在[在线工作台](https://castiel-io.github.io/open-ocean-science-platform/)选「水下声学 → 沿程传播」。该视图在浏览器计算线程中调用[球面声线求解器](../browser/platform/src/propagation.js)。下文的单站命令行模型仍使用各自的介质和边界假设。
 
 | 案例 | 初始条件 | 可核对的模拟结果 |

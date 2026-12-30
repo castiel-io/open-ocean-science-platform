@@ -89,6 +89,8 @@ moon run cmd/enso -- --values=0.4,0.5,0.7,0.8,0.6,0.5,NA,-0.7,-0.6
 
 [分类函数](../climate/phases.mbt)接受已发布的一位小数指数值。[测试](../climate/phases_wbtest.mbt)覆盖阈值等号、断档和冷暖切换。用 1950 年 1 月至 2026 年 10 月的中心月核对 [NOAA ONI](https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/oni/v6/) 和 [RONI](https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/) 历史表，两套指数共 1,844 个分类与 2026 年 12 月 24 日所取表格的标色一致。两种指数在 157 季的标记不同。近期数值可能修订。该示例复算历史表分类，未从海温网格重算指数。
 
+下载仓库后可[离线复算全部 1,844 项分类](validation.md#中文复算)，无需另存 NOAA 网页。
+
 ### 逐月、季节和年际海温变化
 
 ```sh

@@ -2,7 +2,7 @@
 
 [▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/) · [返回工程首页](../../README.md) · [浏览器计算接口](../../docs/browser.md) · [地球几何与地形](../../docs/globe.md)
 
-用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。也可[下载发行版单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.1/Tethys.html)，离线使用内置实验。v0.2.1 包含多站断面、沿程传播和叶绿素分析，不含新版的实测光照和在线附近观测检索。要在完全断网时导入新 Argo 文件、做联合分析或复算断面，请[在本机用原始数表构建](#构建单页)。
+用支持 WebGL 2 的现代浏览器[打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，即可查看三维地球、海洋剖面和联动图表。拖入的观测文件只在本机处理。也可[下载发行版单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.0/Tethys.html)，离线使用内置实验。v0.3.0 包含多站断面、沿程传播、叶绿素与实测光照分析。附近观测检索需要在线版。要在完全断网时导入新 Argo 文件、做联合分析或复算断面，请[在本机用原始数表构建](#构建单页)。
 
 ## 在线使用
 
@@ -36,7 +36,7 @@
 
 使用自己的数据时，在「文件 → 导入数据 → 光照与叶绿素 · NetCDF」选择一份含 DOWNWELLING_PAR 的延时模式 Argo SD 文件。支持 CDF-1、CDF-2 和部分 NetCDF-4，原件最多 64 MiB，经典格式输入最多 16 MiB。只有光照也能分析。可调整表层拟合深度与最大采样间隔，观察结论对取样范围的敏感性。
 
-「导出」保存 [lightProfile 的输入、分段与拟合结果](../../docs/optics.md#实测光照与叶绿素)。内置样本可以复制场景链接。本地样本重开实验时需提供同一份原文件。使用在线版或从当前源码构建的单页。
+「导出」保存 [lightProfile 的输入、分段与拟合结果](../../docs/optics.md#实测光照与叶绿素)。内置样本可以复制场景链接。本地样本重开实验时需提供同一份原文件。使用在线版、v0.3.0 单页或从当前源码构建的单页。
 
 ## 实测溶解氧
 
@@ -72,7 +72,7 @@
 
 在工作台的「数据中心 → 联合分析」选择多站断面，点「联合复算」，然后用「文件 → 保存实验」下载 JSON。换一条测线重复一次，把两份文件分别命名为 `north.json` 和 `south.json`。
 
-使用 Python 3.10+、Python Playwright 和支持 WebGL 2 的 Edge 或 Chrome。工作台采用与浏览器相同的 MoonBit 内核。下载可信的 [v0.2.1 单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.2.1/Tethys.html) 到仓库根目录，在该目录运行以下命令。
+使用 Python 3.10+、Python Playwright 和支持 WebGL 2 的 Edge 或 Chrome。脚本在浏览器中重开实验，沿用工作台的 [MoonBit 与 JavaScript 计算流程](../../docs/validation.md#计算分工)。下载可信的 [v0.3.0 单页](https://github.com/castiel-io/open-ocean-science-platform/releases/download/v0.3.0/Tethys.html) 到仓库根目录，在该目录运行以下命令。
 
 ```sh
 python scripts/replay_experiments.py --workbench Tethys.html --out results north.json south.json
@@ -135,7 +135,7 @@ node browser/platform/test/nearby-casts.mjs
 
 ### 多站断面
 
-在「复算方式」选「多站断面」，点「联合复算」。在线版和 v0.2.1 单页均支持此功能。测线补充文件按需解压，不改变内置批次、导入文件或原有编号。预设使用 Argo GDAC 延迟模式主剖面，均为第 1 周期。
+在「复算方式」选「多站断面」，点「联合复算」。在线版和 v0.3.0 单页均支持此功能。测线补充文件按需解压，不改变内置批次、导入文件或原有编号。预设使用 Argo GDAC 延迟模式主剖面，均为第 1 周期。
 
 | 测线顺序 | 观测跨度 | 有效定深值 | 温度锋候选 / 可比较站段与深度组合 | 相对输运 |
 | --- | ---: | ---: | ---: | ---: |
@@ -156,7 +156,7 @@ node browser/platform/test/nearby-casts.mjs
 
 - 北大西洋三站、双站、北冰洋和南印度洋均使用上表的实测剖面。金线在连续水层内插值，虚线始终使用首站剖面。选择「自选当前批次」可按原文件序号组线，输入后按回车或移开焦点。例如内置批次的 `2,10` 与 `10,2` 对应相反的发射方向。自选线须满足[站距、质控与覆盖要求](../../docs/acoustics.md#沿程传播)。
 - 「北冰洋陆坡 · 单站」使用 6904086 的声速剖面向东传播。虚线将海底固定在声源站的模型水深，所以可能画在真实坡面下方。把距离从 8 km 拉到 20 km，可看到反射后声线在最浅观测层停止。
-- 右侧展开「步长收敛」对照三次计算。导出包含站位、原层温盐与声速、沿程海底深度、路径、反射事件、停止原因和步长对照。保存、重开和复制场景沿用「文件」菜单。私有文件留在本机，重开需要原件。此视图适用于在线版和 v0.2.1 单页。
+- 右侧展开「步长收敛」对照三次计算。导出包含站位、原层温盐与声速、沿程海底深度、路径、反射事件、停止原因和步长对照。保存、重开和复制场景沿用「文件」菜单。私有文件留在本机，重开需要原件。此视图适用于在线版和 v0.3.0 单页。
 
 ### 区域变化
 

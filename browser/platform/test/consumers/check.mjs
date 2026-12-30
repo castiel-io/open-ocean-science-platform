@@ -66,4 +66,4 @@ for (const [index, path] of outputs.entries()) {
   results[targets[index]] = { maxAbsolute, maxSeries, annual }
 }
 console.log(JSON.stringify({ sample: digest(sample), grid: digest(grid), model: digest(model),
-  version: '0.1.0', rows: expected.length, comparisons: baseline.length, results }, null, 2))
+  exampleVersions: { npm: '0.1.0', mooncakes: '0.3.0' }, rows: expected.length, comparisons: baseline.length, results }, null, 2))

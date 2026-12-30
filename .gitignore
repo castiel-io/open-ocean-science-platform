@@ -16,6 +16,9 @@
 !/scripts/check_moon_package.py
 !/scripts/replay_experiments.py
 !/scripts/verify_ph.py
+!/scripts/verify_science.py
+!/scripts/gsw_reference.c
+!/scripts/check_docs.py
 !/LICENSE
 !/docs/
 /docs/*
@@ -31,6 +34,8 @@
 !/docs/hydro.md
 !/docs/acoustics.md
 !/docs/series.md
+!/docs/validation.md
+!/docs/enso-20261224.csv
 !/moon.mod
 !/acoustics/
 /acoustics/*
@@ -85,6 +90,10 @@
 !/cmd/bgc/main.mbt
 !/cmd/bgc/main_wbtest.mbt
 !/cmd/bgc/moon.pkg
+!/cmd/watercheck/
+/cmd/watercheck/*
+!/cmd/watercheck/moon.pkg
+!/cmd/watercheck/main.mbt
 !/cmd/phcheck/
 /cmd/phcheck/*
 !/cmd/phcheck/moon.pkg
