@@ -48,6 +48,8 @@ moon run cmd/optics -- --depth=20 --bottom=80 --factor=3
 
 要查看海面以下的叶绿素分布，可用[叶绿素与垂向生态结构](oxygen.md#叶绿素与垂向生态结构)对照同一浮标的叶绿素、氧、保守温度和位密度异常。下文的卫星月序列用于分析海表随时间的变化。
 
-使用 NASA/GSFC OBPG 的 Aqua MODIS 4 km 月合成[叶绿素](https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMH1chlamday.html)与 [Kd490](https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMH1kd490mday.html)，取北纬 36.8125°、西经 122.104164° 的同一格点。2003–2019 年共有 204 个月。以 2003–2012 年为基期，在随后 84 个月中有 18 个月达到同月中位数的两倍。这是单像元异常月数，未进行藻华事件归并或现场确认。
+使用 NASA/GSFC OBPG 的 Aqua MODIS 4 km 月合成[叶绿素](https://erddap.riddc.brown.edu/erddap/griddap/erdMH1chlamday.html)与 [Kd490](https://erddap.riddc.brown.edu/erddap/griddap/erdMH1kd490mday.html)，取北纬 36.8125°、西经 122.104164° 的同一格点。2003–2019 年共有 204 个月。以 2003–2012 年为基期，在随后 84 个月中有 18 个月达到同月中位数的两倍。这是单像元异常月数，未进行藻华事件归并或现场确认。
+
+两个链接打开罗得岛数据发现中心的 ERDDAP 查询表。导出 CSV 时，查询会转到 NOAA CoastWatch。按月选取变量 `chlorophyll` 和 `k490`，从 2003 年 1 月到 2019 年 12 月。若上游服务不可用，可用此前保存的同一格点月序列复算。
 
 另用高精度十进制逐月计算，倍数和 10 米光照比例最大绝对差均小于 10⁻¹⁴，1% 深度最大绝对差小于 2 × 10⁻¹³ 米。

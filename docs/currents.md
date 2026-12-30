@@ -35,7 +35,7 @@ let track = field.trace({ lon: 179.99, lat: 0 }, 0,
 
 `Field::new` 接受最多 4,194,304 个时空节点，每个分量的绝对值上限为 20 m/s。`parse_grid` 用于小型 JSON，限 1,048,576 个 UTF-16 码元，命令行长度还受终端限制。时间必须严格递增，一帧视为定常场，多帧只在时间范围内线性插值。空间用双线性插值，格点附近 10⁻⁹ 格内视为重合。任一非零权重节点缺测，查询就返回空值。
 
-使用 [NOAA ERDDAP 上的 OSCAR 历史流场](https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplOscar.html)时，可取同一深度的 `u`、`v`。先把纬度改为由南向北，去掉重复的经度覆盖，将无效值转为空值，并从实际 UTC 时间求相对秒数。选择的时间、深度、掩膜和流速代表性由调用者核实。
+使用 [NOAA 目录中的 OSCAR 历史流场](https://data.noaa.gov/metaview/page?header=none&view=getDataView&xml=NOAA%2Fnmfs%2Fswfsc%2Ferd%2Ferddap%2F%2Fiso%2Fxml%2FjplOscar_iso19115.xml)（ERDDAP 编号 `jplOscar`，1/3°、5 日合成）时，可取同一深度的 `u`、`v`。先把纬度改为由南向北，去掉重复的经度覆盖，将无效值转为空值，并从实际 UTC 时间求相对秒数。选择的时间、深度、掩膜和流速代表性由调用者核实。
 
 ## 模型与核验边界
 
