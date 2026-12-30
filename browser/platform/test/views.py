@@ -52,6 +52,14 @@ with sync_playwright() as p:
             for(const m of modes)for(const id of m[3]){
                 await changeTopic(id)
                 if(!result||!exportData)problems.push([id,el('source').textContent])
+                if(id==='seaice'){
+                    const saved=scene.pulse
+                    scene.pulse=(2000-1979)/(2026-1979)
+                    syncTimeline()
+                    if(!el('pointX').textContent.includes('2000')||!el('live1').textContent.startsWith('6.038 '))
+                        problems.push([id,'trend',el('pointX').textContent,el('live1').textContent])
+                    scene.pulse=saved
+                }
                 if(isLab()){
                     for(const d of isLab().params){
                         const v=labValues[id][d.key]
