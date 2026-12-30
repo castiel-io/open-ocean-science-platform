@@ -743,7 +743,7 @@ function syncTimeline(){
         if(j>=0&&a[j][0]===point[0])y=a[j][1]
         else if(j>0){
           const [v,b]=a[j-1],[w,d]=a[j]
-          if(!a[j][2]&&Number.isFinite(b)&&Number.isFinite(d)&&(!c.gap||w-v<=c.gap))y=b+(d-b)*(point[0]-v)/(w-v)
+          if(!a[j][2]&&Number.isFinite(b)&&Number.isFinite(d)&&(s.reference||!c.gap||w-v<=c.gap))y=b+(d-b)*(point[0]-v)/(w-v)
         }
       }
       const text=fmt(y,3)+unit(c.depth?c.xUnit:c.yUnit)
