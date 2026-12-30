@@ -312,7 +312,9 @@ async function decodeVariable(file,name,unit){
   if(sig[0]===67&&sig[1]===68&&sig[2]===70){
     if(file.size>16777216)throw Error('经典 NetCDF 文件上限为 16 MiB。')
     const bytes=new Uint8Array(await file.arrayBuffer())
-    return JSON.parse(Extra.variable(bytes,name,name?unit:''))||{...JSON.parse(Extra.variable(bytes,'','')),error:true}
+    const variable=JSON.parse(Extra.variable(bytes,name,name?unit:''))
+    // A failed conversion can still report the file format. Keep the unit editable for retry.
+    return variable||{...JSON.parse(Extra.variable(bytes,'','')),kind:'error',error:true}
   }
   return ask('hdf',{file,name,unit})
 }

@@ -186,6 +186,10 @@ with sync_playwright() as p:
   base=ev('cfData.values[0]')
   sel('#cfUnit','K');wait("cfData?.units==='K'")
   assert abs(ev('cfData.values[0]')-base-273.15)<.0001
+  sel('#cfUnit','dbar');wait("cfData?.error")
+  ok("!currentResult() && !el('cfUnit').disabled && el('cfUnit').value==='dbar'")
+  sel('#cfUnit','K');wait("cfData?.units==='K' && currentResult()")
+  assert abs(ev('cfData.values[0]')-base-273.15)<.0001
   snap('CF')
   take('heat',heat(),'series')
   snap('Heat-series')
