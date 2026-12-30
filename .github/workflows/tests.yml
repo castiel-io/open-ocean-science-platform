@@ -14,7 +14,52 @@ env:
   MOON_DISABLE_TELEMETRY: '1'
 
 jobs:
+  scope:
+    name: Select checks and validate documentation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      suite: ${{ steps.select.outputs.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare the entire change with the base commit
+        id: select
+        shell: python
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          import os
+          import subprocess
+
+          # A PR checkout is the proposed merge. Inspect both sides of renames.
+          base = os.environ.get("BASE")
+          suite = "full"
+          if os.environ["GITHUB_EVENT_NAME"] in ("push", "pull_request") and base:
+              diff = subprocess.run(
+                  ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
+                  stdout=subprocess.PIPE,
+              )
+              if diff.returncode == 0 and diff.stdout:
+                  paths = diff.stdout.split(b"\0")[:-1]
+                  code = [p for p in paths if not p.endswith(b".md")]
+                  if not code:
+                      suite = "docs"
+                  elif all(p.startswith(b"browser/platform/src/") and
+                           p.endswith((b".js", b".css", b".html", b".json")) for p in code):
+                      suite = "web"
+                  subprocess.run(["git", "diff", "--check", base, "HEAD", "--", "*.md"], check=True)
+          print(f"Selected suite: {suite}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"suite={suite}", file=output)
+      - name: Check guide links, headings and published versions
+        run: python3 -B scripts/check_docs.py
+
   linux:
+    needs: scope
+    if: needs.scope.outputs.suite != 'docs'
     name: Wasm-GC, JavaScript and Node.js
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -87,10 +132,9 @@ jobs:
           moon build bulk --target js --release --frozen
           moon build bulk --target wasm-gc --release --frozen
           node --test browser/*.test.mjs
-      - name: Check public guides, offline references and rejection cases
+      - name: Check offline references and rejection cases
         run: |
           set -euo pipefail
-          python3 -B scripts/check_docs.py
           for test in scripts/test_verify_*.py; do
             python3 -B "$test"
           done
@@ -103,6 +147,8 @@ jobs:
           node browser/platform/test/grid.mjs
 
   windows:
+    needs: scope
+    if: needs.scope.outputs.suite == 'full'
     name: Windows Native
     runs-on: windows-2025
     timeout-minutes: 20
@@ -149,6 +195,8 @@ jobs:
           moon test --target native --release --frozen
 
   macos:
+    needs: scope
+    if: needs.scope.outputs.suite == 'full'
     name: macOS Native
     runs-on: macos-15
     timeout-minutes: 20
