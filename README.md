@@ -4,9 +4,9 @@
 
 **English** · [简体中文](https://github.com/castiel-io/open-ocean-science-platform/blob/main/README.zh-CN.md)
 
-Tethys is an online lab for oceanography students, teachers and researchers. Use temperature and salinity measured by an ocean float to find out how deep a sound ray travels before it bends back up.
+Tethys is an open-source workbench for oceanographers to analyze observations and reproduce calculations. For example, MoonBit uses a float’s temperature and salinity measurements to calculate sound speed at each depth and trace a sound ray through the water.
 
-**[Open the workbench](https://castiel-io.github.io/open-ocean-science-platform/)** (no installation needed), choose **Acoustics → Refracted rays** and change the launch angle from **3°** to **5°** to see MoonBit recalculate the turning depth.
+**[Open the workbench](https://castiel-io.github.io/open-ocean-science-platform/)** (no installation needed), choose **Acoustics → Refracted rays** and change the launch angle from **3°** to **5°** to see whether the ray turns within the measured depth range.
 
 The workbench and the [MoonBit library on Mooncakes](#moonbit-library) are both at **0.3.1**. For batch seawater calculations in JavaScript, use the separately versioned [npm package 0.1.0](#javascript-package).
 
@@ -18,7 +18,7 @@ The workbench and the [MoonBit library on Mooncakes](#moonbit-library) are both 
 
 ## Quick start
 
-**Try one measurement.** Choose **Acoustics → Refracted rays** and keep station **5900400 / 1** at 3°. The ray turns near 839 m and 1,556 m. Change the launch angle to 5° and watch both turning depths. Pause, then choose **File → Save experiment**. Reopen the file to repeat the calculation. The [source profile and numerical checks](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/casts-and-paths.md) explain which levels support the result.
+**Try one measurement.** Choose **Acoustics → Refracted rays** and keep station **5900400 / 1** at 3°. The upper and lower turning depths are 838.5 m and 1,556.1 m. At 5°, the upper value changes to 392.9 m. The lower value shows a dash because the ray reaches the deepest observation (about 1,727 m) before it turns. Pause, then choose **File → Save experiment**. Reopen the file to repeat the calculation. The [source profile and numerical checks](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/casts-and-paths.md) explain which levels support the result.
 
 **Find nearby floats.** [Open the workbench](https://castiel-io.github.io/open-ocean-science-platform/) and select **Globe**. Click the ocean to search nearby observations or a marker to open a measured profile. The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **File** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
 
