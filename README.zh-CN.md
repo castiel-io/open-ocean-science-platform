@@ -1,12 +1,12 @@
 # Tethys · 开放海洋科学平台
 
-[English](README.md) · **简体中文** · [JavaScript 包](#javascript-包) · [MoonBit 计算库](#moonbit-计算库)
+[English](README.md) · **简体中文**
 
-[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/package/README.md) [![mooncakes](https://img.shields.io/badge/mooncakes-0.3.1-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+Tethys 是给海洋科学师生和研究人员用的在线实验台。比如，你可以用浮标实测的水温和盐度，算一算声音在海里传到多深会折返。
 
-**[▶ 在线体验](https://castiel-io.github.io/open-ocean-science-platform/)**　切到「地球」，点海域查附近观测，点光点打开实测剖面。支持简体中文和英文，无需安装。
+**[打开工作台，免安装](https://castiel-io.github.io/open-ocean-science-platform/)**，选「水下声学 → 折射声线」，把发射角从 **3°** 调到 **5°**，看 MoonBit 算出的折返深度怎么变。
 
-**把整片海洋装进浏览器。** 用实测温盐剖面在三维水体中追踪声线，再用命令行复算同一组观测。Tethys 的 MoonBit 内核支持 JavaScript、WebAssembly GC 和原生编译。单剖面声线由 MoonBit 计算，工作台的沿程声线求解、部分 HDF5 格式读取和区域统计由 JavaScript 实现。[计算分工与源码](docs/validation.md#计算分工)
+工作台和 [Mooncakes 上的 MoonBit 计算库](#moonbit-计算库)均为 **0.3.1**。在 JavaScript 中批量计算海水物性，可选独立发布的 [npm 包 0.1.0](#javascript-包)。
 
 [![拖动发射角，三维声线与右侧传播曲线同步更新](browser/platform/demo.gif)](https://castiel-io.github.io/open-ocean-science-platform/)
 
@@ -16,7 +16,7 @@
 
 **先做一次声线实验。** 选「水下声学 → 折射声线」，保留默认站位 **5900400 / 1** 和 3° 发射角。右侧上下折返点约在 839 米和 1,556 米。把角度调到 5°，观察两个深度的变化。暂停后点「文件 → 保存实验」，再用「打开实验」重算。[原始站位与数值核验](docs/casts-and-paths.md#中文说明)说明这些结果来自哪些观测层。
 
-**在线工作台**　[打开三维地球](https://castiel-io.github.io/open-ocean-science-platform/)，默认跟随浏览器首选语言。中文环境显示简体中文，其他语言环境显示英文。点「文件」旁的语言选择器，可选「自动」、中文或 English。浏览器允许本地存储时会记住手动选择。
+**查附近的浮标。** [打开工作台](https://castiel-io.github.io/open-ocean-science-platform/)，切到「地球」，点海域查附近观测，点光点打开实测剖面。工作台默认跟随浏览器首选语言。中文环境显示简体中文，其他语言环境显示英文。点「文件」旁的语言选择器，可选「自动」、中文或 English。浏览器允许本地存储时会记住手动选择。
 
 **接着做实验**　点「文件 → 保存实验」下载 JSON，下次用「打开实验」恢复当前视图并复算。使用本地数据时请保留原件，实验文件里含文件名、摘要、站位和数值核对信息。使用内置或公开观测时可「复制场景链接」，收到链接的人能看到场景设置。按需剖面需联网加载。[保存和重开实验](browser/platform/README.md#保存和重开实验)
 
@@ -111,6 +111,8 @@ moon run cmd/enso
 
 ## 模块地图
 
+MoonBit 负责观测质控、海水物性计算和单剖面声线追踪，支持 JavaScript、WebAssembly GC 和原生编译。工作台另用 JavaScript 实现沿程声线求解、部分 HDF5 格式读取和区域统计。[计算分工与源码](docs/validation.md#计算分工)
+
 - **全球气候与极端事件**　对比数十年来全球不同水层的热含量趋势，复算厄尔尼诺与拉尼娜的历史分期，用 30 年逐日海温建立基准，识别海洋热浪和冷事件。
 - **观测检索与质量控制**　按海域和时间检索全球 Argo 目录，重建浮标轨迹，逐层核查温盐压记录。分块检索已在包含 [346 万条文件记录](docs/浮标案例与验证.md#水层与地形核查)的目录上验证。
 - **海水热力学与层结**　按 TEOS-10 换算绝对盐度与保守温度，用 75 项比容近似式计算密度和声速，进一步求取混合层深度与水柱热含量。
@@ -167,6 +169,8 @@ const rows = await analyze({ files, levels: true })
 浏览器在本地处理观测文件。如使用仓库源码，请先执行 `moon build browser/engine --target js --release`，再从仓库根目录引入 `./browser/argo.mjs`。[批量计算与 Worker 接口](docs/browser.md)
 
 ## 验证结果
+
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/package/README.md) [![mooncakes](https://img.shields.io/badge/mooncakes-0.3.1-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 [逐项复算入口](docs/validation.md#reproduction-index) · [重建一月样本的筛选过程](docs/january-replay.md) · [缓存何时更快、何时更慢](docs/performance.md)
 

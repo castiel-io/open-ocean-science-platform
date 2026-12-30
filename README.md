@@ -2,13 +2,13 @@
 
 # Tethys · Open Ocean Science Platform
 
-**English** · [简体中文](https://github.com/castiel-io/open-ocean-science-platform/blob/main/README.zh-CN.md) · [JavaScript package](#javascript-package) · [MoonBit library](#moonbit-library)
+**English** · [简体中文](https://github.com/castiel-io/open-ocean-science-platform/blob/main/README.zh-CN.md)
 
-[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/package/README.md) [![mooncakes](https://img.shields.io/badge/mooncakes-0.3.1-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
+Tethys is an online lab for oceanography students, teachers and researchers. Use temperature and salinity measured by an ocean float to find out how deep a sound ray travels before it bends back up.
 
-**[▶ Live demo](https://castiel-io.github.io/open-ocean-science-platform/)** · Select **Globe**. Click the ocean to search nearby Argo observations, or a marker to open a profile. Available in English and Simplified Chinese. No installation required.
+**[Open the workbench](https://castiel-io.github.io/open-ocean-science-platform/)** (no installation needed), choose **Acoustics → Refracted rays** and change the launch angle from **3°** to **5°** to see MoonBit recalculate the turning depth.
 
-Tethys brings the ocean into your browser. Use measured temperature and salinity profiles to trace acoustic rays in 3D, then reproduce the calculation from the command line. The MoonBit core targets JavaScript, WebAssembly GC and native code. MoonBit traces rays in a single profile. The workbench uses handwritten JavaScript for along-track propagation, a subset of HDF5 and regional statistics. [Implementation map](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/validation.md#implementation-map)
+The workbench and the [MoonBit library on Mooncakes](#moonbit-library) are both at **0.3.1**. For batch seawater calculations in JavaScript, use the separately versioned [npm package 0.1.0](#javascript-package).
 
 [![Drag the launch angle to update the 3D rays and acoustic chart](https://raw.githubusercontent.com/castiel-io/open-ocean-science-platform/main/browser/platform/demo.gif)](https://castiel-io.github.io/open-ocean-science-platform/)
 
@@ -20,7 +20,7 @@ Tethys brings the ocean into your browser. Use measured temperature and salinity
 
 **Try one measurement.** Choose **Acoustics → Refracted rays** and keep station **5900400 / 1** at 3°. The ray turns near 839 m and 1,556 m. Change the launch angle to 5° and watch both turning depths. Pause, then choose **File → Save experiment**. Reopen the file to repeat the calculation. The [source profile and numerical checks](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/casts-and-paths.md) explain which levels support the result.
 
-**[Open the globe](https://castiel-io.github.io/open-ocean-science-platform/).** The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **File** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
+**Find nearby floats.** [Open the workbench](https://castiel-io.github.io/open-ocean-science-platform/) and select **Globe**. Click the ocean to search nearby observations or a marker to open a measured profile. The workbench follows your browser’s preferred language. Chinese locales open in Simplified Chinese and all other locales open in English. Use the selector beside **File** to choose **English**, **中文** or **Auto**. When browser storage is available, the workbench remembers your choice.
 
 **Continue an experiment.** Under **File**, choose **Save experiment** to download a JSON file. Use **Open experiment** to recalculate the saved view. Keep your original files for local data. The JSON includes filenames, checksums, station details and numerical checks. **Copy scene link** works for built-in and published observations. Anyone with the link can read the scene settings. On-demand profiles require a connection.
 
@@ -120,6 +120,8 @@ Use a new output directory. Pass each original data file with `--input` if requi
 
 ## Module map
 
+MoonBit screens observations, computes seawater properties and traces rays in a single profile. It targets JavaScript, WebAssembly GC and native code. The workbench uses handwritten JavaScript for along-track propagation, a subset of HDF5 and regional statistics. [Implementation map](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/validation.md#implementation-map)
+
 - **Climate and extremes.** Compare decades of global ocean heat content trends by depth, reproduce historical El Niño and La Niña classifications and detect marine heatwaves and cold spells against a 30-year daily baseline.
 - **Observations and quality control.** Search the global Argo index by region and time, reconstruct float tracks and inspect temperature, salinity and pressure level by level. Chunked search was tested on an index of [3.46 million file records](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/%E6%B5%AE%E6%A0%87%E6%A1%88%E4%BE%8B%E4%B8%8E%E9%AA%8C%E8%AF%81.md#%E6%B0%B4%E5%B1%82%E4%B8%8E%E5%9C%B0%E5%BD%A2%E6%A0%B8%E6%9F%A5).
 - **Thermodynamics and stratification.** Convert observations to TEOS-10 Absolute Salinity and Conservative Temperature, use the 75-term specific volume approximation for density and sound speed, and derive mixed layer depth and heat content.
@@ -183,6 +185,8 @@ The browser processes these files locally. To run from a source checkout, build 
 <a id="验证结果"></a>
 
 ## Validation
+
+[![Release](https://img.shields.io/github/v/release/castiel-io/open-ocean-science-platform)](https://github.com/castiel-io/open-ocean-science-platform/releases/latest) [![npm](https://img.shields.io/npm/v/%40castiel-io%2Ftethys)](https://github.com/castiel-io/open-ocean-science-platform/blob/main/browser/package/README.md) [![mooncakes](https://img.shields.io/badge/mooncakes-0.3.1-6845c4)](https://mooncakes.io/docs/castiel-io/tethys) [![Tests](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/castiel-io/open-ocean-science-platform/actions/workflows/tests.yml)
 
 [Reproduction index](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/validation.md#reproduction-index) · [Rebuild the January sample](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/january-replay.md) · [Observe where caching helps and hurts](https://github.com/castiel-io/open-ocean-science-platform/blob/main/docs/performance.md)
 
