@@ -758,6 +758,13 @@ test "pH check separates missing pairs, constant coincidences and ordinary uncer
   let v = parse_file(b).columns
   let ph = v["PH_IN_SITU_TOTAL_ADJUSTED_ERROR"].offset + 20
   let o = v["DOXY_ADJUSTED_ERROR"].offset + 20
+  // Perturb only the first pair on either side of the 1e-6 tolerance.
+  let close = check_ph_error(replace_at(b, ph, floats([1.1000005])))
+  assert_eq(close.formula_matches, 5)
+  assert_eq(close.status, "suspect_nitrate_formula")
+  let outside = check_ph_error(replace_at(b, ph, floats([1.100002])))
+  assert_eq(outside.formula_matches, 4)
+  assert_eq(outside.status, "no_pattern")
   let good = replace_at(b, ph, floats([0.02, 0.02, 0.02, 0.02, 1.5]))
   assert_eq(check_ph_error(good).status, "no_pattern")
   let empty = replace_at(b, ph, floats(Array::make(5, 99999)))

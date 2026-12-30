@@ -63,7 +63,8 @@ def playback(page):
     expect(scrub).to_have_value('1')
     assert page.evaluate('!scene.playing && scene.pulse === .001')
     start = page.evaluate('seaTime')
-    page.wait_for_function('t => seaTime > t + .15', arg=start, timeout=2500)
+    page.wait_for_timeout(300)
+    assert page.evaluate('seaTime') == start
     assert page.evaluate('scene.pulse === .001')
     scrub.press('End')
     later = page.evaluate('seaTime')
@@ -74,7 +75,8 @@ def playback(page):
     expect(page.locator('.transport')).to_be_hidden()
     expect(play).to_be_hidden()
     start = page.evaluate('seaTime')
-    page.wait_for_function('t => seaTime > t + .15', arg=start, timeout=2500)
+    page.wait_for_timeout(300)
+    assert page.evaluate('seaTime') == start
     paths.check()
     expect(page.locator('.transport #play')).to_be_visible()
     expect(scrub).to_be_visible()
@@ -101,7 +103,7 @@ def playback(page):
     assert page.evaluate('seaTime') == stopped
     page.emulate_media(reduced_motion='no-preference')
     page.wait_for_function('t => !reduceMotion && seaTime > t', arg=stopped)
-    print('Continuous waves and independent scientific playback passed', flush=True)
+    print('Pause, surface motion and scientific playback controls passed', flush=True)
 
 
 def ocean_view(page):

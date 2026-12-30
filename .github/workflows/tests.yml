@@ -87,6 +87,20 @@ jobs:
           moon build bulk --target js --release --frozen
           moon build bulk --target wasm-gc --release --frozen
           node --test browser/*.test.mjs
+      - name: Check public guides, offline references and rejection cases
+        run: |
+          set -euo pipefail
+          python3 -B scripts/check_docs.py
+          for test in scripts/test_verify_*.py; do
+            python3 -B "$test"
+          done
+          python3 -B scripts/verify_regional.py
+          python3 -B scripts/verify_acoustics.py
+          python3 -B scripts/verify_sst.py --controls-only
+          node --test --test-concurrency=1 scripts/measure_ocean.test.mjs
+          node browser/platform/test/hdf.mjs
+          node browser/platform/test/propagation.mjs
+          node browser/platform/test/grid.mjs
 
   windows:
     name: Windows Native

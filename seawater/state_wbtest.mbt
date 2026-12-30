@@ -41,3 +41,11 @@ test "non-finite values and out-of-range inputs are rejected" {
   assert_true(state(35, -5, 0) is None)
   assert_true(state(43, 0, 0) is None)
 }
+
+///|
+test "the input guard includes the endpoint of the absolute salinity range" {
+  assert_true(state(42, 10, 100) is Some(_))
+  assert_true(state(42.5, 10, 100) is None)
+  assert_true(state(-0.01, 10, 100) is None)
+  assert_true(state(0, 10, 100) is Some(_))
+}

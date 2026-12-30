@@ -207,7 +207,7 @@
   "每份包含一条剖面。支持 Tethys 14 列 CSV 或 lon,lat|level,p_dbar,SA_g_kg,CT_C|…，最多 32 份。": "One profile per file. Use a 14-column Tethys CSV or lon,lat|level,p_dbar,SA_g_kg,CT_C|… with up to 32 files.",
   "一份 CSV，表头为 level,depth_m,speed_m_s。只读取声速、深度和原始层号。": "One CSV with header level,depth_m,speed_m_s. Only sound speed, depth and the original level number are read.",
   "CDF-1、CDF-2 最大 16 MiB。NetCDF-4 / HDF5 最大 64 MiB，可选数值变量。": "CDF-1 or CDF-2 up to 16 MiB. NetCDF-4 or HDF5 up to 64 MiB. Select a numeric variable.",
-  "Argo 核心剖面目录，支持纯文本和 gzip。": "Argo core profile index in plain text or gzip format.",
+  "Argo 核心剖面目录支持 TXT 和 gzip，原文件和解压后均限 512 MiB。": "Argo core profile index in plain text or gzip. Both the file and decoded content must fit within 512 MiB.",
   "从浮标目录导出的分块缓存。": "A chunked cache exported from the float catalog.",
   "导入对应原目录后，选择更新清单或此前导出的补丁。原文件保留。": "Load the matching original index first. Select an update list or exported patch. The original stays intact.",
   "选择一份断面快照，先载入原始观测和对应目录。": "Load the original observations and matching catalog, then select one section snapshot.",

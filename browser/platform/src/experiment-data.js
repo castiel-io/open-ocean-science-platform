@@ -106,9 +106,10 @@ const {captureDataView,prepareDataView,applyDataView,backupDataView}=(()=>{
       const result=await decodeVariable(file,o.name,o.unit)
       check(result&&!result.error&&(o.name?
         result.values&&result.name===o.name&&o.row<(result.shape.length===2?result.shape[0]:1):
-        result.kind==='signature'&&!o.unit&&!o.row))
+        result.kind==='signature'&&!o.row))
       result.fileName=file.name
-      return {settings:{...o},result,file:custom?file:null}
+      // Older signature-only saves could contain an unused display unit.
+      return {settings:{...o,unit:o.name?o.unit:''},result,file:custom?file:null}
     }
     if(id==='series'&&o!==null){
       shape(o,['type','group'])

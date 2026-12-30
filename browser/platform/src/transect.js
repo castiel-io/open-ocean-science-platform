@@ -8,6 +8,8 @@ const Transect=(()=>{
     arctic:['北冰洋 · 双站',['6904086','6904087']],
     indian:['南印度洋 · 有缺层',['5904676','5904679']]
   }
+  const presetOrders=Object.fromEntries(Object.entries(presets).map(([key,[,ids]])=>
+    [key,ids.map(w=>'D'+w+'_001.nc')]))
   const variables=[['t','ct_c','保守温度','°C'],['s','sa_g_kg','绝对盐度','g/kg'],
     ['rho','rho_kg_m3','原位密度','kg/m³'],['sigma','sigma0_kg_m3','位密度异常','kg/m³'],['c','speed_m_s','声速','m/s']]
   const reasons={complete:'完整',coverage:'层位缺测',latitude:'纬度不适用',same_float:'同一浮标',
@@ -34,7 +36,7 @@ const Transect=(()=>{
     if(top<0||bottom>12000||top>=bottom||angle<.1||angle>10||+v.bearing<0||+v.bearing>360)
       throw Error('请核对方位角和声线参数。')
     if(Object.hasOwn(presets,v.surveyLine))
-      return {preset:v.surveyLine,order:presets[v.surveyLine][1].map(w=>'D'+w+'_001.nc')}
+      return {preset:v.surveyLine,order:presetOrders[v.surveyLine].slice()}
     const order=csvNums(v.fileOrder)
     if(v.surveyLine!=='custom'||order.length<2||order.length>32||new Set(order).size!==order.length||
       !order.every(i=>Number.isInteger(i)&&i>=1&&i<=32))throw Error('请按顺序选择 2–32 份不同的观测文件。')
@@ -314,5 +316,5 @@ const Transect=(()=>{
       if(p){dot(p,5,'#ffe17a');dot(p,3,'#fff')}
     }
   }
-  return {controls,request,model,current,start,pick,stationMenu,results,feature,attach,geometry,globe,variables}
+  return {controls,request,presetOrders,model,current,start,pick,stationMenu,results,feature,attach,geometry,globe,variables}
 })()

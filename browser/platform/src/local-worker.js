@@ -202,6 +202,16 @@ async function dispatch(d){
       demoInput={files:batch,originals:originalFiles,index:activeFiles}
       return {backend,builtin:true,origins:demo.origins,...data}
     }
+    case 'resume':{
+      const data=await dispatch({action:'init'})
+      if(d.session)({batch,originalFiles,activeFiles,previousInput,lastStudy}=d.session)
+      if(d.catalog){
+        const {index,cacheFile,patch}=d.catalog
+        directory={index,cacheFile}
+        priorPatch=patch
+      }
+      return data
+    }
     case 'demoInput':return demoInput
     case 'experimentSearch':return search({index:d.index,options:d.options})
     case 'restoreInput':{
@@ -223,7 +233,7 @@ async function dispatch(d){
       const file=await TethysHDF.argo(d.file,true)
       if(file.size>16777216)throw Error('单份剖面不能超过 16 MiB。')
       const raw=engine.readPAR(new Uint8Array(await file.arrayBuffer()))
-      if(!raw.startsWith('{'))throw Error('需要含有效延时校正 PAR 的单周期剖面。'+raw)
+      if(!raw.startsWith('{'))throw Error('需要含有效延时校正 PAR 的单周期剖面。')
       return {...JSON.parse(raw),sha256:await fingerprint(await d.file.arrayBuffer())}
     }
     case 'files':{
@@ -242,7 +252,7 @@ async function dispatch(d){
         if(!hasOxygenProfile(bytes))continue
         if(files.length>2)throw Error('请打开一份或两份溶解氧剖面。')
         const raw=localOxygen(bytes)
-        if(!raw.startsWith('{'))throw Error('需要延时模式的单周期溶解氧剖面。'+raw)
+        if(!raw.startsWith('{'))throw Error('需要延时模式的单周期溶解氧剖面。')
         const oxygen=JSON.parse(raw)
         if(!oxygen.samples.length)throw Error('没有通过质控的测氧层。')
         oxygen.sha256=await fingerprint(await d.files[i].arrayBuffer())
@@ -264,6 +274,10 @@ async function dispatch(d){
     case 'snapshot':return snapshotRun(d)
     case 'series':return analyzeSeries({series:d.series,files:d.files,detail:true})
     case 'regional':return regionalRows()
+    case 'pathInput':{
+      if(!demo.pathInputs||!Object.hasOwn(demo.pathInputs,d.preset))throw Error('找不到测线文件。')
+      return JSON.parse(await (await unpack(demo.pathInputs[d.preset])).text())
+    }
     case 'propagate':return comparePaths(d.input)
     case 'transect':
     case 'study':{
@@ -314,7 +328,17 @@ self.onmessage=({data:d})=>{
     return
   }
   tasks=tasks.then(async()=>{
-    try{postMessage({id:d.id,data:await dispatch(d)})}
+    try{
+      const data=await dispatch(d),reply={id:d.id,data}
+      // Only checkpoint successful changes. File and Blob handles stay within
+      // this page. Compiled tables, parsed grids and raw arrays stay in the worker.
+      if(['init','activate','restoreInput'].includes(d.action)||
+        d.action==='files'&&!d.preview&&!data.oxygen||d.action==='snapshot'&&!d.stagedFiles)
+        reply.session={batch,originalFiles,activeFiles,previousInput,lastStudy}
+      if(d.action==='index')
+        reply.catalog={index:directory.index,cacheFile:directory.cacheFile,patch:priorPatch}
+      postMessage(reply)
+    }
     catch(e){postMessage({id:d.id,error:String(e.message||e).slice(0,320)})}
   })
 }

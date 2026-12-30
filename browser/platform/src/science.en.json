@@ -412,7 +412,7 @@
   "保持原单位": "Keep original units",
   "本地文件": "Local file",
   "变量": "Variable",
-  "变量名 · 留空自动识别": "Variable name · Blank for auto",
+  "变量名 · 经典格式留空只查格式": "Variable · Blank checks classic format only",
   "输出单位": "Output units",
   "第几行 · 1–": "Row · 1–",
   "请从顶部导入 NetCDF 文件": "Use Import at the top to load a NetCDF file",

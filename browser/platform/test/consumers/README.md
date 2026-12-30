@@ -2,7 +2,7 @@
 
 [Methods and limitations](../../data/regional.md) · [Published run](../../data/regional-check.json) · [中文复算说明](#复算说明)
 
-The workbench, npm and mooncakes use the same [157 casts](../../data/regional.json). This example uses npm 0.1.0 and Mooncakes 0.3.0. The linked workbench snapshot records the original run with both packages at 0.1.0. The packages compute seawater properties. The workbench and [comparison script](check.mjs) supply the [WOA23 field](../../data/woa-january.json) and the same [regional statistics](../../src/regional-stats.js). Agreement checks the published interfaces and numerical consistency. It cannot independently validate the sampling strategy, the observations or the climate field.
+The workbench, npm and mooncakes use the same [157 casts](../../data/regional.json). This example uses npm 0.1.0 and Mooncakes 0.3.1. The linked workbench snapshot records the original run with both packages at 0.1.0. The packages compute seawater properties. The workbench and [comparison script](check.mjs) supply the [WOA23 field](../../data/woa-january.json) and the same [regional statistics](../../src/regional-stats.js). Agreement checks the published interfaces and numerical consistency. It cannot independently validate the sampling strategy, the observations or the climate field.
 
 ## Running the published packages
 
@@ -29,14 +29,14 @@ The checker records the documented versions in `exampleVersions`. Keep the packa
 ## Interface covered by this example
 
 - **npm 0.1.0** exports `evaluateBatch` and `fields`. The example resolves columns by name and requests the checked JS and Wasm GC backend. Each sample contains Absolute Salinity (g/kg), in situ temperature (°C), sea pressure (dbar) and latitude (degrees north).
-- **mooncakes 0.3.0** exposes `seawater.conservative_temperature`, `seawater.state` and `seawater.depth_m`. State takes Conservative Temperature. Passing in situ temperature directly to state would change the result.
+- **mooncakes 0.3.1** exposes `seawater.conservative_temperature`, `seawater.state` and `seawater.depth_m`. State takes Conservative Temperature. Passing in situ temperature directly to state would change the result.
 - Each consumer writes a JSON array with one row per valid layer, in source order. Each row contains zero-based profile and pressure indices followed by CT, in situ density, sound speed, sigma-zero, depth, thermal expansion and saline contraction. The example uses the supplied Absolute Salinity and in situ temperature. Neither package performs Argo quality control or the regional analysis in this example. Internal worker messages and the sample file layout are specific to this checkout.
 
 ## 复算说明
 
 [方法与适用范围](../../data/regional.zh-CN.md) · [四组发布包结果](../../data/regional-check.json)
 
-在仓库外的独立目录放入 `npm.mjs`、`moon` 子目录和 `regional.json`，按上方命令用 Node.js 24 和 MoonBit 1.0.0-rc3+59b6157b9 输出四份 UTF-8 JSON。回到仓库根目录执行校验脚本，依次传入 npm、MoonBit JS、Wasm GC 和原生运行结果。原生目标需要对应工具链。首次获取依赖需要联网。本例使用 npm 0.1.0 与 Mooncakes 0.3.0。上方链接中的工作台历史记录保留两个包均为 0.1.0 时的结果。两个包只负责物性复算，工作台另行匹配气候基准并统计区域均值。
+在仓库外的独立目录放入 `npm.mjs`、`moon` 子目录和 `regional.json`，按上方命令用 Node.js 24 和 MoonBit 1.0.0-rc3+59b6157b9 输出四份 UTF-8 JSON。回到仓库根目录执行校验脚本，依次传入 npm、MoonBit JS、Wasm GC 和原生运行结果。原生目标需要对应工具链。首次获取依赖需要联网。本例使用 npm 0.1.0 与 Mooncakes 0.3.1。上方链接中的工作台历史记录保留两个包均为 0.1.0 时的结果。两个包只负责物性复算，工作台另行匹配气候基准并统计区域均值。
 
 npm 使用 `evaluateBatch` 和 `fields`，依列名取值。每层输入为绝对盐度、原位温度、海水压力与纬度。MoonBit 先用 `conservative_temperature` 转为保守温度，再传给 `state`，另用 `depth_m` 计算深度。每行保留从零起算的剖面与压力索引，随后依次是保守温度、原位密度、声速、位密度异常、深度、热膨胀系数和盐收缩系数。
 

@@ -27,7 +27,11 @@ const hasRay=()=>topic==='overview'||mode[0]==='audio'&&topic!=='propagation'
 const mobile=matchMedia('(max-width:930px)')
 const locName=p=>p.name||localMap(p)?.region||({'5900400':'南太平洋','6902746':'北大西洋','6902757':'北大西洋','5904468':'南大洋','5904676':'南印度洋','6904086':'北冰洋'})[p.id]||'Argo'
 const coords=p=>Math.abs(p.lat).toFixed(3)+'° '+(p.lat<0?'S':'N')+'　'+Math.abs(p.lon).toFixed(3)+'° '+(p.lon<0?'W':'E')
-const stationName=p=>p.localCast?p.name:locName(p)+(locName(p)==='Argo'?' ':' · ')+p.id+' / '+p.cycle+(p.profile?' #'+p.profile:'')
+function stationName(p){
+  const label=p.localCast?p.name:locName(p)+(locName(p)==='Argo'?' ':' · ')+p.id+' / '+p.cycle+(p.profile?' #'+p.profile:'')
+  const span=p.rows?.length?fmt(p.rows[0].z,1)+'–'+fmt(p.rows.at(-1).z,1)+' m':''
+  return [label,p.date,span].filter(Boolean).join(' · ')
+}
 const heading=(i,t)=>'<h2>'+ico(i)+esc(t)+'</h2>'
 const option=(v,t,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(t)+'</option>'
 const datatitle=(id,val)=>'<div class="row"><span>'+esc(id)+'</span><span>'+esc(val)+'</span></div>'
@@ -415,34 +419,47 @@ function foldChart(folded){
   if(folded)el(chart?'showFeature':'showPlayback').focus()
   else (chart?$('[data-act=fold-chart]'):el('foldPlayback'))?.focus()
 }
+function exportSettings(lab){
+  if(lab)return {...labValues[topic]}
+  if(mode[0]==='data'||topic==='regional'||topic==='propagation')return {}
+  if(advancedSound()){
+    const values={}
+    for(const {key} of acousticControls(topic,station,ac))values[key]=ac[key]
+    if(topic!=='coverage')values.soundSource=analysis.soundRows?'file':'argo'
+    if(topic==='bottom')values.bedMode=ac.bedMode
+    return values
+  }
+  const {source,angle,aperture,range,receiver,frequency,top,bottom}=ac
+  return {source,angle,aperture,range,receiver,frequency,top,bottom,field,depthCursor}
+}
 function calculate(){
   scene.cursorTime=null
-  const line=Transect.current(),route=OceanPath.current(),regional=topic==='regional'
-  const oxygen=measuredOxygen()?oxygenLab.result(labValues.oxygen):null
-  const light=measuredLight()?lightLab.result(labValues.optics):null
-  const anchor=light?.anchor||oxygen?.anchor||(regional?Regional.anchor():route?.sites[0]||(line?line.sites[line.active]:station))
-  el('quality').hidden=!!(light||oxygen)
   el('readings').removeAttribute('aria-busy')
   PathView.attach(null)
   Regional.detach()
-  siteLat=anchor.lat*Math.PI/180;siteLon=anchor.lon
-  defaultLat=regional?Regional.latitude:line||route?siteLat:clamp(siteLat+.22,-1.52,1.52)
-  const errorPanel=el('rgErrors')?.open
-  const lab=isLab(),old=el('readings').scrollTop,wasOpen=$('#readings details')?.open
-  highlightBed=-1;bedCursor.set([-1,-1])
-  soundDepthScale=advancedSound()?1:stationScale(anchor);soundRange=46790
-  modeBand.fill(0);modePeriod=0
-  scene.waveHeight=scene.waveSpeed=scene.waveLength=1
-  scene.rays=hasRay()&&showRays
-  scene.animateChart=!!lab
-  scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
-  setTrajectory(null)
-  placeSites(light||oxygen||regional||line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
-  el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
   plots.length=0;result=null;exportData=null
   el('feature').innerHTML=''
   if(el('observationRows'))toggleLayers(false)
   try{
+    const line=Transect.current(),route=OceanPath.current(),regional=topic==='regional'
+    const oxygen=measuredOxygen()?oxygenLab.result(labValues.oxygen):null
+    const light=measuredLight()?lightLab.result(labValues.optics):null
+    const anchor=light?.anchor||oxygen?.anchor||(regional?Regional.anchor():route?.sites[0]||(line?line.sites[line.active]:station))
+    el('quality').hidden=!!(light||oxygen)
+    siteLat=anchor.lat*Math.PI/180;siteLon=anchor.lon
+    defaultLat=regional?Regional.latitude:line||route?siteLat:clamp(siteLat+.22,-1.52,1.52)
+    const errorPanel=el('rgErrors')?.open
+    const lab=isLab(),old=el('readings').scrollTop,wasOpen=$('#readings details')?.open
+    highlightBed=-1;bedCursor.set([-1,-1])
+    soundDepthScale=advancedSound()?1:stationScale(anchor);soundRange=46790
+    modeBand.fill(0);modePeriod=0
+    scene.waveHeight=scene.waveSpeed=scene.waveLength=1
+    scene.rays=hasRay()&&showRays
+    scene.animateChart=!!lab
+    scene.focus=['ts','stability','compare'].includes(topic)?depthCursor:-1
+    setTrajectory(null)
+    placeSites(light||oxygen||regional||line||route||topic==='catalog'&&catalogTrack?null:topic==='catalog'&&indexData?indexData.slice(1,2001):stations)
+    el('caption').textContent=lab?'专题数据与观测站背景分别展示':'水层横向变化与局部海床为示意'
     configureProfiles(anchor,light?'par':oxygen?'o2':regional?'t':route?'c':line?Transect.variables[chartAt]?.[0]||'t':field,!!(light||oxygen||regional||line||route))
     if(!advancedSound()&&topic!=='multipath')configureFloor(anchor)
     if(lab){
@@ -565,17 +582,29 @@ function calculate(){
     attachPlots()
     Transect.attach(line)
     exportData={theme:names[topic],source:sourceText,terrainModel:reliefMap&&anchor.rows.length?terrainMetadata(reliefMap,anchor):topic==='multipath'?{model:'flat',water:analysis.water}:'illustration',profile:{id:station.id,cycle:station.cycle,index:station.profile||0,lat:station.lat,lon:station.lon,date:station.date},
-      params:lab?labValues[topic]:mode[0]==='data'?{}:{...ac,field,depthCursor},metrics,charts,
+      params:exportSettings(lab),metrics,charts,
       ...(hasRay()?{acoustics:analysis}:{}),...(mode[0]==='argo'?{rows:station.rows}:{}),...(topic==='compare'||topic==='hydro'&&labValues.hydro.kind==='observed'?{secondStation:stations[other]}:{}),...result.download}
     if(light||oxygen){
       exportData.profile={id:anchor.id,cycle:anchor.cycle,index:0,lat:anchor.lat,lon:anchor.lon,date:anchor.date}
       exportData.params=light?{kind:labValues.optics.kind,fit:labValues.optics.fit,gap:labValues.optics.gap}:{kind:labValues.oxygen.kind,threshold:labValues.oxygen.threshold,gap:labValues.oxygen.gap}
     }
     if(advancedSound())exportData.terrainModel=analysis.bed?{model:'section',points:analysis.bed}:{model:'flat',water:analysis.water}
-    if(regional||route||advancedSound()&&analysis.soundRows||topic==='coverage'||['study','series','variable','catalog'].includes(topic))delete exportData.profile
+    // A map background is not evidence for a climate index, a regional
+    // aggregate, a synthetic model, or an unrelated local file.
+    const usesStation=lab?
+      ['modes','oxygen','mixing','hydro'].includes(topic)&&labValues[topic].kind==='observed'&&labValues[topic].method!=='transect':
+      !regional&&!route&&!['coverage','propagation','study','series','variable','catalog'].includes(topic)&&
+      !(advancedSound()&&analysis.soundRows)&&!(topic==='quality'&&!currentData?.profiles.length)
+    if(!usesStation&&!light&&!oxygen)delete exportData.profile
+    if(!route&&(!usesStation&&!advancedSound()||lab||mode[0]==='data'&&topic!=='terrain'))delete exportData.terrainModel
     if(topic==='hydro'&&labValues.hydro.method==='transect')delete exportData.secondStation
-    const usesStation=!lab||(['modes','oxygen','mixing','hydro'].includes(topic)&&labValues[topic].kind==='observed'&&labValues[topic].method!=='transect')
-    if(exportData.profile&&nearbySource&&usesStation)exportData.observation=nearbySource
+    if(usesStation&&!light&&!oxygen){
+      if(nearbySource)exportData.observation=nearbySource
+      else if(currentData?.builtin){
+        const ref=profileRef(station,currentData)
+        if(ref.file)exportData.observation={entry:ref}
+      }
+    }
   }catch(e){
     if(advancedSound()){soundDepthScale=1;soundRange=46790;sample.rays=[];configureFloor(station)}
     clearMotion()
@@ -821,7 +850,8 @@ function visibility(l,r){
   }
 }
 function saveJSON(data,prefix){
-  saveBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Tethys-'+prefix+'-'+(result?.regional?'Atlantic-Jan':result?.propagation?.sites[0].id||result?.transect?.sites[result.transect.active].id||station.id)+'.json')
+  const id=result?.regional?'Atlantic-Jan':result?.propagation?.sites[0].id||result?.transect?.sites[result.transect.active].id||data.profile?.id
+  saveBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Tethys-'+prefix+(id?'-'+id:'')+'.json')
 }
 function act(k){
   const l=!el('work').classList.contains('hideL'),r=!el('work').classList.contains('hideR')

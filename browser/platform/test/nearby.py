@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright, expect
-from fixtures import args, channel
+from fixtures import args, channel, root
 from globe import open_platform
 from languages import english
 
@@ -102,7 +102,16 @@ def exercise(page):
     page.wait_for_function("indexData?.[1]?.wmo==='5903565' && indexData[0].matched===1")
     page.click('[data-tab=argo]')
     page.select_option('#station', '1')
-    assert page.evaluate("station.id==='5900400' && currentData.builtin && !exportData.observation")
+    assert page.evaluate("station.id==='5900400' && currentData.builtin")
+    with page.expect_download() as restored:
+        page.click('[data-act=export]')
+    back = json.loads(Path(restored.value.path()).read_bytes())
+    original = json.loads((root / 'data/profiles.json').read_bytes())[0]
+    assert 'query' not in back['observation']
+    entry = back['observation']['entry']
+    assert entry['wmo'] == back['profile']['id'] == '5900400'
+    assert (entry['file'], entry['sha256']) == (original['path'], original['sha256'])
+    assert entry['levels'] == len(back['rows']) == 55
     assert page.evaluate("(async()=> (await ask('fileAt',{index:0})).name)()") == 'D5900400_001.nc'
     page.select_option('#language', 'zh-CN')
     for lon, lat, wmo in [(124.31, 35.539, '2901796'), (142.518, 11.304, '5900131')]:

@@ -1,0 +1,167 @@
+{
+  "as_of_utc": "2026-12-30",
+  "hash_basis": "SHA-256 over file bytes, decompressed bytes for .gz, LF line endings for repository samples.json",
+  "workbench_sha256": "446dc47edaef210126b519382773f848cb4cb3c87d463eab9409b5ddd6ba6852",
+  "inputs": {
+    "44013h2024.txt.gz": {
+      "url": "https://www.ndbc.noaa.gov/data/historical/stdmet/44013h2024.txt.gz",
+      "sha256": "e7e083fe3e099698e32b85794c5145ead76b14a1d775ba91227e9ca2c0acb85f"
+    },
+    "44013w2024.txt.gz": {
+      "url": "https://www.ndbc.noaa.gov/data/historical/swden/44013w2024.txt.gz",
+      "sha256": "f9b810f982ab66955d97bbd24ddd0b004c448d35bf59a592ab505f8ea9f25260"
+    },
+    "1612340-hourly_height-20240101-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20240101&end_date=20240307&datum=MLLW&station=1612340&time_zone=gmt&units=metric&format=json",
+      "sha256": "99bbf663fd1c4fc025d1c795d1db53e98fc4f3e3e64451d2ee71aa62b25adf80"
+    },
+    "1612340-predictions-20240301-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=TethysPublicReplay&begin_date=20240301&end_date=20240307&datum=MLLW&station=1612340&time_zone=gmt&units=metric&format=json&interval=h",
+      "sha256": "1e06ba2e72a2fd5e64d9ec2fdd8ead002e613a7c8db3d40d3ad0b9749a4778c5"
+    },
+    "8518750-hourly_height-20240101-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20240101&end_date=20240307&datum=MLLW&station=8518750&time_zone=gmt&units=metric&format=json",
+      "sha256": "be17ebce48303d946f6e3c04c7cc9678a8831329acc9e8748cfd77407b81df79"
+    },
+    "8518750-predictions-20240301-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=TethysPublicReplay&begin_date=20240301&end_date=20240307&datum=MLLW&station=8518750&time_zone=gmt&units=metric&format=json&interval=h",
+      "sha256": "eb6a095f5556f7c84b07728afbb76c40df7008c75af63603d0f4da2a5e7f131b"
+    },
+    "8724580-hourly_height-20240101-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20240101&end_date=20240307&datum=MLLW&station=8724580&time_zone=gmt&units=metric&format=json",
+      "sha256": "eacf72c1b399f10889e15696949ba814a9c3552d0f04cba7f95c6231edd8b93d"
+    },
+    "8724580-predictions-20240301-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=TethysPublicReplay&begin_date=20240301&end_date=20240307&datum=MLLW&station=8724580&time_zone=gmt&units=metric&format=json&interval=h",
+      "sha256": "67dcb7b1b05d588f9c92ac8c66fdcd83217d864a6d8840912f47a20a3d531781"
+    },
+    "9447130-hourly_height-20240101-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20240101&end_date=20240307&datum=MLLW&station=9447130&time_zone=gmt&units=metric&format=json",
+      "sha256": "07ccb5f44d11b792d7ff208eb278da8faccc6d3d1f180e7487d15b70b699ee38"
+    },
+    "9447130-predictions-20240301-20240307.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=TethysPublicReplay&begin_date=20240301&end_date=20240307&datum=MLLW&station=9447130&time_zone=gmt&units=metric&format=json&interval=h",
+      "sha256": "765e2054df9ab1ceef7ef2ccc769aa1c39324f24bb634aeaa96073ce644c60b3"
+    },
+    "8443970-hourly_height-20230101-20231231.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20230101&end_date=20231231&datum=MLLW&station=8443970&time_zone=gmt&units=metric&format=json",
+      "sha256": "b06d31a1c55d181014c73bf8214b83f0552051069e7baf1eddcae5772e3d6d6a"
+    },
+    "1612340-hourly_height-20230101-20231231.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20230101&end_date=20231231&datum=MLLW&station=1612340&time_zone=gmt&units=metric&format=json",
+      "sha256": "b1b4692d8cbf810d4b8000bab7543b12e49ade45fbcc5e3ee4584b3ae3d1d7ee"
+    },
+    "9447130-hourly_height-20230101-20231231.json": {
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=hourly_height&application=TethysPublicReplay&begin_date=20230101&end_date=20231231&datum=MLLW&station=9447130&time_zone=gmt&units=metric&format=json",
+      "sha256": "ea94df635c6110877ff626381d80ced29bb0eb0082099755cd33044dc085f75b"
+    },
+    "h22-w0-700m.dat": {
+      "url": "https://www.ncei.noaa.gov/data/oceans/woa/DATA_ANALYSIS/3M_HEAT_CONTENT/DATA/basin/yearly/h22-w0-700m.dat",
+      "sha256": "29114e2df7b856f88876f97ca4f073b5a04786ca86c0d643565a9f035046489b"
+    },
+    "h22-w0-2000m.dat": {
+      "url": "https://www.ncei.noaa.gov/data/oceans/woa/DATA_ANALYSIS/3M_HEAT_CONTENT/DATA/basin/yearly/h22-w0-2000m.dat",
+      "sha256": "5b0fabf106dc1473f0a658baaced5245bc19e33a39c6d86294a3cf074ac0f5b4"
+    },
+    "slr_sla_gbl_free_ref_90.csv": {
+      "url": "https://star.nesdis.noaa.gov/sod/lsa/SeaLevelRise/slr/slr_sla_gbl_free_ref_90.csv",
+      "sha256": "539ecde7a3e90e2a2f07c9a5a0a52e3ff34396fa57436d44375516a677c355a7"
+    },
+    "N_01_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_01_extent_v4.0.csv",
+      "sha256": "61938dffac6f610d1d9610f70e8fb54fd14dfa93eaeec4047fd6ad13cbe2628f"
+    },
+    "N_02_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_02_extent_v4.0.csv",
+      "sha256": "cf1df2e3730acdc39831c386fc4c5ae765fc0d661f7466290e9239490422b32e"
+    },
+    "N_03_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_03_extent_v4.0.csv",
+      "sha256": "01c4fa25d1a4a35aee9558eeecd652564fc91582e35e7b2fcaf8c19ebf56aff7"
+    },
+    "N_04_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_04_extent_v4.0.csv",
+      "sha256": "31ededc3210d6b30dce1ac5c3bf1009d8ab8faee75d1cdf6a9ff39dcc7fe6e94"
+    },
+    "N_05_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_05_extent_v4.0.csv",
+      "sha256": "143786739a6f3d5d1a3208fa61f299a4afdff142974dfc973bfd1ee86670dc72"
+    },
+    "N_06_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_06_extent_v4.0.csv",
+      "sha256": "33f08540d96b62554ebcd8e27030364815be3e0836d03453e9bb078ef4452d0f"
+    },
+    "N_07_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_07_extent_v4.0.csv",
+      "sha256": "0be2b36d07f5eb3ec2ddb7a8604fcdf508ef718254ae3795c655681b3e567bf4"
+    },
+    "N_08_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_08_extent_v4.0.csv",
+      "sha256": "099dfed84622912b5dc11d56acfa81193788e0d81a2e751ebeecb16ddb1de504"
+    },
+    "N_09_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_09_extent_v4.0.csv",
+      "sha256": "3968dfdbe73b8361712da9136cfeff6dbc9a6d87ab3e75daa30cc254615eab1f"
+    },
+    "N_10_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_10_extent_v4.0.csv",
+      "sha256": "2872d237d9f4e791dbb179fc7caa845126d3e57bdd7471f8f1e4b2a70fbf1498"
+    },
+    "N_11_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_11_extent_v4.0.csv",
+      "sha256": "806becad371786a5be6d7a369c88e7e17ae3a05371b03c4754f8646294eef215"
+    },
+    "N_12_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/north/monthly/data/N_12_extent_v4.0.csv",
+      "sha256": "4bda9d85fd7212bb847dea3a19a5e6a28aa65bb6e38db6a586a88251049ffc94"
+    },
+    "S_01_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_01_extent_v4.0.csv",
+      "sha256": "ab782f15f3fb878f5c668e29095f200790ca5fa73805508b4ee78a273e3a0a86"
+    },
+    "S_02_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_02_extent_v4.0.csv",
+      "sha256": "ee9717d02fbc7f5ad66fb6982d3a5cb746c02a011311f2419f1483384ce9f8b3"
+    },
+    "S_03_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_03_extent_v4.0.csv",
+      "sha256": "569eb0d2eeb49ffb195d623476998aab9d5b0d3f4b9657a34bef7a818556c92f"
+    },
+    "S_04_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_04_extent_v4.0.csv",
+      "sha256": "0970d41942ff99a4bc15cfba95d7e4ed944db774e9fd79ecbc0af4e7a98d2139"
+    },
+    "S_05_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_05_extent_v4.0.csv",
+      "sha256": "65bee706e7aabae72e1fc9c8bc37ad21009d1415ff7a49002dab469e2c9b3555"
+    },
+    "S_06_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_06_extent_v4.0.csv",
+      "sha256": "ccbe22a3b01f37d48405a6f7898fc63fde30e740f45d29d775f526b5ce875b1e"
+    },
+    "S_07_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_07_extent_v4.0.csv",
+      "sha256": "eabbacf263faf23a01b8db13252a798485a8a5ef4294a6fbdae5aa0c9af9b527"
+    },
+    "S_08_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_08_extent_v4.0.csv",
+      "sha256": "64c76142efc35e76f8e593d90e958621cee9ca0a104d3b337494deb3dbcdc2e8"
+    },
+    "S_09_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_09_extent_v4.0.csv",
+      "sha256": "32e94df4721daf475d675490ce81d49d5e99f47e43cad2660c064ab56ba4f01a"
+    },
+    "S_10_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_10_extent_v4.0.csv",
+      "sha256": "d2c7a305bcc4db50e8cd1d837bbcaa9393fd1012054ea322460464520089808d"
+    },
+    "S_11_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_11_extent_v4.0.csv",
+      "sha256": "687cd557cc0a14d42a9737e63b78985aa1f19df28e75e0186b0b5e2def7fd3f3"
+    },
+    "S_12_extent_v4.0.csv": {
+      "url": "https://noaadata.apps.nsidc.org/NOAA/G02135/south/monthly/data/S_12_extent_v4.0.csv",
+      "sha256": "dafcb0df80ac1fb828ae66bb40f28b10539ace084b0a9fb2e19cef145abe1dc2"
+    }
+  }
+}

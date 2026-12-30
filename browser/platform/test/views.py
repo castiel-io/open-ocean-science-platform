@@ -34,8 +34,8 @@ with sync_playwright() as p:
         page.wait_for_timeout(550)
         click('#play')
         hold=ev('[seaTime,scene.pulse]')
-        page.wait_for_function('t => seaTime > t + .15', arg=hold[0])
-        assert ev('scene.pulse')==hold[1]
+        page.wait_for_timeout(300)
+        assert ev('[seaTime,scene.pulse]')==hold
         click('#play')
         page.wait_for_function('x => scene.pulse !== x', arg=hold[1])
         click('[data-act=rate]')
@@ -59,6 +59,8 @@ with sync_playwright() as p:
                             labValues[id][d.key]=value;calculate()
                             const reason=el('source').textContent
                             const expected=d.key==='externalSource'&&value==='local'?/请先导入/:
+                              id==='oxygen'&&value==='bgc-local'?/请导入 BGC-Argo/:
+                              id==='optics'&&value==='par-local'?/请导入光照/:
                               id==='hydro'&&d.key==='kind'&&value==='observed'?/不同半球/:
                               id==='modes'&&['top','bottom'].includes(d.key)?/实测覆盖深度|下界深度需大于上界/:null
                             if(expected){

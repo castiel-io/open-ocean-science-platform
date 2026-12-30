@@ -1,8 +1,12 @@
-let directory,priorPatch,lastStudy,lastOptions={},activeFiles
+let directory,priorPatch,lastStudy,activeFiles
+const directoryLimit=512*1024*1024
 const trackIndex=new Blob([trackText])
 function selectDirectory(key){
   if(key==='current')return {index:activeFiles}
-  if(key==='loaded'&&directory)return directory
+  if(key==='loaded'){
+    if(!directory)throw Error('请先导入目录或缓存。')
+    return directory
+  }
   return {index:trackIndex}
 }
 async function openDirectory(file,kind){
@@ -15,24 +19,22 @@ async function openDirectory(file,kind){
     const doc=JSON.parse(await file.text())
     const {file:cacheFile,patch,...stats}=await base.update(Array.isArray(doc)?file:doc)
     next={cacheFile,grid:await openCache(cacheFile),stats,patch}
-  }else next={index:file,grid:await buildGrid(file)}
+  }else next={index:file,grid:await buildGrid(file,directoryLimit)}
   const rows=await next.grid.query({limit:100})
   directory=next
-  lastOptions={}
   priorPatch=next.patch||null
   return {rows,stats:next.stats||null,total:next.grid.total,blocks:next.grid.blocks}
 }
 async function queryCatalog(d){
   const dir=selectDirectory(d.src)
+  // A replacement worker holds the last input, never the lost in-memory grid.
+  if(dir===directory&&!dir.grid)
+    dir.grid=dir.cacheFile?await openCache(dir.cacheFile):await buildGrid(dir.index,directoryLimit)
   const rows=dir.grid?await dir.grid.query(d.options):await search({index:dir.index,options:d.options})
-  if(dir===directory&&!d.options.track){
-    const {limit,...rest}=d.options
-    lastOptions=rest
-  }
   return rows
 }
 async function snapshotRun(d){
-  const dir=selectDirectory(d.src),opts=dir===directory?lastOptions:{}
+  const dir=selectDirectory(d.src),opts=dir===directory?d.filters||{}:{}
   const source=dir.index?{index:dir.index}:{cacheFile:dir.cacheFile}
   const files=d.stagedFiles??(d.files?.length?d.files:batch)
   const indices=d.indices?.length?d.indices:files.map((_,i)=>i)

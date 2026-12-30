@@ -76,7 +76,7 @@ function chart(c,big=false){
   for(const s of series){
     let path='',prev=null
     for(const a of s.points){
-      const gap=prev&&(a[2]===true||c.gap&&Math.abs(a[0]-prev[0])>c.gap||c.depth&&a[1]-prev[1]>100&&c.observed)
+      const gap=prev&&(a[2]===true||!s.reference&&c.gap&&Math.abs(a[0]-prev[0])>c.gap||c.depth&&a[1]-prev[1]>100&&c.observed)
       path+=(!prev||gap?'M':'L')+X(a[0]).toFixed(2)+' '+Y(a[1]).toFixed(2)
       prev=a
     }

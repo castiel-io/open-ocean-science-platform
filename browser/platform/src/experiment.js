@@ -194,7 +194,7 @@ const Experiment=(()=>{
     return refs
   }
   async function save(share){
-    check(currentData&&builtin&&!pendingCalc&&exportData&&currentData.profiles.includes(station),'notReady')
+    check(currentData&&builtin&&currentResult()&&exportData&&currentData.profiles.includes(station),'notReady')
     const v=view()
     validateView(v)
     const {source,options,batch,files,attachment}=inputs()

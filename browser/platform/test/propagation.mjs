@@ -144,7 +144,11 @@ for(const uniform of [true,false]){
   assert.equal(q.points.at(-1)[0],100)
   run({bed:[[0,0],[10000,0]]},'land')
   run({source:4000,bed:[[0,5000],[10000,5000]]},'coverage')
-  for(const cfg of [{step:0},{angle:90},{range:10001},{source:-1},{bed:[[0,1],[10000,1]]},
+  const zeroSpeed=line(),duplicateDepth=line()
+  zeroSpeed[0].rows[0].c=0
+  duplicateDepth[0].rows.splice(1,0,{...duplicateDepth[0].rows[0]})
+  for(const cfg of [{casts:zeroSpeed},{casts:duplicateDepth},{bed:[[0,975],[10000,975]]},
+    {step:0},{angle:90},{range:10001},{source:-1},{bed:[[0,1],[10000,1]]},
     {casts:line(0)},{casts:[]},{bed:[]},{casts:[{x:0,rows:[{z:0,c:NaN}]},casts[1]]}])
     assert.equal(run(cfg,'invalid').points.length,0)
 }

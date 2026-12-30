@@ -16,9 +16,10 @@ export function filters(options) {
 
 // Read only the first two bytes to choose the decoder, then process the
 // entire stream. No filename or media type is required for an in-memory Blob.
-export async function feed(index, open, drain) {
+export async function feed(index, open, drain, maxBytes = Infinity) {
   if (!(index instanceof Blob) || !index.size) throw new Error("Expected a local index File or Blob.");
-  let push, finish;
+  if (index.size > maxBytes) throw new RangeError("Catalog file too large.");
+  let push, finish, decoded = 0;
   if (!open((write, end) => { push = write; finish = end; })) throw new Error("Invalid catalog query.");
   const magic = new Uint8Array(await index.slice(0, 2).arrayBuffer());
   let stream = index.stream();
@@ -30,6 +31,11 @@ export async function feed(index, open, drain) {
     for (;;) {
       const {value, done} = await reader.read();
       if (done) break;
+      decoded += value.byteLength;
+      if (decoded > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new RangeError("Catalog file too large.");
+      }
       if (!push(value)) {
         await reader.cancel();
         throw new Error("Malformed core profile index.");
@@ -51,7 +57,7 @@ export async function search({index, options = {}}) {
 }
 
 // Hold this object for repeat queries, or release it when changing datasets.
-export async function buildGrid(index) {
+export async function buildGrid(index, maxBytes = Infinity) {
   let result;
   await feed(index, ready => openGrid(ready, (total, unlocated, cells, run) => {
     const counts = Object.freeze(Array.from(cells));
@@ -65,6 +71,6 @@ export async function buildGrid(index) {
         return rows;
       }
     });
-  }));
+  }), undefined, maxBytes);
   return result;
 }

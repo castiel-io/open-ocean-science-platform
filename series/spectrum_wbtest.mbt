@@ -33,3 +33,25 @@ test "a single frequency has equal mean and peak periods" {
   assert_true(wave_moments([]) is None)
   rejects(() => ignore(spectral_records("#YY MM DD hh mm .0200", false)))
 }
+
+///|
+test "WPM detail distinguishes mean and zero-crossing periods in seconds" {
+  let header = ["#YY MM DD hh mm"]
+  let values = ["2024 01 01 00 00"]
+  for i in 0..<47 {
+    let (hz, _) = wpm_band(i)
+    header.push(hz.to_string())
+    values.push(if i == 14 || i == 24 { "1" } else { "0" })
+  }
+  let rows = spectral_records(header.join(" ") + "\n" + values.join(" "), true)
+  // Equal energy densities at 0.10 and 0.20 Hz, each in a 0.01 Hz band.
+  guard rows[1]
+    is {
+      "metrics": { "tm01_s": Number(t1, ..), "tm02_s": Number(t2, ..), .. },
+      ..
+    } else {
+    fail("Missing WPM periods.")
+  }
+  assert_true((t1 - 20.0 / 3).abs() < 1.0e-10)
+  assert_true((t2 - 40.0.sqrt()).abs() < 1.0e-10)
+}
