@@ -57,5 +57,5 @@
 ## 来源与致谢
 
 - [国际 Argo 计划](https://argo.ucsd.edu/data/acknowledging-argo/)及参与国项目采集并免费提供观测。Argo 是全球海洋观测系统的一部分。Argo（2000），[Argo GDAC 浮标数据与元数据](https://doi.org/10.17882/42182)，SEANOE。
-- Reagan, J. R. 等（2023），[World Ocean Atlas 2023](https://doi.org/10.25921/va26-hv25)，NOAA NCEI。1991–2020 年一月温度气候平均场，1° 网格，0–1,000 m。含插值边界的范围为 19.5–30.5°N、70.5–49.5°W。访问于 2026-12-25 UTC。[数据集元数据](https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.nodc:NCEI-WOA23)。
+- Reagan, J. R. 等（2023），[World Ocean Atlas 2023](https://www.ncei.noaa.gov/products/world-ocean-atlas)，NOAA NCEI，DOI `10.25921/va26-hv25`。1991–2020 年一月温度气候平均场，1° 网格，0–1,000 m。含插值边界的范围为 19.5–30.5°N、70.5–49.5°W。访问于 2026-12-25 UTC。[温度场下载](https://www.ncei.noaa.gov/access/world-ocean-atlas-2023/bin/woa23.pl?parameterOption=t)。
 - McDougall, T. J. 和 P. M. Barker（2011），[Getting started with TEOS-10 and the Gibbs Seawater (GSW) Oceanographic Toolbox](https://www.teos-10.org/software.htm)，SCOR/IAPSO WG127，ISBN 978-0-646-55621-5。
